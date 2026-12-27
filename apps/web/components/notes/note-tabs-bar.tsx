@@ -53,7 +53,7 @@ export function NoteTabsBar() {
   const supabase = useMemo(() => createClient(), []);
   const [creating, setCreating] = useState(false);
   const creatingRef = useRef(false);
-  const handleNewNote = async () => {
+  const handleNewNote = async (trigger: HTMLButtonElement) => {
     if (creatingRef.current) return;
     creatingRef.current = true;
     setCreating(true);
@@ -64,6 +64,9 @@ export function NoteTabsBar() {
         return;
       }
       if (result.status === "queued") toast({ title: describeCreateNoteResult(result) });
+      // 同一个标签栏跨页保留。部分浏览器短暂禁用按钮后仍保留焦点，
+      // 只有本次创建的那一页可以从这个按钮接走焦点。
+      trigger.dataset.newNoteTarget = result.noteId;
       openTab({ id: result.noteId, title: "", icon: null });
       window.dispatchEvent(new CustomEvent("organize:notes-changed"));
       router.push(`/notes/${result.noteId}`);
@@ -196,7 +199,8 @@ export function NoteTabsBar() {
           })}
       </div>
       <button type="button" aria-label="新建笔记并打开标签页" title="新建笔记" disabled={creating}
-        onClick={() => void handleNewNote()}
+        onClick={(event) => void handleNewNote(event.currentTarget)}
+        onBlur={(event) => { delete event.currentTarget.dataset.newNoteTarget; }}
         className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50">
         {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
       </button>
