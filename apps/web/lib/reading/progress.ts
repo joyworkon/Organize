@@ -1,20 +1,23 @@
 import type { ReadingStatus } from "@organize/shared";
 
 /**
- * 阅读进度 → 持久化补丁（纯函数）。只前进不后退：新进度不大于已保存进度时返回 null。
+ * 阅读进度 → 持久化补丁（纯函数）。进度只前进不后退，进度与状态都无需变化时返回 null。
+ * 已确认正文可见时允许仅推进状态；未确认时保留原来的滚动阈值。
  * ≥95% 视为读完（read）；>5% 且原为 unread 时转为 reading；其余保持原状态。
  */
 export function nextReadingProgress(
   progressPercent: number,
   savedProgress: number,
   currentStatus: ReadingStatus,
+  options: { bodyVisible?: boolean } = {},
 ): { progress: number; status: ReadingStatus } | null {
   const progress = Math.round(Math.min(Math.max(progressPercent, 0), 100)) / 100;
-  if (progress <= savedProgress) return null;
+  if (!options.bodyVisible && progress <= savedProgress) return null;
   let status = currentStatus;
   if (progressPercent >= 95) status = "read";
-  else if (progressPercent > 5 && status === "unread") status = "reading";
-  return { progress, status };
+  else if ((options.bodyVisible || progressPercent > 5) && status === "unread") status = "reading";
+  if (progress <= savedProgress && status === currentStatus) return null;
+  return { progress: Math.max(progress, savedProgress), status };
 }
 
 /**

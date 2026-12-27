@@ -2,7 +2,7 @@
  * 保留首屏渲染、图片加载后的进度恢复机会。用户一旦主动浏览、选字或跳转就让出滚动权。
  * 仅监听输入，避免程序自己的 scroll 事件取消后续布局校正。
  */
-export function restoreReadingScroll(progress: number, hasLocated: () => boolean) {
+export function restoreReadingScroll(targetY: () => number | null, hasLocated: () => boolean) {
   let frame: number;
   let cancelled = false;
   const inputs = ["pointerdown", "touchstart", "wheel", "keydown", "mouseup"];
@@ -21,8 +21,8 @@ export function restoreReadingScroll(progress: number, hasLocated: () => boolean
   }
   function restore() {
     if (cancelled || hasLocated() || window.getSelection()?.toString()) return cancel();
-    const height = document.documentElement.scrollHeight - window.innerHeight;
-    if (height > 0) window.scrollTo({ top: height * progress, behavior: "auto" });
+    const top = targetY();
+    if (top !== null) window.scrollTo({ top, behavior: "auto" });
   }
   frame = requestAnimationFrame(() => { frame = requestAnimationFrame(restore); });
   const early = setTimeout(restore, 600);
