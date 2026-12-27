@@ -282,78 +282,88 @@ test("附带批注的全文副本保留原句链接，不替换默认读书笔�
   expect((await client.from("reading_note_defaults").select("note_id")).data).toEqual([{ note_id: chosen.data }]);
 });
 
-test("空正文和空标签重开不改状态，可手动切换，重抓得到短文后才自动读完", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const { client, userId } = await setup(page);
-  const ids = [randomUUID(), randomUUID()];
-  const urls = ["https://example.com/" + "x".repeat(160), "https://example.com/" + ids[1]];
-  const rows = ids.map((id, i) => ({
-    id, user_id: userId, title: i ? "仅有链接" : urls[i], url: urls[i],
-    content: i ? "<div><p>&nbsp;&#8203;<br></p></div>" : null,
-    reading_status: i ? "reading" : "unread", reading_progress: i ? 0.4 : 0,
-  }));
-  expect((await client.from("reading_items").insert(rows)).error).toBeNull();
-  async function current(id: string) {
-    const { data, error } = await client.from("reading_items")
-      .select("reading_status,reading_progress,started_reading_at,completed_reading_at").eq("id", id).single();
-    expect(error).toBeNull();
-    return data;
-  }
-  for (const [index, id] of ids.entries()) {
-    await page.setViewportSize({ width: index ? 390 : 320, height: 844 });
-    const before = await current(id);
-    await page.goto("/library/" + id);
-    await expect(page.getByRole("heading", { name: index ? "仅有链接" : "example.com", level: 1 })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    // 负向断言覆盖滚动防抖和首次布局校正窗口
-    await page.waitForTimeout(850);
-    expect(await current(id)).toEqual(before);
-    await page.reload();
-    await expect(page.getByRole("button", { name: "重新抓取" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "打开原文" })).toHaveAttribute("href", urls[index]);
-    await page.waitForTimeout(850);
-    expect(await current(id)).toEqual(before);
-  }
-  const id = ids[0];
-  await page.goto("/library/" + id);
-  await page.getByRole("button", { name: "标记已读" }).click();
-  await expect.poll(async () => (await current(id))?.reading_status).toBe("read");
-  await page.getByRole("button", { name: "已读 · 撤销" }).click();
-  await expect.poll(async () => (await current(id))?.reading_status).toBe("unread");
-  await page.reload();
-  let release!: () => void;
-  const wait = new Promise<void>((resolve) => { release = resolve; });
-  await page.route("**/api/scrape", async (route) => {
-    await wait;
-    await route.fulfill({ json: { content: "<p>刚才还没有的短文。</p>" } });
-  });
-  await page.getByRole("button", { name: "重新抓取" }).click();
-  await page.waitForTimeout(750);
-  expect(await current(id)).toMatchObject({ reading_status: "unread", reading_progress: 0 });
-  release();
-  await expect(page.locator(".reader-content")).toContainText("刚才还没有的短文。");
-  await expect.poll(async () => current(id)).toMatchObject({ reading_status: "read", reading_progress: 1 });
-  await page.getByRole("button", { name: "已读 · 撤销" }).click();
-  await page.waitForTimeout(750);
-  expect((await current(id))?.reading_status).toBe("unread");
-});
+test.describe("受控抓取响应", () => {
+  // reload 后 Service Worker 可能先接管网络，绕过 page.route 并请求真实站点。
+  // 仅隔离需要注入抓取响应的两个场景，认证、文章和阅读进度仍走真实后端。
+  test.use({ serviceWorkers: "block" });
 
-test("重抓期间另一端补全正文，延迟结果不能覆盖更新的文章", async ({ page }) => {
-  const { client, userId } = await setup(page);
-  const id = randomUUID();
-  const url = "https://example.com/" + id;
-  expect((await client.from("reading_items").insert({ id, url, user_id: userId, title: url })).error).toBeNull();
-  await page.goto("/library/" + id);
-  const edited = { title: "手写标题", content: "<p>另一端已经导入正文</p>" };
-  await page.route("**/api/scrape", async (route) => {
-    expect((await client.from("reading_items").update(edited).eq("id", id)).error).toBeNull();
-    await route.fulfill({ json: { content: "<p>延迟的结果</p>", title: "旧的标题" } });
+  test("空正文和空标签重开不改状态，可手动切换，重抓得到短文后才自动读完", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { client, userId } = await setup(page);
+    const ids = [randomUUID(), randomUUID()];
+    const urls = ["https://example.invalid/" + "x".repeat(160), "https://example.invalid/" + ids[1]];
+    const rows = ids.map((id, i) => ({
+      id, user_id: userId, title: i ? "仅有链接" : urls[i], url: urls[i],
+      content: i ? "<div><p>&nbsp;&#8203;<br></p></div>" : null,
+      reading_status: i ? "reading" : "unread", reading_progress: i ? 0.4 : 0,
+    }));
+    expect((await client.from("reading_items").insert(rows)).error).toBeNull();
+    async function current(id: string) {
+      const { data, error } = await client.from("reading_items")
+        .select("reading_status,reading_progress,started_reading_at,completed_reading_at").eq("id", id).single();
+      expect(error).toBeNull();
+      return data;
+    }
+    for (const [index, id] of ids.entries()) {
+      await page.setViewportSize({ width: index ? 390 : 320, height: 844 });
+      const before = await current(id);
+      await page.goto("/library/" + id);
+      await expect(page.getByRole("heading", { name: index ? "仅有链接" : "example.invalid", level: 1 })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      // 负向断言覆盖滚动防抖和首次布局校正窗口
+      await page.waitForTimeout(850);
+      expect(await current(id)).toEqual(before);
+      await page.reload();
+      await expect(page.getByRole("button", { name: "重新抓取" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "打开原文" })).toHaveAttribute("href", urls[index]);
+      await page.waitForTimeout(850);
+      expect(await current(id)).toEqual(before);
+    }
+    const id = ids[0];
+    await page.goto("/library/" + id);
+    await page.getByRole("button", { name: "标记已读" }).click();
+    await expect.poll(async () => (await current(id))?.reading_status).toBe("read");
+    await page.getByRole("button", { name: "已读 · 撤销" }).click();
+    await expect.poll(async () => (await current(id))?.reading_status).toBe("unread");
+    await page.reload();
+    let release!: () => void;
+    const wait = new Promise<void>((resolve) => { release = resolve; });
+    let started!: () => void;
+    const requested = new Promise<void>((resolve) => { started = resolve; });
+    await page.route("**/api/scrape", async (route) => {
+      started();
+      await wait;
+      await route.fulfill({ json: { content: "<p>刚才还没有的短文。</p>" } });
+    });
+    await page.getByRole("button", { name: "重新抓取" }).click();
+    await requested;
+    await page.waitForTimeout(750);
+    expect(await current(id)).toMatchObject({ reading_status: "unread", reading_progress: 0 });
+    release();
+    await expect(page.locator(".reader-content")).toContainText("刚才还没有的短文。");
+    await expect.poll(async () => current(id)).toMatchObject({ reading_status: "read", reading_progress: 1 });
+    await page.getByRole("button", { name: "已读 · 撤销" }).click();
+    await page.waitForTimeout(750);
+    expect((await current(id))?.reading_status).toBe("unread");
   });
-  await page.getByRole("button", { name: "重新抓取" }).click();
-  await expect(page.getByText("文章已更新，请刷新后查看", { exact: true }).first()).toBeVisible();
-  const { data } = await client.from("reading_items").select("title,content").eq("id", id).single();
-  expect(data).toEqual(edited);
+
+  test("重抓期间另一端补全正文，延迟结果不能覆盖更新的文章", async ({ page }) => {
+    const { client, userId } = await setup(page);
+    const id = randomUUID();
+    const url = "https://example.invalid/" + id;
+    expect((await client.from("reading_items").insert({ id, url, user_id: userId, title: url })).error).toBeNull();
+    await page.goto("/library/" + id);
+    const edited = { title: "手写标题", content: "<p>另一端已经导入正文</p>" };
+    await page.route("**/api/scrape", async (route) => {
+      expect((await client.from("reading_items").update(edited).eq("id", id)).error).toBeNull();
+      await route.fulfill({ json: { content: "<p>延迟的结果</p>", title: "旧的标题" } });
+    });
+    await page.getByRole("button", { name: "重新抓取" }).click();
+    await expect(page.getByText("文章已更新，请刷新后查看", { exact: true }).first()).toBeVisible();
+    const { data } = await client.from("reading_items").select("title,content").eq("id", id).single();
+    expect(data).toEqual(edited);
+  });
 });
 
 test("重开 70% 的文章不把文末推荐算成阅读进度", async ({ page }) => {
