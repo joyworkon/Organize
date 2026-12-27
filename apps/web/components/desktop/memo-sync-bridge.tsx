@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { browserMemoStorage } from "@/lib/memos/draft";
 import { replayMemoCreates } from "@/lib/offline/memo-queue";
 import { isOnline, onNetworkChange } from "@/lib/offline/network";
 
@@ -34,7 +35,7 @@ export function MemoSyncBridge() {
           },
         },
         userId,
-        localStorage,
+        browserMemoStorage,
       );
       if (!disposed && activeUserId === userId && result.applied > 0) {
         window.dispatchEvent(new Event("organize:memos-synced"));

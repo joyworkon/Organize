@@ -137,8 +137,11 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
               break;
             }
             clearInputIfSame(rawInput);
+            if (!aliveRef.current) break;
             if (result.status === "queued") {
               notify({ title: "当前离线，已本地保存，联网后自动同步" });
+              // MemoSyncBridge 在回放成功后通知，离线时不要重新请求服务端列表。
+              break;
             } else {
               notify({
                 title: "已保存为速记",

@@ -89,6 +89,27 @@ describe("UnifiedCapture save failures keep the draft", () => {
     expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
   });
 
+  it("写入本地队列后可清空，等实际回放成功再通知列表刷新", async () => {
+    const synced = vi.fn();
+    const onCaptured = vi.fn();
+    window.addEventListener("organize:memos-synced", synced);
+    try {
+      await act(async () => root.render(createElement(UnifiedCapture, { onCaptured })));
+      mocks.submitMemo.mockResolvedValueOnce({ status: "queued", persisted: true });
+      const textarea = await type("本机待同步");
+      await submit(textarea);
+      expect(textarea.value).toBe("");
+      expect(onCaptured).not.toHaveBeenCalled();
+      expect(synced).not.toHaveBeenCalled();
+      mocks.submitMemo.mockResolvedValueOnce({ status: "saved" });
+      await submit(await type("在线保存"));
+      expect(synced).toHaveBeenCalledTimes(1);
+      expect(onCaptured).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener("organize:memos-synced", synced);
+    }
+  });
+
   it("重试不复用其他内容或已成功提交的 ID，迟到的确认不会清空续写", async () => {
     let finish!: (result: unknown) => void;
     mocks.submitMemo
