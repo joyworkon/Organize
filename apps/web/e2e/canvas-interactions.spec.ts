@@ -34,8 +34,12 @@ for (const zoom of [0.5, 1, 2]) test(`列宽拖动使用当前几何及 ${zoom *
   const oldZoom = Number((await page.locator(".canvas-zoom-value").textContent())!.replace("%", "")) / 100;
   await page.getByTestId("canvas-viewport").dispatchEvent("wheel", { ctrlKey: true, deltaY: -Math.log(zoom / oldZoom) / 0.002,
     clientX: rect.x + rect.width / 2, clientY: rect.y + rect.height / 2 });
-  const before = await widths(page);
   await expect(page.locator(".canvas-zoom-value")).toHaveText(`${zoom * 100}%`);
+  // 工具条和场景分别订阅视口。等实际缩放到位后才记录拖动前的列宽。
+  await expect.poll(() => page.locator(".canvas-world").evaluate((world) =>
+    new DOMMatrixReadOnly(getComputedStyle(world).transform).a
+  )).toBeCloseTo(zoom, 4);
+  const before = await widths(page);
   const handle = (await divider.boundingBox())!;
   await drag(page, divider, handle.x + handle.width / 2 + 55 * zoom, handle.y + handle.height / 2);
   await expect.poll(async () => (await widths(page))[0] - before[0]).toBeCloseTo(55 * zoom, 0);
