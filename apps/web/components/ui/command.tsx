@@ -23,16 +23,27 @@ const Command = React.forwardRef<
 Command.displayName = CommandPrimitive.displayName;
 
 interface CommandDialogProps extends DialogProps {
+  commandFilter?: React.ComponentPropsWithoutRef<typeof CommandPrimitive>["filter"];
   onCloseAutoFocus?: React.ComponentPropsWithoutRef<typeof DialogContent>["onCloseAutoFocus"];
 }
 
-const CommandDialog = ({ children, onCloseAutoFocus, ...props }: CommandDialogProps) => {
+const CommandDialog = ({ children, onCloseAutoFocus, commandFilter, ...props }: CommandDialogProps) => {
   return (
     <Dialog {...props}>
-      <DialogContent onCloseAutoFocus={onCloseAutoFocus} className="mobile-search-dialog overflow-hidden p-0 sm:max-w-[500px] max-h-[80vh] w-[95vw] top-[10vh] translate-y-0">
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus} className="mobile-search-dialog flex flex-col gap-0 overflow-hidden p-0 sm:max-w-[500px] max-h-[80vh] w-[95vw] top-[10vh] translate-y-0">
         <DialogTitle className="sr-only">搜索与快捷操作</DialogTitle>
         <DialogDescription className="sr-only">搜索文章、笔记、待办和速记，或跳转到其他页面。</DialogDescription>
-        <Command className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 sm:h-12 [&_[cmdk-item]]:px-2 sm:px-3 [&_[cmdk-item]]:py-2.5 sm:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5">
+        <Command
+          filter={commandFilter}
+          className={cn(
+            "h-auto min-h-0 [&_[cmdk-list]]:min-h-0",
+            "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground",
+            "[&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2",
+            "[&_[cmdk-input-wrapper]]:shrink-0 [&_[cmdk-input-wrapper]]:pr-12 [&_[cmdk-input-wrapper]_svg]:size-5",
+            "[&_[cmdk-input]]:h-12 [&_[cmdk-input]]:min-w-0 [&_[cmdk-input]]:px-2 [&_[cmdk-input]:focus-visible]:outline-offset-[-3px]",
+            "[&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2.5 [&_[cmdk-item]_svg]:size-5",
+          )}
+        >
           {children}
         </Command>
       </DialogContent>

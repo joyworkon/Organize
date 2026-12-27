@@ -1,5 +1,17 @@
 import type { JSONContent } from "@tiptap/core";
-import { BLOCK_ID_TYPES, nodeText } from "@/components/editor/block-utils";
+import { BLOCK_ID_TYPES } from "@/components/editor/block-utils";
+
+/** 行内样式把一句话拆成多个 text 节点，连接时不能给字中间加空格。 */
+export function noteSearchText(node: unknown): string {
+  if (typeof node === "string") return node;
+  if (!node || typeof node !== "object") return "";
+  const { text, content, type } = node as JSONContent;
+  if (typeof text === "string") return text;
+  if (type === "hardBreak") return " ";
+  if (!Array.isArray(content)) return "";
+  const inline = type === "paragraph" || type === "heading" || type === "codeBlock";
+  return content.map(noteSearchText).join(inline ? "" : " ");
+}
 
 export interface NoteSearchMatch {
   blockId: string | null;
@@ -37,7 +49,7 @@ export function findNoteSearchMatch(
   const visit = (node: JSONContent, depth: number) => {
     const currentOrder = order++;
     if (node.type && BLOCK_ID_TYPES.includes(node.type)) {
-      const text = nodeText(node);
+      const text = noteSearchText(node);
       const matchIndex = text.toLocaleLowerCase().indexOf(normalizedQuery);
       if (matchIndex >= 0) {
         matches.push({
@@ -49,7 +61,9 @@ export function findNoteSearchMatch(
         });
       }
     }
-    for (const child of node.content || []) visit(child, depth + 1);
+    if (Array.isArray(node.content)) {
+      for (const child of node.content) if (child && typeof child === "object") visit(child, depth + 1);
+    }
   };
 
   visit(content as JSONContent, 0);
