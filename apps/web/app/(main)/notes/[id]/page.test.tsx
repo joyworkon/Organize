@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  noteId: "A", userId: "user-1", getSession: vi.fn(), readNote: vi.fn(),
+  collabReady: true, noteId: "A", userId: "user-1", getSession: vi.fn(), readNote: vi.fn(),
   listeners: [] as ((event: string, session: { user: { id: string } } | null) => void)[],
   save: vi.fn(),
 }));
@@ -41,7 +41,7 @@ vi.mock("@/lib/supabase/client", () => {
 });
 vi.mock("@/components/editor/tiptap-editor", () => ({ TipTapEditor: ({ noteTitle }: { noteTitle: string }) => <div data-editor>{noteTitle}</div> }));
 vi.mock("@/components/tags/use-tags", () => ({ useAllTags: () => ({ tags: [], refresh: vi.fn() }), useResourceTags: () => ({ tags: [], addTag: vi.fn(), removeTag: vi.fn() }) }));
-vi.mock("@/hooks/use-note-collab", () => ({ useNoteCollab: () => ({ peers: [], resolved: true }), colorFromUserId: () => "gray" }));
+vi.mock("@/hooks/use-note-collab", () => ({ useNoteCollab: () => ({ peers: [], resolved: state.collabReady }), colorFromUserId: () => "gray" }));
 vi.mock("@/hooks/use-linked-task-sync", () => ({ useLinkedTaskSync: () => {} }));
 vi.mock("@/lib/hooks/use-hotkey", () => ({ useHotkey: () => {} }));
 vi.mock('@/components/editor/note-attachments-panel', () => ({ AttachmentsPanel: () => null }));
@@ -79,6 +79,7 @@ describe("note page load reliability", () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     state.noteId = "A";
+    state.collabReady = true;
     state.userId = "user-1";
     state.listeners = [];
     state.save.mockClear();
@@ -88,8 +89,48 @@ describe("note page load reliability", () => {
     localStorage.clear();
     container = document.createElement("div"); document.body.append(container); root = createRoot(container);
   });
-  afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.unstubAllGlobals(); });
+  afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
   const render = async () => { await act(async () => root.render(<NoteEditorPage />)); };
+
+  it.each([
+    { target: "A", action: "", focusTitle: true },
+    { target: "B", action: "", focusTitle: false },
+    { target: "A", action: "pointerdown", focusTitle: false },
+    { target: "A", action: "keydown", focusTitle: false },
+  ])("等待协作时仅从本次创建按钮接收焦点，目标 $target，操作 $action", async ({ target, action, focusTitle }) => {
+    vi.stubEnv("NEXT_PUBLIC_COLLAB_WS_URL", "ws://localhost:1420");
+    vi.stubEnv("NEXT_PUBLIC_MOCK_BACKEND", "false");
+    state.collabReady = false;
+    state.readNote.mockResolvedValue({ data: { ...note("A"), title: "" }, error: null });
+    const trigger = document.createElement("button");
+    trigger.dataset.newNoteTarget = target;
+    document.body.append(trigger);
+    try {
+      trigger.focus();
+      await render();
+      const title = container.querySelector("textarea")!;
+      expect(title.readOnly).toBe(true);
+      expect(document.activeElement).toBe(trigger);
+      if (action) {
+        container.querySelector("[data-editor]")!.dispatchEvent(new Event(action, { bubbles: true }));
+        trigger.blur(); // 即使编辑器在重建后将焦点还给 body，也不能抢回标题
+      }
+      state.collabReady = true;
+      await render();
+      expect(title.readOnly).toBe(false);
+      expect(document.activeElement).toBe(focusTitle ? title : action ? document.body : trigger);
+    } finally {
+      trigger.remove();
+    }
+  });
+
+  it("只读的无标题笔记不会接收输入焦点", async () => {
+    state.readNote.mockResolvedValue({ data: { ...note("A"), user_id: "other", title: "" }, error: null });
+    await render();
+    const title = container.querySelector("textarea")!;
+    expect(title.readOnly).toBe(true);
+    expect(document.activeElement).not.toBe(title);
+  });
 
   it("online query error keeps the tab and exposes retry; retry loads the note", async () => {
     state.readNote.mockResolvedValueOnce({ data: null, error: { message: "temporary failure" } });

@@ -1064,18 +1064,19 @@ function NoteEditorContent({ noteId, invalidateRef }: {
     };
   }, [noteId]);
   useEffect(() => {
-    if (loading || !content || title) return;
+    if (loading || !content || !capabilities.canEdit || !collabResolved) return;
     if (titleAutoFocusedRef.current === noteId) return;
     titleAutoFocusedRef.current = noteId;
-    if (userInteractedRef.current === noteId) return;
+    if (title || recoveryDraft || previewVersion || userInteractedRef.current === noteId) return;
     const el = titleRef.current;
     if (!el) return;
     const active = document.activeElement;
-    if (active && active !== document.body && active !== el) return;
+    const fromNewTab = active instanceof HTMLButtonElement && active.dataset.newNoteTarget === noteId;
+    if (active && active !== document.body && !fromNewTab) return;
     el.focus();
     const len = el.value.length;
     el.setSelectionRange(len, len);
-  }, [loading, content, title, noteId]);
+  }, [loading, content, title, noteId, capabilities.canEdit, collabResolved, recoveryDraft, previewVersion]);
 
   // 顶部标签页条 / 侧边栏「最近」：笔记加载完成后及标题、图标变化时回填展示信息。
   // noteLoaded 是布尔值（而非 content 对象），避免每次击键都重复派发事件。
