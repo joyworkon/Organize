@@ -71,3 +71,13 @@ describe("findNoteSearchMatch", () => {
     ).toBeNull();
   });
 });
+
+it("同一句被加粗样式拆开时能按完整词定位", () => {
+  expect(findNoteSearchMatch({
+    type: "doc",
+    content: [{ type: "paragraph", attrs: { id: "line" }, content: [
+      { type: "text", text: "一段示例" },
+      { type: "text", text: "正文", marks: [{ type: "bold" }] },
+    ] }],
+  }, "示例正文")).toMatchObject({ blockId: "line", snippet: "一段示例正文", matchStart: 2, matchEnd: 6 });
+});

@@ -12,7 +12,7 @@ import {
   saveRecentSearch,
 } from "@/lib/search/recent-searches";
 
-import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from "react";
+import { useState, useEffect, useRef, useMemo, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import {
   CommandDialog,
@@ -67,18 +67,19 @@ import {
   LayoutGrid,
 } from "@/components/icons";
 import { resetOnboarding } from "@/components/onboarding";
-import type { Task, ReadingItem, Note, Lesson, Memo, Tag as TagType, TaskStatus, LessonType } from "@organize/shared";
+import type { TaskStatus, LessonType } from "@organize/shared";
+import { contentResultValue, matchPreview, paletteFilter } from "@/lib/search/content";
+import { EMPTY_COUNTS, SEARCH_LIMIT, searchPalette, type SearchResult } from "@/lib/search/palette-query";
+import { findNoteSearchMatch, noteSearchText } from "@/lib/notes/search-match";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
-type SearchResult = {
-  type: "reading" | "note" | "task" | "lesson" | "tag" | "memo";
-  item: ReadingItem | Note | Task | Lesson | Memo | TagType;
+type SearchSnapshot = {
+  query: string;
+  results: SearchResult[];
+  counts: CommandPaletteSearchCounts;
+  loadError: string | null;
 };
-
-type SearchCounts = CommandPaletteSearchCounts;
-
-const SEARCH_LIMIT = 8;
 
 const NAV_ITEMS = [
   { label: "工作台", path: "/", icon: Home, shortcut: "G H" },
@@ -161,31 +162,6 @@ function getItemPath(type: SearchResult["type"], id: string) {
   }
 }
 
-function extractTextFromContent(content: Record<string, unknown> | string | null): string {
-  if (!content) return "";
-  if (typeof content === "string") return content;
-  const texts: string[] = [];
-  const traverse = (node: Record<string, unknown>) => {
-    if (typeof node.text === "string") {
-      texts.push(node.text);
-    }
-    if (Array.isArray(node.content)) {
-      for (const child of node.content) {
-        if (child && typeof child === "object") {
-          traverse(child as Record<string, unknown>);
-        }
-      }
-    }
-  };
-  traverse(content);
-  return texts.join(" ");
-}
-
-function truncate(str: string, len: number) {
-  if (str.length <= len) return str;
-  return str.slice(0, len) + "...";
-}
-
 function getDomainFromUrl(url: string): string {
   try {
     const hostname = readingSourceLabel(url);
@@ -237,7 +213,7 @@ function highlightMatch(text: string, query: string): React.ReactNode {
   return (
     <>
       {text.slice(0, idx)}
-      <mark className="rounded bg-primary/15 px-0.5 font-medium text-primary-text">
+      <mark className="rounded bg-primary/15 px-0.5 font-medium text-foreground">
         {text.slice(idx, idx + query.length)}
       </mark>
       {text.slice(idx + query.length)}
@@ -252,29 +228,19 @@ export function CommandPalette() {
   const supabase = useMemo(() => createClient(), []);
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [counts, setCounts] = useState<SearchCounts>({
-    reading: 0,
-    note: 0,
-    task: 0,
-    lesson: 0,
-    tag: 0,
-    memo: 0,
-  });
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [snapshot, setSnapshot] = useState<SearchSnapshot | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const term = searchQuery.trim();
+  const current = snapshot?.query === term ? snapshot : null;
+  const results = current?.results ?? [];
+  const counts = current?.counts ?? EMPTY_COUNTS;
+  const loadError = current?.loadError;
+  const showSearch = isSearchableQuery(term);
+  const loading = showSearch && !current;
   const [linkInputOpen, setLinkInputOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
   const [submittingLink, setSubmittingLink] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
-  const debounceRef = useRef<NodeJS.Timeout | null>(null);
-  const searchExecutedRef = useRef(false);
-  const lastSuccessRef = useRef<{ results: SearchResult[]; counts: SearchCounts }>({
-    results: [],
-    counts: { reading: 0, note: 0, task: 0, lesson: 0, tag: 0, memo: 0 },
-  });
-
-  const isMockMode = process.env.NEXT_PUBLIC_MOCK_BACKEND === "true";
 
   // 命令注册表（Obsidian 风格「一切皆命令」）：导航项注册为命令，
   // 插件通过 ctx.registerCommand 贡献的命令也出现在这里。
@@ -352,17 +318,12 @@ export function CommandPalette() {
   }, []);
 
   useEffect(() => {
-    if (open) {
-      const emptyCounts = { reading: 0, note: 0, task: 0, lesson: 0, tag: 0, memo: 0 };
+    if (open) setRecentSearches(getRecentSearches());
+    else {
       setSearchQuery("");
-      setResults([]);
+      setSnapshot(null);
       setLinkInputOpen(false);
       setLinkUrl("");
-      setCounts(emptyCounts);
-      setLoadError(null);
-      lastSuccessRef.current = { results: [], counts: emptyCounts };
-      setRecentSearches(getRecentSearches());
-      searchExecutedRef.current = false;
     }
   }, [open]);
 
@@ -383,231 +344,36 @@ export function CommandPalette() {
     }
   };
 
-  const performSearch = useCallback(async (query: string) => {
-    if (!isSearchableQuery(query)) {
-      const emptyCounts = { reading: 0, note: 0, task: 0, lesson: 0, tag: 0, memo: 0 };
-      setResults([]);
-      setCounts(emptyCounts);
-      setLoadError(null);
-      lastSuccessRef.current = { results: [], counts: emptyCounts };
-      searchExecutedRef.current = false;
-      return;
-    }
-
-    const applySearchOutcome = (
-      outcome: { ok: true; results: SearchResult[]; counts: SearchCounts } | { ok: false },
-    ) => {
-      const previous = lastSuccessRef.current;
-      const next = nextCommandPaletteSearchAfterLoad<SearchResult>({
-        previousResults: previous.results,
-        previousCounts: previous.counts,
-        ...outcome,
-      });
-      setResults(next.results);
-      setCounts(next.counts);
-      setLoadError(next.loadError);
-      if (outcome.ok) {
-        lastSuccessRef.current = { results: next.results, counts: next.counts };
-      }
-    };
-
-    setLoading(true);
-    searchExecutedRef.current = true;
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        setResults([]);
-        setLoadError(null);
-        return;
-      }
-
-      const searchTerm = `%${query.replace(/[%_",()\\]/g, " ")}%`;
-
-      if (isMockMode) {
-        const { mockDb } = await import("@/lib/supabase/mock-data");
-        const q = query.toLowerCase();
-
-        const readingAll = (mockDb.reading_items as ReadingItem[])
-          .filter((item) =>
-            item.user_id === user.id &&
-            ((item.title && item.title.toLowerCase().includes(q)) ||
-              (item.excerpt && item.excerpt.toLowerCase().includes(q)))
-          );
-
-        const noteAll = (mockDb.notes as Note[])
-          .filter((note) => {
-            if (note.user_id !== user.id) return false;
-            // mock 模式同样按标题 + 正文全文匹配
-            const contentText = extractTextFromContent(note.content);
-            return (
-              (note.title && note.title.toLowerCase().includes(q)) ||
-              contentText.toLowerCase().includes(q)
-            );
-          });
-
-        const taskAll = (mockDb.tasks as Task[])
-          .filter((task) =>
-            task.user_id === user.id &&
-            (task.title.toLowerCase().includes(q) ||
-              (task.description && task.description.toLowerCase().includes(q)))
-          );
-
-        const lessonAll = (mockDb.lessons as Lesson[])
-          .filter((lesson) => {
-            if (lesson.user_id !== user.id) return false;
-            const contentText = extractTextFromContent(lesson.content);
-            return (
-              (lesson.title && lesson.title.toLowerCase().includes(q)) ||
-              contentText.toLowerCase().includes(q)
-            );
-          });
-
-        const tagAll: TagType[] = [];
-        const memoAll = (mockDb.memos as Memo[])
-          .filter((memo) => memo.user_id === user.id && !memo.deleted_at && memo.content.toLowerCase().includes(q));
-
-        const nextCounts = {
-          reading: readingAll.length,
-          note: noteAll.length,
-          task: taskAll.length,
-          lesson: lessonAll.length,
-          tag: tagAll.length,
-          memo: memoAll.length,
-        };
-
-        const readingMatches = readingAll.slice(0, SEARCH_LIMIT).map((item) => ({ type: "reading" as const, item }));
-        const noteMatches = noteAll.slice(0, SEARCH_LIMIT).map((item) => ({ type: "note" as const, item }));
-        const taskMatches = taskAll.slice(0, SEARCH_LIMIT).map((item) => ({ type: "task" as const, item }));
-        const lessonMatches = lessonAll.slice(0, SEARCH_LIMIT).map((item) => ({ type: "lesson" as const, item }));
-        const tagMatches = tagAll.slice(0, SEARCH_LIMIT).map((item) => ({ type: "tag" as const, item }));
-
-        const memoMatches = memoAll.slice(0, SEARCH_LIMIT).map((item) => ({ type: "memo" as const, item }));
-        applySearchOutcome({
-          ok: true,
-          results: [...readingMatches, ...noteMatches, ...taskMatches, ...lessonMatches, ...tagMatches, ...memoMatches],
-          counts: nextCounts,
-        });
-      } else {
-        const [readingRes, notesRes, tasksRes, lessonsRes, tagsRes, memosRes] = await Promise.all([
-          supabase
-            .from("reading_items")
-            .select("id, url, title, excerpt", { count: "exact" })
-            .eq("user_id", user.id)
-            .or(`title.ilike.${searchTerm},excerpt.ilike.${searchTerm}`)
-            .limit(SEARCH_LIMIT),
-          supabase
-            .from("notes")
-            .select("id, title, content", { count: "exact" })
-            .eq("user_id", user.id)
-            // 全文搜索：标题 + 正文（search_text 生成列，037 迁移）
-            .or(`title.ilike.${searchTerm},search_text.ilike.${searchTerm}`)
-            .limit(SEARCH_LIMIT),
-          supabase
-            .from("tasks")
-            .select("id, title, description, status, due_date", { count: "exact" })
-            .eq("user_id", user.id)
-            .or(`title.ilike.${searchTerm},description.ilike.${searchTerm}`)
-            .limit(SEARCH_LIMIT),
-          supabase
-            .from("lessons")
-            .select("id, title, content, lesson_type", { count: "exact" })
-            .eq("user_id", user.id)
-            .ilike("title", searchTerm)
-            .limit(SEARCH_LIMIT),
-          supabase
-            .from("tags")
-            .select("id, name, color", { count: "exact" })
-            .eq("user_id", user.id)
-            .ilike("name", searchTerm)
-            .limit(SEARCH_LIMIT),
-          // 速记是纯文本，content 直接 ilike（软删行不过滤，列表入口只显示活跃）
-          supabase
-            .from("memos")
-            .select("id, content, created_at", { count: "exact" })
-            .eq("user_id", user.id)
-            .is("deleted_at", null)
-            .ilike("content", searchTerm)
-            .limit(SEARCH_LIMIT),
-        ]);
-
-        if (
-          readingRes.error ||
-          notesRes.error ||
-          tasksRes.error ||
-          lessonsRes.error ||
-          tagsRes.error ||
-          memosRes.error
-        ) {
-          applySearchOutcome({ ok: false });
-          return;
-        }
-
-        const nextCounts = {
-          reading: readingRes.count || 0,
-          note: notesRes.count || 0,
-          task: tasksRes.count || 0,
-          lesson: lessonsRes.count || 0,
-          tag: tagsRes.count || 0,
-          memo: memosRes.count || 0,
-        };
-
-        const readingMatches: SearchResult[] = (readingRes.data || []).map((item) => ({
-          type: "reading",
-          item: item as ReadingItem,
-        }));
-
-        const noteMatches: SearchResult[] = (notesRes.data || []).map((item) => ({
-          type: "note",
-          item: item as Note,
-        }));
-
-        const taskMatches: SearchResult[] = (tasksRes.data || []).map((item) => ({
-          type: "task",
-          item: item as Task,
-        }));
-
-        const lessonMatches: SearchResult[] = (lessonsRes.data || []).map((item) => ({
-          type: "lesson",
-          item: item as Lesson,
-        }));
-
-        const tagMatches: SearchResult[] = (tagsRes.data || []).map((item) => ({
-          type: "tag",
-          item: item as TagType,
-        }));
-
-        const memoMatches: SearchResult[] = (memosRes.data || []).map((item) => ({
-          type: "memo",
-          item: item as Memo,
-        }));
-
-        applySearchOutcome({
-          ok: true,
-          results: [...readingMatches, ...noteMatches, ...taskMatches, ...lessonMatches, ...tagMatches, ...memoMatches],
-          counts: nextCounts,
-        });
-      }
-    } catch {
-      applySearchOutcome({ ok: false });
-    } finally {
-      setLoading(false);
-    }
-  }, [supabase, isMockMode]);
-
   useEffect(() => {
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
-    }
-    debounceRef.current = setTimeout(() => {
-      performSearch(searchQuery);
-    }, 300);
-
-    return () => {
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
+    if (!open || linkInputOpen || !showSearch) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = setTimeout(async () => {
+      let outcome: { ok: true; results: SearchResult[]; counts: CommandPaletteSearchCounts } | { ok: false };
+      try {
+        outcome = { ok: true, ...await searchPalette(supabase, term, signal) };
+      } catch {
+        outcome = { ok: false };
       }
+      // 认证与 mock 查询不支持中断。关闭、换词或重试后，旧请求的成功和失败都要忽略。
+      if (signal.aborted) return;
+      setSnapshot((previous) => {
+        const sameQuery = previous?.query === term ? previous : null;
+        return {
+          query: term,
+          ...nextCommandPaletteSearchAfterLoad<SearchResult>({
+            previousResults: sameQuery?.results ?? [],
+            previousCounts: sameQuery?.counts ?? EMPTY_COUNTS,
+            ...outcome,
+          }),
+        };
+      });
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
     };
-  }, [searchQuery, performSearch]);
+  }, [attempt, linkInputOpen, open, showSearch, supabase, term]);
 
   // 构思画布：客户端生成 UUID 幂等创建（规格 §6.3），mock 与真实后端同一契约
   const handleCreateCanvas = async () => {
@@ -658,15 +424,6 @@ export function CommandPalette() {
     router.push(path);
   };
 
-  const handleTagSelect = (tag: TagType) => {
-    if (isSearchableQuery(searchQuery)) {
-      saveRecentSearch(searchQuery);
-      setRecentSearches(getRecentSearches());
-    }
-    setOpen(false);
-    router.push(`/tags?tag=${tag.id}`);
-  };
-
   const handleRecentSearchClick = (query: string) => {
     setSearchQuery(query);
   };
@@ -683,57 +440,53 @@ export function CommandPalette() {
     let title = "";
     let subtitle = "";
     let meta = "";
-    let isTag = false;
+    const matched = (text?: string | null) => text?.toLowerCase().includes(term.toLowerCase());
 
     if (result.type === "reading") {
-      const item = result.item as ReadingItem;
+      const item = result.item;
       title = item.title || item.url;
-      subtitle = getDomainFromUrl(item.url);
+      subtitle = matched(item.excerpt) ? matchPreview(item.excerpt, query) : getDomainFromUrl(item.url);
     } else if (result.type === "note") {
-      const item = result.item as Note;
+      const item = result.item;
       title = item.title || "无标题笔记";
-      const contentText = extractTextFromContent(item.content);
-      subtitle = truncate(contentText, 100);
+      const match = findNoteSearchMatch(item.content, query);
+      subtitle = matchPreview(match?.snippet || noteSearchText(item.content), query);
+      if (!matched(title) && match?.blockId) path += "#block-" + encodeURIComponent(match.blockId);
     } else if (result.type === "task") {
-      const item = result.item as Task;
+      const item = result.item;
       title = item.title;
-      const parts: string[] = [];
-      parts.push(getTaskStatusLabel(item.status));
-      if (item.due_date) {
-        parts.push(formatDate(item.due_date));
+      const status = getTaskStatusLabel(item.status);
+      if (matched(item.description)) {
+        subtitle = matchPreview(item.description, query);
+        meta = status;
+      } else {
+        subtitle = item.due_date ? status + " · " + formatDate(item.due_date) : status;
       }
-      subtitle = parts.join(" · ");
     } else if (result.type === "lesson") {
-      const item = result.item as Lesson;
-      title = item.title || "无标题复盘";
-      meta = getLessonTypeLabel(item.lesson_type);
+      title = result.item.title || "无标题复盘";
+      const content = noteSearchText(result.item.content);
+      if (matched(content)) subtitle = matchPreview(content, query);
+      meta = getLessonTypeLabel(result.item.lesson_type);
     } else if (result.type === "tag") {
-      const item = result.item as TagType;
-      title = item.name;
-      subtitle = "标签";
-      isTag = true;
+      title = result.item.name;
+      path = "/tags?tag=" + result.item.id;
     } else if (result.type === "memo") {
-      const item = result.item as Memo;
-      const firstLine = item.content.split("\n")[0];
-      title = firstLine || "无标题速记";
-      subtitle = truncate(item.content, 80);
+      const { content } = result.item;
+      title = content.split("\n", 1)[0] || "无标题速记";
+      subtitle = matchPreview(content, query);
     }
-
-    const onSelect = isTag
-      ? () => handleTagSelect(result.item as TagType)
-      : () => handleSelect(path);
 
     return (
       <CommandItem
         key={`${result.type}-${result.item.id}`}
-        value={`${getTypeLabel(result.type)} ${title}`}
-        onSelect={onSelect}
+        value={contentResultValue(result.type, result.item.id)}
+        onSelect={() => handleSelect(path)}
         className="flex items-start gap-2 py-3"
       >
         <Icon className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
         <div className="flex-1 min-w-0">
           <div className="text-sm font-medium truncate flex items-center gap-2">
-            <span>{highlightMatch(title, query)}</span>
+            <span className="min-w-0 truncate">{highlightMatch(title, query)}</span>
             {meta && (
               <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground shrink-0">
                 {meta}
@@ -742,7 +495,7 @@ export function CommandPalette() {
           </div>
           {subtitle && (
             <div className="text-xs text-muted-foreground truncate mt-0.5">
-              {subtitle}
+              {highlightMatch(subtitle, query)}
             </div>
           )}
         </div>
@@ -772,13 +525,11 @@ export function CommandPalette() {
   };
 
   const hasResults = results.length > 0;
-  const showSearch = isSearchableQuery(searchQuery);
-  const showEmptyState = showSearch && !loading && !loadError && !hasResults && searchExecutedRef.current;
   const showRecentSearches = !showSearch && !linkInputOpen && recentSearches.length > 0;
 
   return (
     <>
-      <CommandDialog open={open} onOpenChange={setOpen} onCloseAutoFocus={(event) => {
+      <CommandDialog commandFilter={paletteFilter} open={open} onOpenChange={setOpen} onCloseAutoFocus={(event) => {
         const target = returnFocusRef.current;
         returnFocusRef.current = null;
         if (target?.isConnected) {
@@ -793,7 +544,15 @@ export function CommandPalette() {
           autoFocus
         />
         <CommandList>
-          {!loadError && <CommandEmpty>没有找到结果</CommandEmpty>}
+          {!linkInputOpen && !loading && !loadError && !hasResults && (
+            <CommandEmpty>
+              <SearchIcon className="mx-auto mb-2 h-6 w-6 opacity-50" />
+              <p>{showSearch ? "未找到相关内容" : "未找到相关命令"}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {showSearch ? "尝试其他关键词或检查拼写" : "输入两个字符或一个汉字搜索内容"}
+              </p>
+            </CommandEmpty>
+          )}
 
           {linkInputOpen ? (
             <div className="p-3 space-y-3">
@@ -857,7 +616,7 @@ export function CommandPalette() {
               )}
 
               {showSearch && loading && (
-                <div className="px-4 py-8 text-center text-sm text-muted-foreground">
+                <div role="status" className="px-4 py-5 text-center text-sm text-muted-foreground">
                   搜索中...
                 </div>
               )}
@@ -865,7 +624,7 @@ export function CommandPalette() {
               {showSearch && !loading && loadError && (
                 <div role="alert" className="flex items-center justify-between gap-3 px-4 py-3">
                   <span className="text-sm text-destructive">{COMMAND_PALETTE_SEARCH_ERROR_MESSAGE}</span>
-                  <Button variant="outline" size="sm" onClick={() => void performSearch(searchQuery)}>
+                  <Button variant="outline" size="sm" onClick={() => { setSnapshot(null); setAttempt((n) => n + 1); }}>
                     重试
                   </Button>
                 </div>
@@ -875,49 +634,41 @@ export function CommandPalette() {
                 <>
                   {groupedResults.tag.length > 0 && (
                     <CommandGroup heading="标签">
-                      {groupedResults.tag.map((r) => renderSearchResultItem(r, searchQuery))}
+                      {groupedResults.tag.map((r) => renderSearchResultItem(r, term))}
                     </CommandGroup>
                   )}
                   {renderMoreIndicator("tag", counts.tag)}
                   {groupedResults.reading.length > 0 && (
                     <CommandGroup heading="阅读">
-                      {groupedResults.reading.map((r) => renderSearchResultItem(r, searchQuery))}
+                      {groupedResults.reading.map((r) => renderSearchResultItem(r, term))}
                     </CommandGroup>
                   )}
                   {renderMoreIndicator("reading", counts.reading)}
                   {groupedResults.note.length > 0 && (
                     <CommandGroup heading="笔记">
-                      {groupedResults.note.map((r) => renderSearchResultItem(r, searchQuery))}
+                      {groupedResults.note.map((r) => renderSearchResultItem(r, term))}
                     </CommandGroup>
                   )}
                   {renderMoreIndicator("note", counts.note)}
                   {groupedResults.task.length > 0 && (
                     <CommandGroup heading="任务">
-                      {groupedResults.task.map((r) => renderSearchResultItem(r, searchQuery))}
+                      {groupedResults.task.map((r) => renderSearchResultItem(r, term))}
                     </CommandGroup>
                   )}
                   {renderMoreIndicator("task", counts.task)}
                   {groupedResults.lesson.length > 0 && (
                     <CommandGroup heading="复盘">
-                      {groupedResults.lesson.map((r) => renderSearchResultItem(r, searchQuery))}
+                      {groupedResults.lesson.map((r) => renderSearchResultItem(r, term))}
                     </CommandGroup>
                   )}
                   {renderMoreIndicator("lesson", counts.lesson)}
                   {groupedResults.memo.length > 0 && (
                     <CommandGroup heading="速记">
-                      {groupedResults.memo.map((r) => renderSearchResultItem(r, searchQuery))}
+                      {groupedResults.memo.map((r) => renderSearchResultItem(r, term))}
                     </CommandGroup>
                   )}
                   {renderMoreIndicator("memo", counts.memo)}
                 </>
-              )}
-
-              {showEmptyState && (
-                <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-                  <SearchIcon className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p>未找到相关内容</p>
-                  <p className="text-xs mt-1">尝试其他关键词或检查拼写</p>
-                </div>
               )}
 
               <CommandGroup heading="导航">

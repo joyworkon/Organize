@@ -8,7 +8,7 @@ import { Network } from "@/components/icons";
 import { TagFilter } from "@/components/tags/tag-filter";
 import { useAllTags } from "@/components/tags/use-tags";
 import { BatchActionsBar } from "@/components/batch-actions-bar";
-import { useSelection } from "@/hooks/use-selection";
+import { pruneSelection, useSelection } from "@/hooks/use-selection";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import type { NoteWithTags } from "@organize/shared";
@@ -44,13 +44,14 @@ import {
 import { MoreHorizontal } from "@/components/icons";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSearch } from "@/components/layout/page-search";
-import { filterByPageSearch } from "@/lib/search/page-search";
+import { fetchAllRows } from "@/lib/dashboard/paginated-query";
+import { filterByPageSearch, searchTokens } from "@/lib/search/page-search";
 import { LayoutGrid, List as ListIcon, FileDown } from "@/components/icons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { JoyspaceImportDialog } from "@/components/notes/joyspace-import-dialog";
 import { MarkdownImportDialog } from "@/components/notes/markdown-import-dialog";
 import { mutateTrash } from "@/lib/trash/client";
-import { findNoteSearchMatch } from "@/lib/notes/search-match";
+import { findNoteSearchMatch, noteSearchText } from "@/lib/notes/search-match";
 import { isOnline, useOnlineStatus } from "@/lib/offline/network";
 import { isNetworkSaveError } from "@/lib/offline/note-sync";
 import {
@@ -113,7 +114,7 @@ export default function NotesPage() {
   const [moveDialogNoteId, setMoveDialogNoteId] = useState<string | null>(null);
 
   const selection = useSelection<NoteWithTags>();
-  const { selectedIds, isSelectMode, selectAll, clear, isSelected } = selection;
+  const { selectedIds: rawSelection, isSelectMode, selectAll, clear, isSelected, retainOnly } = selection;
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const supabase = useMemo(() => createClient(), []);
@@ -136,14 +137,10 @@ export default function NotesPage() {
   }, [refreshPendingOps]);
 
   /** 待同步创建转为列表乐观条目（仅保留列表渲染所需字段） */
-  const pendingCreatesAsNotes = useCallback((): NoteWithTags[] => {
-    const keyword = search.trim().toLowerCase();
+  const pendingCreatesAsNotes = useCallback((userId: string): NoteWithTags[] => {
+    if (selectedTagIds.length > 0) return []; // 待同步笔记无标签
     return readNoteCreates(localStorage)
-      .filter((op) => {
-        if (selectedTagIds.length > 0) return false; // 待同步笔记无标签，不进入标签筛选
-        if (!keyword) return true;
-        return String(op.note.title || "").toLowerCase().includes(keyword);
-      })
+      .filter((op) => op.note.user_id === userId)
       .map((op) => ({
         id: String(op.note.id),
         user_id: String(op.note.user_id || ""),
@@ -155,7 +152,7 @@ export default function NotesPage() {
         updated_at: new Date(op.created_at).toISOString(),
         tags: [],
       }));
-  }, [search, selectedTagIds]);
+  }, [selectedTagIds]);
 
   // N04：列表层一次查询全部收藏状态，卡片经 Context 共享（不再逐卡查询）
   const [favoritedIds, setFavoritedIds] = useState<Set<string>>(new Set());
@@ -183,97 +180,71 @@ export default function NotesPage() {
   const fetchNotes = useCallback(async () => {
     const myReqId = ++reqIdRef.current;
     setLoading(true);
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const fail = (message: string) => {
+      if (reqIdRef.current !== myReqId) return;
+      setLoadError(isOnline() ? message : "当前离线，无法更新笔记列表");
+      setLoading(false);
+    };
+    try {
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (!user || authError) {
+        fail("未能确认登录状态，请重试或重新登录");
+        return;
+      }
 
-    if (!user) {
-      // 未登录/会话失效时也必须结束 loading：否则骨架屏永不消失，页面像卡死
-      if (reqIdRef.current === myReqId) setLoading(false);
-      return;
-    }
-
-    let scopedIds: string[] | null = null;
-    if (selectedTagIds.length > 0) {
-      const { data: tagRows, error: tagError } = await supabase
-        .from("note_tags")
-        .select("note_id")
-        .in("tag_id", selectedTagIds);
-      const plan = planTagFilter({ data: tagRows, error: tagError });
-      if (plan.status === "failed") {
-        // 筛选查询失败走与主查询相同的失败分支：保留旧列表并如实提示，
-        // 不能伪装成「筛选结果为空」；离线时的失败由顶栏离线角标表达，不另弹 toast
-        if (reqIdRef.current !== myReqId) return;
-        if (isOnline()) {
-          const message = tagError?.message || "加载笔记列表失败";
-          setLoadError(message);
-          toast({ title: "加载笔记列表失败", description: message, variant: "destructive" });
+      let scopedIds: string[] | null = null;
+      if (selectedTagIds.length > 0) {
+        const { data: tagRows, error: tagError } = await supabase
+          .from("note_tags")
+          .select("note_id")
+          .in("tag_id", selectedTagIds);
+        const plan = planTagFilter({ data: tagRows, error: tagError });
+        if (plan.status === "failed") {
+          fail(tagError?.message || "标签筛选加载失败");
+          return;
         }
-        setLoading(false);
-        return;
+        if (plan.status === "empty") {
+          if (reqIdRef.current !== myReqId) return;
+          // 查询成功但 0 行：确实没有匹配（显示「没有找到匹配的笔记」），清掉上一次失败留下的错误态
+          setLoadError(null);
+          setNotes([]);
+          setLoading(false);
+          return;
+        }
+        scopedIds = plan.scopedIds;
       }
-      if (plan.status === "empty") {
-        if (reqIdRef.current !== myReqId) return;
-        // 查询成功但 0 行：确实没有匹配（显示「没有找到匹配的笔记」），清掉上一次失败留下的错误态
-        setLoadError(null);
-        setNotes([]);
-        setLoading(false);
-        return;
-      }
-      scopedIds = plan.scopedIds;
-    }
 
-    let query = supabase
-      .from("notes")
-      .select("*, reading_item:reading_items(id, title, url), tags:tags!note_tags(id, name)")
-      .eq("user_id", user.id);
+      let query = supabase
+        .from("notes")
+        .select("*, reading_item:reading_items(id, title, url), tags:tags!note_tags(id, name)")
+        .eq("user_id", user.id)
+        .is("deleted_at", null);
 
-    if (search.trim()) {
-      // 全文搜索：标题 + 正文（search_text 生成列，037 迁移）
-      // 剥离会破坏 PostgREST or() 语法的字符
-      const pattern = `%${search.trim().replace(/[%_",()\\]/g, " ")}%`;
-      query = query.or(`title.ilike.${pattern},search_text.ilike.${pattern}`);
-    }
-    if (scopedIds) query = query.in("id", scopedIds);
+      // 页面首次加载就要展示全部正文摘要和标签。这里仅筛选标签 ID，
+      // 关键词在同一份列表里匹配，避免提前丢掉只命中标签或多词跨字段的记录。
+      if (scopedIds) query = query.in("id", scopedIds);
 
-    query = query
-      .order("is_pinned", { ascending: false })
-      .order(sortBy, { ascending: sortOrder === "asc" })
-      .order("id", { ascending: false }); // F04：末位稳定 tiebreak，分块拉取不重不漏
+      query = query
+        .order("is_pinned", { ascending: false })
+        .order(sortBy, { ascending: sortOrder === "asc" })
+        .order("id", { ascending: false }); // F04：末位稳定 tiebreak，分块拉取不重不漏
 
-    // F04：数据库单请求默认 1000 行上限——分块循环拉全量，
-    // 避免第 1001 条之后的笔记无声消失（列表/搜索/计数完整性）
-    let data: NoteWithTags[] = [];
-    let error: { message: string } | null = null;
-    {
-      const PAGE = 1000;
-      const SAFETY_MAX = 10000;
-      for (let from = 0; from < SAFETY_MAX; from += PAGE) {
-        const { data: pageData, error: pageError } = await query.range(from, from + PAGE - 1);
-        if (pageError) { error = pageError; break; }
-        data = data.concat((pageData || []) as NoteWithTags[]);
-        if (!pageData || pageData.length < PAGE) break;
-      }
-    }
-
-    if (reqIdRef.current !== myReqId) return;
-
-    if (!error && data) {
+      // 先取到当前筛选内的所有记录再做本地搜索，避免第 10,001 条起无法命中。
+      const data = await fetchAllRows<NoteWithTags>(query);
+      if (reqIdRef.current !== myReqId) return;
+      const ids = data.map((note) => note.id);
+      const serverIds = new Set(ids);
+      const pending = pendingCreatesAsNotes(user.id).filter((note) => !serverIds.has(note.id));
+      setNotes([...pending, ...data]);
       setLoadError(null);
-      // X1：合并待同步的离线创建（服务端尚未有的），置顶展示
-      const serverIds = new Set((data as NoteWithTags[]).map((note) => note.id));
-      const pending = pendingCreatesAsNotes().filter((note) => !serverIds.has(note.id));
-      setNotes([...pending, ...(data as NoteWithTags[])]);
-      // N04：一次 in(id) 批量查询收藏状态
-      void loadFavorites((data as NoteWithTags[]).map((note) => note.id));
-    } else if (error && isOnline()) {
-      // 失败不能静默：否则列表停在旧数据上，用户无从得知已经看不到最新内容。
-      // 离线时的查询失败是预期行为，由顶栏离线角标表达，不另弹 toast。
-      setLoadError(error.message || "加载笔记列表失败");
-      toast({ title: "加载笔记列表失败", description: error.message, variant: "destructive" });
+      setLoading(false);
+      void loadFavorites(ids);
+    } catch (error) {
+      const message = error && typeof error === "object" && "message" in error && typeof error.message === "string"
+        ? error.message : "";
+      fail(message || "加载笔记列表失败");
     }
-    setLoading(false);
-  }, [search, sortBy, sortOrder, selectedTagIds, supabase, pendingCreatesAsNotes, loadFavorites]);
+  }, [sortBy, sortOrder, selectedTagIds, supabase, pendingCreatesAsNotes, loadFavorites]);
 
   /** 回放离线队列（创建 + 删除）：联网后按序推送，应用成功的触发一次列表刷新 */
   const replayPendingOps = useCallback(async () => {
@@ -315,8 +286,7 @@ export default function NotesPage() {
   }, [fetchNotes, supabase]);
 
   // 联网即回放（含首次挂载时队列有积压的场景）。
-  // replayPendingOps 的引用随搜索/排序变化——直接放进依赖会变成
-  // 每次搜索按键都全量重放一遍队列，这里只跟随联网状态这一稳定触发源。
+  // 排序或标签变化不应触发离线队列重放。
   const replayRef = useRef(replayPendingOps);
   useEffect(() => {
     replayRef.current = replayPendingOps;
@@ -326,8 +296,7 @@ export default function NotesPage() {
   }, [online]);
 
   useEffect(() => {
-    const timer = setTimeout(fetchNotes, 300);
-    return () => clearTimeout(timer);
+    void fetchNotes();
   }, [fetchNotes]);
 
   /** 笔记树上次成功快照：loadAllNotes 读它避免闭包旧值（详情页 allNotesRef 同款做法） */
@@ -515,6 +484,74 @@ export default function NotesPage() {
     [selection]
   );
 
+  const query = useDebouncedValue(search.trim(), 150);
+  const hasQuery = !!query;
+  // 正文只在开始搜索或笔记变化时提取一次，不在每次输入时重新遍历全库 JSON。
+  const searchIndex = useMemo(
+    () => hasQuery ? new Map(notes.map((note) => [note.id, noteSearchText(note.content)])) : null,
+    [hasQuery, notes],
+  );
+  const searchedNotes = useMemo(
+    () => filterByPageSearch(notes, query, (note) => ({
+      title: note.title,
+      tags: note.tags,
+      extra: [searchIndex?.get(note.id)],
+    })),
+    [notes, query, searchIndex],
+  );
+  const searchMatches = useMemo(() => {
+    const matches = new Map<string, ReturnType<typeof findNoteSearchMatch>>();
+    if (!query || !searchIndex) return matches;
+    const terms = searchTokens(query);
+    for (const note of searchedNotes) {
+      const body = searchIndex.get(note.id)?.toLowerCase();
+      const hit = body?.includes(query.toLowerCase()) ? query : terms.find((part) => body?.includes(part));
+      if (hit) matches.set(note.id, findNoteSearchMatch(note.content, hit));
+    }
+    return matches;
+  }, [searchedNotes, query, searchIndex]);
+
+  // ---- 笔记分组（094）：分组条筛选 + 移到分组 + 自动分组 ----
+  // 页面自己的 loadError 是「笔记列表」的失败态；分组加载失败单独收敛在 groupsLoadError
+  const {
+    userId: groupsUserId,
+    groups,
+    membership,
+    loadError: groupsLoadError,
+    reload: reloadGroups,
+  } = useNoteGroups();
+  const [activeGroup, setActiveGroup] = useState<string>("all");
+  const [groupDialogNoteId, setGroupDialogNoteId] = useState<string | null>(null);
+  const [autoGroupOpen, setAutoGroupOpen] = useState(false);
+  useEffect(() => {
+    // 当前筛选的分组被删掉后回到「全部」
+    if (activeGroup !== "all" && activeGroup !== UNGROUPED_KEY && !groups.some((g) => g.id === activeGroup)) {
+      setActiveGroup("all");
+    }
+  }, [groups, activeGroup]);
+  const groupKeyOf = useCallback((noteId: string) => membership.get(noteId) ?? UNGROUPED_KEY, [membership]);
+  const groupCounts = useMemo(() => {
+    const counts = new Map<string, number>([["all", searchedNotes.length]]);
+    for (const note of searchedNotes) {
+      const key = groupKeyOf(note.id);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return counts;
+  }, [searchedNotes, groupKeyOf]);
+  const visibleNotes = useMemo(
+    () => (activeGroup === "all" ? searchedNotes : searchedNotes.filter((note) => groupKeyOf(note.id) === activeGroup)),
+    [searchedNotes, activeGroup, groupKeyOf]
+  );
+
+  // 关键词和分组都在本地筛选。操作按钮只读取当次渲染可见的选择，
+  // 随后同步裁掉隐藏项，避免清空筛选后旧的勾选再次出现。
+  const filtering = loading || query !== search.trim();
+  const visibleIds = useMemo(() => new Set(visibleNotes.map((note) => note.id)), [visibleNotes]);
+  const selectedIds = pruneSelection(rawSelection, visibleIds) ?? rawSelection;
+  useEffect(() => {
+    if (!filtering) retainOnly(visibleIds);
+  }, [filtering, retainOnly, visibleIds]);
+
   const batchDelete = async () => {
     if (selectedIds.size === 0) return;
     const ids = Array.from(selectedIds);
@@ -601,59 +638,8 @@ export default function NotesPage() {
     // 排除仍在离线队列、尚未落库的条目：全选后批量删除/置顶对它们必然无效，
     // 却会提示"成功处理 N 篇"，制造假成功
     const pendingIds = new Set(readNoteCreates(localStorage).map((op) => op.note.id));
-    selectAll(notes.filter((n) => !pendingIds.has(n.id)).map((n) => n.id));
+    selectAll(visibleNotes.filter((n) => !pendingIds.has(n.id)).map((n) => n.id));
   };
-
-  // 高亮匹配要遍历每篇笔记的正文 JSON，按 150ms 防抖避免击键卡顿（取数本身已有 300ms 防抖）
-  const debouncedHighlight = useDebouncedValue(search, 150);
-  const searchMatches = useMemo(() => {
-    const query = debouncedHighlight.trim();
-    if (!query) return new Map<string, ReturnType<typeof findNoteSearchMatch>>();
-    return new Map(notes.map((note) => [note.id, findNoteSearchMatch(note.content, query)]));
-  }, [notes, debouncedHighlight]);
-
-  // 页内搜索的最终口径在客户端收口：服务端只能 ilike 标题 / 正文（mock 后端更是不实现），
-  // 标签命中必须在这里补齐——"只搜当前功能内的标题和标签"是页头搜索框的统一契约
-  const searchedNotes = useMemo(
-    () =>
-      filterByPageSearch(notes, search, (note) => ({
-        title: note.title,
-        tags: note.tags,
-      })),
-    [notes, search]
-  );
-
-  // ---- 笔记分组（094）：分组条筛选 + 移到分组 + 自动分组 ----
-  // 页面自己的 loadError 是「笔记列表」的失败态；分组加载失败单独收敛在 groupsLoadError
-  const {
-    userId: groupsUserId,
-    groups,
-    membership,
-    loadError: groupsLoadError,
-    reload: reloadGroups,
-  } = useNoteGroups();
-  const [activeGroup, setActiveGroup] = useState<string>("all");
-  const [groupDialogNoteId, setGroupDialogNoteId] = useState<string | null>(null);
-  const [autoGroupOpen, setAutoGroupOpen] = useState(false);
-  useEffect(() => {
-    // 当前筛选的分组被删掉后回到「全部」
-    if (activeGroup !== "all" && activeGroup !== UNGROUPED_KEY && !groups.some((g) => g.id === activeGroup)) {
-      setActiveGroup("all");
-    }
-  }, [groups, activeGroup]);
-  const groupKeyOf = useCallback((noteId: string) => membership.get(noteId) ?? UNGROUPED_KEY, [membership]);
-  const groupCounts = useMemo(() => {
-    const counts = new Map<string, number>([["all", searchedNotes.length]]);
-    for (const note of searchedNotes) {
-      const key = groupKeyOf(note.id);
-      counts.set(key, (counts.get(key) || 0) + 1);
-    }
-    return counts;
-  }, [searchedNotes, groupKeyOf]);
-  const visibleNotes = useMemo(
-    () => (activeGroup === "all" ? searchedNotes : searchedNotes.filter((note) => groupKeyOf(note.id) === activeGroup)),
-    [searchedNotes, activeGroup, groupKeyOf]
-  );
 
   const runGroupOp = useCallback(async (op: () => Promise<void>, success?: string) => {
     try {
@@ -752,7 +738,7 @@ export default function NotesPage() {
       !!search.trim() &&
       (note.title || "").toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
     selected: isSelected(note.id),
-    onSelectChange: showCheckbox ? handleToggleSelect : undefined,
+    onSelectChange: showCheckbox && !loadError ? handleToggleSelect : undefined,
     selectionMode: selectionMode || isSelectMode,
     onTogglePin: togglePin,
     onDelete: deleteNote,
@@ -823,7 +809,7 @@ export default function NotesPage() {
             ref={searchInputRef}
             value={search}
             onChange={setSearch}
-            placeholder="搜索笔记（标题 / 标签）"
+            placeholder="搜索笔记（标题 / 正文 / 标签）"
           />
         }
         actions={
@@ -892,13 +878,13 @@ export default function NotesPage() {
         </div>
       )}
 
-      <div className="mobile-collection-toolbar flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div className="mobile-collection-toolbar flex flex-col gap-2 md:flex-row md:items-center">
         {/* 桌面端搜索在页头标题行；移动端页头隐藏，这里保留同一个搜索框 */}
         <PageSearch
           className="mobile-collection-search md:hidden"
           value={search}
           onChange={setSearch}
-          placeholder="搜索笔记（标题 / 标签）"
+          placeholder="搜索笔记（标题 / 正文 / 标签）"
         />
         <div className="mobile-note-tools flex items-center gap-1 flex-wrap">
           {/* U-layout 第四步：标签筛选并入工具行，不再单独占一条横带 */}
@@ -1011,10 +997,10 @@ export default function NotesPage() {
         </div>
       )}
 
-      {isSelectMode && (
+      {!filtering && !loadError && selectedIds.size > 0 && (
         <BatchActionsBar
           selectedCount={selectedIds.size}
-          totalCount={notes.length}
+          totalCount={visibleNotes.length}
           onClear={exitSelection}
           onSelectAll={handleSelectAllVisible}
           typeLabel="篇笔记"
@@ -1033,13 +1019,19 @@ export default function NotesPage() {
         />
       )}
 
-      {loading ? (
+      {!filtering && loadError && visibleNotes.length > 0 && (
+        <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>笔记列表更新失败，正在显示上次加载的内容</span>
+          <Button variant="outline" size="sm" onClick={() => void fetchNotes()}>重试</Button>
+        </div>
+      )}
+      {filtering ? (
         <div className="grid gap-0" aria-busy="true" aria-label="笔记加载中">
           {Array.from({ length: 5 }).map((_, index) => (
             <div key={index} className="h-[88px] animate-pulse rounded-lg bg-muted/60" />
           ))}
         </div>
-      ) : loadError && notes.length === 0 ? (
+      ) : loadError && !visibleNotes.length ? (
         <EmptyState
           icon={FileText}
           title="笔记列表加载失败"
