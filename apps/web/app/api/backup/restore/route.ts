@@ -110,9 +110,11 @@ export async function POST(request: NextRequest) {
   });
   if (error) {
     console.error("Atomic backup restore failed:", error.message);
-    // PostgREST 也会把网络错误包装成 error。只有数据库明确返回 SQLSTATE
-    // 才能确认回滚，其他情况可能已经提交，客户端必须保留附件。
-    if (!(status >= 400 && /^[0-9A-Z]{5}$/.test(error.code))) {
+    // 只认可数据、约束、语句和权限错误，及明确中止的事务。
+    // 网络错误、08007 和 40003 等无法判定是否提交，须保留附件。
+    const rejected = status >= 400 &&
+      /^((22|23|42)[0-9A-Z]{3}|P0001|40001|40P01)$/.test(error.code);
+    if (!rejected) {
       return NextResponse.json(
         { error: "暂时无法确认恢复结果", code: "RESTORE_UNCONFIRMED" },
         { status: 502 }

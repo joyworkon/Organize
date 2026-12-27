@@ -51,6 +51,13 @@ it("只有确认回滚的数据库异常允许清理，网络错误不得删除�
   expect((await unknown.json()).notWritten).toBeUndefined();
 });
 
+it.each(["08007", "40003"])("数据库报告结果不明 %s 时保留附件", async (code) => {
+  rpc.mockResolvedValue({ error: { code }, status: 500 });
+  const res = await post();
+  expect(res.status).toBe(502);
+  expect((await res.json()).notWritten).toBeUndefined();
+});
+
 it("旧 JSON 请求继续走正式恢复 RPC", async () => {
   rpc.mockResolvedValue({ data: { status: "restored", counts: { notes: 1 } } });
   const res = await post();
