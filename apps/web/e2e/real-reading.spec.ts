@@ -17,11 +17,16 @@ async function setup(page: Page) {
   expect(error).toBeNull();
   const userId = data.user!.id;
   const article = randomUUID();
-  const { error: insertError } = await client.from("reading_items").insert({
+  const insert = () => client.from("reading_items").insert({
     id: article, user_id: userId, url: "https://example.com/" + article, title,
     content: lines.map((text) => `<p>${text}</p>`).join(""),
   });
-  expect(insertError).toBeNull();
+  // 隔离栈里 Auth 与 PostgREST 的时钟偶发跨秒，只有签发时间尚未生效时才重试。
+  await expect.poll(async () => {
+    const { error } = await insert();
+    if (error && (error.code !== "PGRST303" || error.message !== "JWT issued at future")) throw error;
+    return error;
+  }, { timeout: 3000 }).toBeNull();
   await page.addInitScript(() => localStorage.setItem("organize:onboarded", "1"));
   await page.goto("/login");
   await page.getByPlaceholder("邮箱地址").fill(email);
@@ -136,18 +141,36 @@ test("先摘录再建汇总，新增同句仅追加一次，保存和刷新保�
     return JSON.stringify(data?.content);
   }
   await expect.poll(savedText, { timeout: 20_000 }).toContain("keep my thoughts");
+  const realtime = await page.locator(".note-page").getAttribute("data-collab-session") === "ready";
   await page.goto("/library/" + article);
   await expect(page.locator(".reader-content mark")).toHaveCount(1);
   await selectPassage(page, 0);
+  // 首次同步可早于资料查询。让昵称在点击之后返回，不能重建编辑器、丢掉刚追加的正文。
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  const profile = (url: URL) => url.pathname.endsWith("/user_profiles") && url.searchParams.get("select") === "display_name";
+  if (realtime) {
+    await page.route(profile, async (route) => {
+      if (route.request().method() === "GET") await hold;
+      await route.continue();
+    });
+  }
   await page.getByTitle("加入读书笔记").click();
   await page.waitForURL("**/notes/" + summary);
   await expect(editor).toContainText("keep my thoughts", { timeout: 30_000 });
   const append = page.getByRole("button", { name: "追加到正文" });
   await expect(append).toBeEnabled({ timeout: 30_000 });
+  const profileResponse = realtime ? page.waitForResponse((res) =>
+    res.request().method() === "GET" && profile(new URL(res.url()))) : null;
+  const initialEditor = await editor.elementHandle();
   await append.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+  release();
+  if (profileResponse) await profileResponse;
   await expect(sourceLinks).toHaveCount(2);
   await expect(append).toHaveCount(0);
   await expect.poll(async () => ((await savedText())?.match(/\?hl=/g) ?? []).length, { timeout: 20_000 }).toBe(2);
+  expect(await initialEditor.evaluate((el) => el.isConnected)).toBe(true);
+  await expect(sourceLinks).toHaveCount(2);
   await page.reload();
   await expect(editor).toContainText("keep my thoughts", { timeout: 30_000 });
   await expect(sourceLinks).toHaveCount(2);

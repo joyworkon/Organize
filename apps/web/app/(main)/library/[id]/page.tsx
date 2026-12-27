@@ -47,6 +47,7 @@ import { resolveResourceRole } from "@/lib/share/resource-role-load";
 import { prepareReadingContent } from "@/lib/reading-images";
 import type { HighlightReferenceState } from "@/lib/reading/highlight-references";
 import { renderHighlights, samePassage, type HighlightSelection } from "@/lib/reading/highlight-anchor";
+import { restoreReadingScroll } from "@/lib/reading/restore-scroll";
 import { focusHighlight } from "@/lib/reading/highlight-locate";
 import { nextHighlightsAfterLoad } from "@/lib/reading/highlights-load";
 import { nextHighlightReferencesAfterLoad } from "@/lib/reading/highlight-references-load";
@@ -256,6 +257,7 @@ export default function ReadingDetailPage() {
   const [canWriteState, setCanWriteState] = useState(false);
   useEffect(() => {
     let active = true;
+    let cancelRestore: (() => void) | undefined;
     // 切换到另一篇（如「下一篇推荐」）时先清空旧条目，避免旧正文/进度串到新条目
     setLoading(true);
     setLoadError(false);
@@ -306,26 +308,7 @@ export default function ReadingDetailPage() {
 
         if (data.reading_progress && data.reading_progress > 0.01
           && !new URLSearchParams(window.location.search).get("hl")) {
-          const restoreScroll = () => {
-            if (!active || locatedHighlight.current) return;
-            const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-            if (docHeight > 0) {
-              const targetY = docHeight * data.reading_progress;
-              window.scrollTo({ top: targetY, behavior: "auto" });
-            }
-          };
-          requestAnimationFrame(() => requestAnimationFrame(restoreScroll));
-          const earlyTimer = setTimeout(restoreScroll, 600);
-          const cleanup = () => {
-            clearTimeout(earlyTimer);
-            window.removeEventListener("load", onLoad);
-          };
-          const onLoad = () => {
-            restoreScroll();
-            cleanup();
-          };
-          window.addEventListener("load", onLoad);
-          setTimeout(cleanup, 5000);
+          cancelRestore = restoreReadingScroll(data.reading_progress, () => locatedHighlight.current);
         }
       }
       if (active) setLoading(false);
@@ -333,6 +316,7 @@ export default function ReadingDetailPage() {
     void loadItem();
     return () => {
       active = false;
+      cancelRestore?.();
       invalidateHighlightRequests();
     };
   }, [itemId, supabase, loadAttempt, invalidateHighlightRequests]);

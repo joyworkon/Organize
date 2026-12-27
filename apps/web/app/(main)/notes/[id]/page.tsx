@@ -59,7 +59,7 @@ import {
   resolveResourceRole,
   type ResolvedResourceRole,
 } from "@/lib/share/resource-role-load";
-import { useNoteCollab, colorFromUserId } from "@/hooks/use-note-collab";
+import { useNoteCollab } from "@/hooks/use-note-collab";
 import { NotePresenceBar } from "@/components/notes/note-presence-bar";
 import { NoteHistoryPanel, type NoteVersionMeta } from "@/components/notes/note-history-panel";
 import { NoteHistoryPreview } from "@/components/notes/note-history-preview";
@@ -254,23 +254,24 @@ function NoteEditorContent({ noteId, invalidateRef }: {
   const collabConfigured =
     Boolean(process.env.NEXT_PUBLIC_COLLAB_WS_URL)
     && process.env.NEXT_PUBLIC_MOCK_BACKEND !== "true";
-  // 协作出席/光标的身份（档案名 + 按 uid 哈希取色）；解析完成才建立会话
-  const [collabUser, setCollabUser] = useState<{ name: string; color: string } | null>(null);
+  // 出席昵称可以迟到。会话和编辑器只依赖 provider，不等额外的用户资料请求。
+  const [collabName, setCollabName] = useState("用户");
   const collab = useNoteCollab({
     noteId,
     enabled: collabConfigured,
-    displayName: collabUser?.name ?? "",
+    displayName: collabName,
   });
   // 传给编辑器的协作会话对象：记忆化，避免每次渲染重建导致编辑器反复重初始化
   // seedContent = DB 加载时的原始内容（编辑器挂载期的 UniqueID 回填等会把
   // content state 覆盖成空文档，不能用作空房间播种源）
   const [seedContent, setSeedContent] = useState<Record<string, unknown> | null>(null);
+  const cursor = useMemo(() => ({ name: "用户", color: collab.selfColor }), [collab.selfColor]);
   const editorCollab = useMemo(
     () =>
-      collab.provider && collabUser
-        ? { provider: collab.provider, user: collabUser, seedContent }
+      collab.provider
+        ? { provider: collab.provider, user: cursor, seedContent }
         : null,
-    [collab.provider, collabUser, seedContent]
+    [collab.provider, cursor, seedContent]
   );
   const collabConnectedRef = useRef(false);
   useEffect(() => {
@@ -280,27 +281,26 @@ function NoteEditorContent({ noteId, invalidateRef }: {
   // 前不得放行编辑与草稿恢复——此窗口输入会随编辑器实例重建丢失，恢复草稿会把
   // 本地内容插进未同步的空 ydoc 造成翻倍。降级后单向回本地乐观锁链。
   const collabResolved = !collabConfigured || collab.resolved;
-  // 会话建立条件：ws 地址已配置 + 自己的出席身份已解析（档案名查不到回退邮箱前缀）
+  // 资料只影响光标昵称。使用本地会话，与建立协作连接时的身份保持一致。
   useEffect(() => {
-    if (!collabConfigured || collabUser) return;
+    if (!collabConfigured) return;
     let active = true;
     void (async () => {
-      const { data: userData } = await supabase.auth.getUser();
-      const user = userData.user;
+      const { data: { session } } = await supabase.auth.getSession();
+      const user = session?.user;
       if (!user || !active) return;
-      let name = user.email?.split("@")[0] || "用户";
+      const name = user.email?.split("@")[0] || "用户";
       const { data: profile } = await supabase
         .from("user_profiles")
         .select("display_name")
         .eq("id", user.id)
         .maybeSingle();
-      if (profile?.display_name) name = profile.display_name;
-      if (active) setCollabUser({ name, color: colorFromUserId(user.id) });
+      if (active) setCollabName(profile?.display_name || name);
     })();
     return () => {
       active = false;
     };
-  }, [collabConfigured, collabUser, supabase]);
+  }, [collabConfigured, supabase]);
   const [contentLinkStates, setContentLinkStates] = useState<Record<string, InternalLinkStateRow>>({});
   const contentLinkStatesRef = useRef(contentLinkStates);
   const [contentLinkStatesLoadError, setContentLinkStatesLoadError] = useState<string | null>(null);
@@ -330,6 +330,15 @@ function NoteEditorContent({ noteId, invalidateRef }: {
   const migrationRef = useRef<Partial<Pick<NoteDraft, "full_width" | "font_family" | "small_font">> | null>(null);
   // 编辑器实例（state 版）：供顶栏附件面板等按编辑器就绪重渲染的组件消费
   const [editorInstance, setEditorInstance] = useState<Editor | null>(null);
+  // 昵称先于编辑器到达时，光标扩展初始化会写入临时名字，此处补回当前值。
+  // 后续昵称变化只更新 awareness，绝不能换编辑器或覆盖已输入内容。
+  useEffect(() => {
+    if (!editorInstance || !collab.provider) return;
+    const awareness = collab.provider.awareness;
+    if (awareness?.getLocalState()?.user?.name !== collabName) {
+      awareness?.setLocalStateField("user", { name: collabName, color: collab.selfColor });
+    }
+  }, [collab.provider, collab.selfColor, collabName, editorInstance]);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const titleComposingRef = useRef(false);
   // 空笔记自动丢弃：加载时为空 + 离开时仍为空 + 新建不久 → 离开页面即删除，
@@ -2015,7 +2024,7 @@ function NoteEditorContent({ noteId, invalidateRef }: {
               />
             )}
             <TipTapEditor
-            key={noteId}
+            key={noteId + ":" + (editorCollab?.provider.document.clientID ?? "local")}
             noteId={noteId}
             noteTitle={title}
             pageTemplate={pageTemplate}
