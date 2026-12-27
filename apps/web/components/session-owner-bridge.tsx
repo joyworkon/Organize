@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { bindNoteListOwner, useNoteListSession } from "@/lib/notes/list-position";
+import { bindNoteListOwner } from "@/lib/notes/list-position";
 import { useOpenTabsStore } from "@/lib/notes/open-tabs-store";
 import {
   bindRecentSearchesOwner,
@@ -21,6 +21,7 @@ export function SessionOwnerBridge() {
   useEffect(() => {
     const supabase = createClient();
     let cancelled = false;
+    let authEventSeen = false;
 
     const bindOwner = (userId: string) => {
       useOpenTabsStore.getState().rebindOwner(userId);
@@ -36,7 +37,7 @@ export function SessionOwnerBridge() {
     void supabase.auth
       .getSession()
       .then(({ data: { session } }) => {
-        if (cancelled) return;
+        if (cancelled || authEventSeen) return;
         if (session?.user?.id) {
           bindOwner(session.user.id);
         } else {
@@ -44,21 +45,17 @@ export function SessionOwnerBridge() {
         }
       })
       .catch(() => {
-        if (!cancelled && useNoteListSession.getState().current === undefined) bindNoteListOwner(null);
+        if (!cancelled && !authEventSeen) bindNoteListOwner(null);
       });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT") {
-        clearCaches();
-        return;
-      }
-      if (event === "INITIAL_SESSION" || event === "SIGNED_IN" || event === "USER_UPDATED") {
-        if (session?.user?.id) {
-          bindOwner(session.user.id);
-        }
-      }
+      // 启动时的两个快照都可能晚于新账号登录或登出。三处缓存必须服从最新事件。
+      if (cancelled || (authEventSeen && event === "INITIAL_SESSION")) return;
+      authEventSeen = true;
+      if (event === "SIGNED_OUT" || !session?.user?.id) clearCaches();
+      else bindOwner(session.user.id);
     });
 
     return () => {

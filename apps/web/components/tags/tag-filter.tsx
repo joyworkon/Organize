@@ -79,9 +79,17 @@ export function TagFilter({
             className={cn("gap-1.5", hasSelection ? "border-primary text-primary" : "organize-filter-idle")}
           >
             <TagIcon className="h-3.5 w-3.5" />
-            <span className={compact ? "hidden sm:inline" : undefined}>标签</span>
-            {hasSelection && <span className="text-xs tabular-nums">{selectedIds.length}</span>}
-            {!compact && <ChevronDown className="h-3.5 w-3.5 opacity-60" />}
+            {compact ? (
+              <>
+                <span className="hidden sm:inline">标签</span>
+                {hasSelection && <span className="text-xs tabular-nums">{selectedIds.length}</span>}
+              </>
+            ) : (
+              <>
+                标签{hasSelection ? ` · ${selectedIds.length}` : ""}
+                <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+              </>
+            )}
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 space-y-2 p-2">
