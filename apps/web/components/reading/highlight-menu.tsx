@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
+import { captureHighlight, type HighlightSelection } from "@/lib/reading/highlight-anchor";
+import { useEffect, useLayoutEffect, useState, useRef, useCallback } from "react";
 import { Copy, ListTodo, StickyNote } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
@@ -17,185 +19,147 @@ const HIGHLIGHT_COLORS: { color: HighlightColor; bg: string }[] = [
 interface HighlightMenuProps {
   children: React.ReactNode;
   onCreateHighlight: (
-    content: string,
+    selection: HighlightSelection,
     color: HighlightColor,
-    targetType?: "note" | "task",
-    /** 本次选区包上的 mark（跨元素选区包不上时为 null）；页面保存成功后写入 data-highlight-id */
-    mark?: HTMLElement | null
+    targetType?: "note" | "task"
   ) => Promise<void>;
+  onReanchor?: (selection: HighlightSelection) => Promise<void>;
 }
 
-interface MenuPosition {
-  x: number;
-  y: number;
-}
-
-export function HighlightMenu({ children, onCreateHighlight }: HighlightMenuProps) {
+export function HighlightMenu({ children, onCreateHighlight, onReanchor }: HighlightMenuProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<MenuPosition | null>(null);
-  const [selectedText, setSelectedText] = useState("");
-
-  const hideMenu = useCallback(() => {
-    setPosition(null);
-    setSelectedText("");
-  }, []);
+  const [snapshot, setSnapshot] = useState<{ text: string; range: Range } | null>(null);
 
   const updateMenuPosition = useCallback(() => {
+    const root = containerRef.current?.querySelector<HTMLElement>(".reader-content");
     const selection = window.getSelection();
-    if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
-      hideMenu();
-      return;
-    }
-
-    const text = selection.toString().trim();
-    if (text.length < 1) {
-      hideMenu();
-      return;
-    }
-
-    if (containerRef.current && !containerRef.current.contains(selection.anchorNode)) {
-      hideMenu();
-      return;
-    }
-
+    if (!root || !selection?.rangeCount || selection.isCollapsed) return setSnapshot(null);
     const range = selection.getRangeAt(0);
+    if (!root.contains(range.commonAncestorContainer)) return setSnapshot(null);
     const rect = range.getBoundingClientRect();
-
-    if (rect.width === 0 && rect.height === 0) {
-      hideMenu();
-      return;
+    const text = selection.toString().trim();
+    if (!text || (!rect.width && !rect.height) || rect.bottom < 0 || rect.top > window.innerHeight) {
+      return setSnapshot(null);
     }
+    setSnapshot({ text, range: range.cloneRange() });
+  }, []);
 
-    setSelectedText(text);
-    setPosition({
-      x: rect.left + rect.width / 2,
-      y: rect.top - 8,
-    });
-  }, [hideMenu]);
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!menu || !snapshot) return;
+    // 字体、图片和侧栏动画会使已有选区换行，即使用户没有滚动也要重新测量。
+    const place = () => {
+      const rect = snapshot.range.getBoundingClientRect();
+      const { width, height } = menu.getBoundingClientRect();
+      const x = rect.left + (rect.width - width) / 2;
+      const y = rect.top >= height + 20 ? rect.top - height - 12 : rect.bottom + 12;
+      menu.style.left = Math.max(8, Math.min(x, window.innerWidth - width - 8)) + "px";
+      menu.style.top = Math.max(8, Math.min(y, window.innerHeight - height - 8)) + "px";
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    if (containerRef.current) observer.observe(containerRef.current);
+    observer.observe(menu);
+    return () => observer.disconnect();
+  }, [snapshot, onReanchor]);
 
   useEffect(() => {
-    const handleMouseUp = () => {
-      setTimeout(updateMenuPosition, 0);
+    let timer: number;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(updateMenuPosition, 90);
     };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        hideMenu();
+    const handleMouseUp = (event: MouseEvent) => {
+      if (menuRef.current?.contains(event.target as Node)) return;
+      window.clearTimeout(timer);
+      updateMenuPosition();
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && menuRef.current) {
+        setSnapshot(null);
         window.getSelection()?.removeAllRanges();
       }
     };
-
-    const handleMouseDown = (e: MouseEvent) => {
-      if (menuRef.current && menuRef.current.contains(e.target as Node)) {
-        return;
-      }
-      setTimeout(updateMenuPosition, 0);
-    };
-
-    const handleSelectionChange = () => {
-      const selection = window.getSelection();
-      if (!selection || selection.isCollapsed) {
-        hideMenu();
-      }
-    };
-
     document.addEventListener("mouseup", handleMouseUp);
     document.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("mousedown", handleMouseDown);
-    document.addEventListener("selectionchange", handleSelectionChange);
-
+    document.addEventListener("selectionchange", schedule);
+    window.addEventListener("resize", schedule);
+    document.addEventListener("scroll", schedule, true);
     return () => {
+      window.clearTimeout(timer);
       document.removeEventListener("mouseup", handleMouseUp);
       document.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("mousedown", handleMouseDown);
-      document.removeEventListener("selectionchange", handleSelectionChange);
+      document.removeEventListener("selectionchange", schedule);
+      window.removeEventListener("resize", schedule);
+      document.removeEventListener("scroll", schedule, true);
     };
-  }, [updateMenuPosition, hideMenu]);
+  }, [updateMenuPosition]);
 
-  const applyHighlight = useCallback((color: HighlightColor, targetType?: "note" | "task") => {
-    if (!selectedText) return;
-
-    const selection = window.getSelection();
-    if (!selection || selection.rangeCount === 0) return;
-
-    const range = selection.getRangeAt(0);
-
-    let wrapped: HTMLElement | null = null;
-    try {
-      const mark = document.createElement("mark");
-      mark.className = `hl-${color}`;
-      mark.dataset.highlightColor = color;
-      range.surroundContents(mark);
-      wrapped = mark;
-    } catch {
-      console.log("surroundContents failed (cross-element selection), will save to DB only");
+  const applyHighlight = (color: HighlightColor, targetType?: "note" | "task") => {
+    if (!snapshot) return;
+    const root = containerRef.current?.querySelector<HTMLElement>(".reader-content");
+    const selection = root && captureHighlight(root, snapshot.range, snapshot.text);
+    window.getSelection()?.removeAllRanges();
+    setSnapshot(null);
+    if (!selection) {
+      toast({ title: "选区已变化，请重新选择" });
+      return;
     }
+    if (onReanchor) void onReanchor(selection);
+    else void onCreateHighlight(selection, color, targetType);
+  };
 
-    void onCreateHighlight(selectedText, color, targetType, wrapped);
-
-    selection.removeAllRanges();
-    hideMenu();
-  }, [selectedText, onCreateHighlight, hideMenu]);
-
-  const handleCopy = useCallback(async () => {
-    if (!selectedText) return;
+  const handleCopy = async () => {
+    if (!snapshot) return;
     try {
-      await navigator.clipboard.writeText(selectedText);
+      await navigator.clipboard.writeText(snapshot.text);
       toast({ title: "已复制到剪贴板" });
     } catch {
       toast({ title: "复制失败", variant: "destructive" });
     }
-    hideMenu();
-  }, [selectedText, hideMenu]);
+    window.getSelection()?.removeAllRanges();
+    setSnapshot(null);
+  };
 
+  const button = "inline-flex size-11 items-center justify-center rounded-md hover:bg-accent sm:size-8";
   return (
     <div ref={containerRef}>
       {children}
-      {position && (
+      {snapshot && createPortal(
         <div
           ref={menuRef}
-          className="fixed z-50 flex items-center gap-1 rounded-lg border bg-popover p-1.5 shadow-lg"
-          style={{
-            left: `${position.x}px`,
-            top: `${position.y}px`,
-            transform: "translate(-50%, -100%)",
-          }}
+          onMouseDown={(e) => e.preventDefault()}
+          className="fixed z-[60] flex flex-col items-center rounded-xl border bg-popover p-1 shadow-lg sm:flex-row"
         >
-          {HIGHLIGHT_COLORS.map(({ color, bg }) => (
-            <button
-              key={color}
-              onClick={() => applyHighlight(color)}
-              className={cn(
-                "h-6 w-6 rounded-full border border-border transition-transform hover:scale-110",
-                bg
-              )}
-              title={`${color}高亮`}
-            />
-          ))}
-          <div className="mx-1 h-5 w-px bg-border" />
-          <button
-            onClick={() => applyHighlight("yellow", "note")}
-            className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-accent transition-colors"
-            title="转为笔记"
-          >
-            <StickyNote className="h-4 w-4 text-muted-foreground" />
-          </button>
-          <button
-            onClick={() => applyHighlight("yellow", "task")}
-            className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-accent transition-colors"
-            title="转为任务"
-          >
-            <ListTodo className="h-4 w-4 text-muted-foreground" />
-          </button>
-          <button
-            onClick={handleCopy}
-            className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-accent transition-colors"
-            title="复制"
-          >
-            <Copy className="h-4 w-4 text-muted-foreground" />
-          </button>
-        </div>
+          {onReanchor ? (
+            <button type="button" className="min-h-11 px-3 text-sm hover:bg-accent" onClick={() => applyHighlight("yellow")}>
+              确认新位置
+            </button>
+          ) : (
+            <>
+              <div className="flex">
+                {HIGHLIGHT_COLORS.map(({ color, bg }) => (
+                  <button type="button" key={color} onClick={() => applyHighlight(color)} className={button} title={color + "高亮"}>
+                    <span className={cn("size-6 rounded-full border border-border", bg)} />
+                  </button>
+                ))}
+              </div>
+              <div className="flex border-t sm:border-l sm:border-t-0">
+                <button type="button" onClick={() => applyHighlight("yellow", "note")} className={button} title="转为笔记">
+                  <StickyNote className="h-4 w-4" />
+                </button>
+                <button type="button" onClick={() => applyHighlight("yellow", "task")} className={button} title="转为任务">
+                  <ListTodo className="h-4 w-4" />
+                </button>
+                <button type="button" onClick={handleCopy} className={button} title="复制">
+                  <Copy className="h-4 w-4" />
+                </button>
+              </div>
+            </>
+          )}
+        </div>,
+        document.body,
       )}
     </div>
   );
