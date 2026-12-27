@@ -38,7 +38,7 @@ export function CalendarTaskCheckbox({
     return (
       <span
         aria-hidden
-        className={cn("grid h-3.5 w-3.5 shrink-0 place-items-center rounded border border-current/40", className)}
+        className={cn("grid h-3.5 w-3.5 shrink-0 place-items-center rounded border border-control-border", className)}
       >
         {done ? "✓" : ""}
       </span>
@@ -66,7 +66,7 @@ export function CalendarTaskCheckbox({
         }
       }}
       className={cn(
-        "relative grid h-3.5 w-3.5 shrink-0 place-items-center rounded border border-current/40 text-[10px] font-semibold leading-none",
+        "relative grid h-3.5 w-3.5 shrink-0 place-items-center rounded border border-control-border text-[10px] font-semibold leading-none",
         "after:absolute after:-inset-1.5 after:content-['']",
         "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
         className

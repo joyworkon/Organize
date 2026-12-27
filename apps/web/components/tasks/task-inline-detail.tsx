@@ -335,7 +335,7 @@ export function TaskInlineDetail({ task, lists, onUpdate, onDelete, onClose, onO
           const toDone = task.status !== "done";
           if (toDone && !confirmBlocking(blockingPrerequisites)) return;
           void onUpdate(task.id, { status: toDone ? "done" : "todo", completed_at: toDone ? new Date().toISOString() : null });
-        }} className={cn("grid h-11 w-11 place-items-center rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] md:h-8 md:w-8", task.status === "done" ? "border-success bg-success text-primary-foreground" : "border-muted-foreground/30 hover:border-primary")}>
+        }} className={cn("grid h-11 w-11 place-items-center rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] md:h-8 md:w-8", task.status === "done" ? "border-success bg-success text-success-foreground" : "border-control-border hover:border-primary")}>
           {task.status === "done" && <Check className="h-4 w-4" />}
         </button>
         <span className="h-6 w-px bg-border" />
@@ -415,8 +415,8 @@ export function TaskInlineDetail({ task, lists, onUpdate, onDelete, onClose, onO
           {checklists.length > 0 && (
             <DetailSection title="清单项" count={checklists.length}>
               {checklists.map((item) => (
-                <button type="button" key={item.id} onClick={() => void toggleChecklist(item)} className="group flex w-full items-center gap-3 border-b py-3 text-left text-sm hover:bg-muted/40">
-                  <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-md border", item.is_completed ? "border-muted bg-muted text-muted-foreground" : "border-muted-foreground/30")}>{item.is_completed && <Check className="h-3.5 w-3.5" />}</span>
+                <button type="button" key={item.id} onClick={() => void toggleChecklist(item)} className="group flex min-h-11 w-full items-center gap-3 border-b py-3 text-left text-sm hover:bg-muted/40">
+                  <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-md border", item.is_completed ? "border-primary bg-primary text-primary-foreground" : "border-control-border")}>{item.is_completed && <Check className="h-3.5 w-3.5" />}</span>
                   <span className={cn("min-w-0 flex-1", item.is_completed && "text-muted-foreground line-through")}>{item.content}</span>
                 </button>
               ))}

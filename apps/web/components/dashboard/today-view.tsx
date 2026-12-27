@@ -535,7 +535,7 @@ export default function TodayView({ search = "", searchControl }: { search?: str
                       aria-label="标记完成"
                       onClick={() => handleToggleTaskStatus(task.id, "done")}
                       disabled={taskBusyIds.has(task.id)}
-                      className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] disabled:cursor-not-allowed disabled:opacity-50 md:h-8 md:w-8"
+                      className="dashboard-complete grid h-11 w-11 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] disabled:cursor-not-allowed disabled:opacity-50 md:h-8 md:w-8"
                     >
                       <span
                         className={cn(
@@ -543,7 +543,7 @@ export default function TodayView({ search = "", searchControl }: { search?: str
                           task.status === "in_progress"
                             ? "bg-primary/20 border-primary"
                             : overdue
-                              ? "border-destructive/50 hover:bg-destructive/20"
+                              ? "border-destructive hover:bg-destructive/20"
                               : "border-primary hover:bg-primary/20",
                         )}
                       >

@@ -1893,7 +1893,7 @@ function NoteEditorContent({ noteId, invalidateRef }: {
             >
               <button
                 type="button"
-                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                className="tag-select-trigger inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 <TagIcon className="h-3 w-3" />
                 标签

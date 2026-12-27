@@ -9,7 +9,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { appEvents } from "@/lib/plugin/events";
 import { ReadingCard } from "@/components/reading/reading-card";
-import { VirtualList } from "@/components/ui/virtual-list";
 import { Button } from "@/components/ui/button";
 import { TagFilter } from "@/components/tags/tag-filter";
 import { TagSelector } from "@/components/tags/tag-selector";
@@ -29,7 +28,6 @@ import {
   Pin,
   Sparkles,
 } from "@/components/icons";
-import Link from "next/link";
 import { filterByPageSearch } from "@/lib/search/page-search";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
@@ -279,7 +277,8 @@ export function ReadingView({ search, refreshTick, registerEscape }: ReadingView
 
       query = query
         .order("is_pinned", { ascending: false })
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .order("id");
 
       const offset = append ? itemsLenRef.current : 0;
       query = query.range(offset, offset + PAGE_SIZE - 1);
@@ -838,48 +837,16 @@ export function ReadingView({ search, refreshTick, registerEscape }: ReadingView
             />
           );
         })()
-      ) : sortedItems.length > 50 ? (
-        <VirtualList
-          items={sortedItems}
-          itemHeight={140}
-          overscan={5}
-          className="overflow-y-auto h-[calc(100vh-420px)]"
-          renderItem={(item) => {
-            const Wrapper = showCheckbox ? "div" : Link;
-            const wrapperProps = showCheckbox
-              ? {
-                  className: "block px-0.5 py-0.5 sm:px-1 sm:py-1 cursor-pointer",
-                  onClick: (e: React.MouseEvent) => handleCardClick(e, item.id),
-                }
-              : {
-                  href: `/library/${item.id}`,
-                  className: "block px-0.5 py-0.5 sm:px-1 sm:py-1",
-                };
-            return (
-              <Wrapper key={item.id} {...wrapperProps as any}>
-                <ReadingCard {...cardProps(item)} />
-              </Wrapper>
-            );
-          }}
-        />
       ) : (
-        <div className="grid gap-0">
-          {sortedItems.map((item) => {
-            const Wrapper = showCheckbox ? "div" : Link;
-            const wrapperProps = showCheckbox
-              ? {
-                  className: "cursor-pointer",
-                  onClick: (e: React.MouseEvent) => handleCardClick(e, item.id),
-                }
-              : {
-                  href: `/library/${item.id}`,
-                };
-            return (
-              <Wrapper key={item.id} {...wrapperProps as any}>
-                <ReadingCard {...cardProps(item)} />
-              </Wrapper>
-            );
-          })}
+        // 每次手动加载 30 条。摘要、标签和字号都会改变行高，第二页沿用同一布局。
+        <div className="grid min-w-0 grid-cols-1 gap-0">
+          {sortedItems.map((item) => (
+            <ReadingCard
+              key={item.id}
+              {...cardProps(item)}
+              onRowSelect={showCheckbox ? (e) => handleCardClick(e, item.id) : undefined}
+            />
+          ))}
         </div>
       )}
 

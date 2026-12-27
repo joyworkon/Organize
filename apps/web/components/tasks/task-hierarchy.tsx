@@ -1,8 +1,9 @@
 "use client";
 
+import { TaskCompletionButton } from "./task-completion-button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronRight, CornerUpLeft, Plus } from "@/components/icons";
+import { ChevronRight, CornerUpLeft, Plus } from "@/components/icons";
 import type { Task } from "@organize/shared";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "@/hooks/use-toast";
@@ -295,23 +296,9 @@ export function TaskHierarchy({ task, onOpenTask }: TaskHierarchyProps) {
             {children.map((child) => (
               <div
                 key={child.id}
-                className="group flex items-center gap-3 rounded-md px-1 py-2 hover:bg-muted/50"
+                className="task-subtask-row group flex items-center gap-3 rounded-md px-1 py-2 hover:bg-muted/50"
               >
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={child.status === "done"}
-                  aria-label={`完成任务：${child.title}`}
-                  onClick={() => void toggleSubtask(child)}
-                  className={cn(
-                    "grid h-5 w-5 shrink-0 place-items-center rounded-md border",
-                    child.status === "done"
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-muted-foreground/30"
-                  )}
-                >
-                  {child.status === "done" && <Check className="h-3.5 w-3.5" />}
-                </button>
+                <TaskCompletionButton task={child} onToggle={() => void toggleSubtask(child)} />
                 <button
                   type="button"
                   onClick={() => openTask(child.id)}

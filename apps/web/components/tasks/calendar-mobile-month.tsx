@@ -298,7 +298,7 @@ function AgendaDaySection({
                 data-agenda-span={entry.spanIndex > 0 ? "continued" : undefined}
                 className={cn("flex min-h-14 select-none items-center gap-3 border-b px-3 py-2 last:border-b-0", projected && "border-dashed text-muted-foreground")}
               >
-                <CalendarTaskCheckbox task={task} onToggle={onToggleTaskDone} className="h-5 w-5 text-xs" />
+                <CalendarTaskCheckbox task={task} onToggle={onToggleTaskDone} className="calendar-row-checkbox h-5 w-5 text-xs" />
                 <button type="button" {...recurringPresentation(task)} onClick={() => onTaskClick?.(recurringSource(task))} className="min-w-0 flex-1 text-left">
                   <div className={cn("truncate text-sm font-medium", task.status === "done" && "text-muted-foreground line-through")}><TaskRepeatIcon task={task} />{task.title}</div>
                   <div className="mt-0.5 text-xs text-muted-foreground">{agendaEntryMeta(entry)}</div>

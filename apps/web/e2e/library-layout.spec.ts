@@ -15,6 +15,7 @@ test("手机稍后读首屏显示两条完整文章，展开导入和筛选不�
     await page.setViewportSize({ width, height: 844 });
     await expect.poll(async () => (await articles.first().boundingBox())?.y).toBeLessThanOrEqual(300);
     await expect(articles.nth(1)).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("#library-panel .reading-list-row").nth(1)).toBeInViewport({ ratio: 1 });
     await expect(imports).toHaveAttribute("aria-expanded", "false");
     await imports.click();
     for (const name of ["文件导入", "稍后读物料整理"]) {

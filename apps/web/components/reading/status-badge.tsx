@@ -21,23 +21,26 @@ export function StatusBadge({ status, onClick, className }: StatusBadgeProps) {
   const Icon = statusIcons[status];
   const config = READING_STATUS_CONFIG[status];
 
+  const label = (
+    <span className={cn(
+      "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium",
+      config.color,
+      !onClick && className
+    )}>
+      <Icon className="h-3.5 w-3.5" />
+      {config.label}
+    </span>
+  );
+
+  if (!onClick) return label;
   return (
     <button
       type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick?.(e);
-      }}
-      className={cn(
-        "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium transition-all",
-        config.color,
-        onClick && "cursor-pointer hover:scale-105 active:scale-95",
-        className
-      )}
-      title={onClick ? "点击切换状态" : undefined}
+      className={cn("reading-status-trigger inline-flex shrink-0 items-center rounded-md", className)}
+      onClick={(event) => { event.stopPropagation(); onClick(event); }}
+      title="点击切换状态"
     >
-      <Icon className="h-3.5 w-3.5" />
-      {config.label}
+      {label}
     </button>
   );
 }

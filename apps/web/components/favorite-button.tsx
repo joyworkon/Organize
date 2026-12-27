@@ -141,14 +141,17 @@ export function FavoriteButton({
         "inline-flex items-center justify-center rounded-md transition-colors",
         "hover:bg-accent disabled:pointer-events-none disabled:opacity-50",
         "h-10 w-10",
-        isFavorited ? "text-yellow-500 hover:text-yellow-600" : "text-muted-foreground hover:text-yellow-500",
+        isFavorited
+          ? "text-yellow-700 hover:text-yellow-800 dark:text-yellow-400 dark:hover:text-yellow-300"
+          : "text-muted-foreground hover:text-yellow-700 dark:hover:text-yellow-400",
         className
       )}
       title={label}
       aria-label={label}
+      aria-pressed={hasInitialized && !checkFailed ? isFavorited : undefined}
     >
       <Star
-        className={cn("h-4 w-4", isFavorited && "fill-current", iconClassName)}
+        className={cn("h-4 w-4", !isFavorited && "[&_path]:fill-none [&_path]:stroke-current [&_path]:stroke-[1.5]", iconClassName)}
       />
     </button>
   );

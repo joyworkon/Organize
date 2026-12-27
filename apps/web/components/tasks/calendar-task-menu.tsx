@@ -114,6 +114,7 @@ export function useTaskLongPress(
 ) {
   const timerRef = useRef<number | null>(null);
   const sessionRef = useRef<{ pointerId: number; x: number; y: number; id: string; element: Element } | null>(null);
+  const releaseRef = useRef<AbortController | null>(null);
   const openRef = useRef(openMenu);
   const resolveRef = useRef(resolveTask);
   useEffect(() => {
@@ -128,7 +129,10 @@ export function useTaskLongPress(
     }
     sessionRef.current = null;
   }, []);
-  useEffect(() => cancel, [cancel]);
+  useEffect(() => () => {
+    cancel();
+    releaseRef.current?.abort();
+  }, [cancel]);
 
   const start = useCallback(
     (event: React.PointerEvent) => {
@@ -152,8 +156,19 @@ export function useTaskLongPress(
           event.preventDefault();
           event.stopPropagation();
         };
-        session.element.addEventListener("mousedown", swallow, { capture: true, once: true });
-        session.element.addEventListener("click", swallow, { capture: true, once: true });
+        // 兼容鼠标事件会按弹出后的布局重新命中，可能直接选中「今天」。
+        // 在源条目取消本次抬指的默认动作，旧浏览器的鼠标兜底在下一次真实操作前撤销。
+        releaseRef.current?.abort();
+        const release = new AbortController();
+        releaseRef.current = release;
+        const options = { capture: true, once: true, signal: release.signal };
+        const clear = () => release.abort();
+        session.element.addEventListener("touchend", (e) => e.preventDefault(), { ...options, passive: false });
+        session.element.addEventListener("touchcancel", clear, options);
+        session.element.addEventListener("mousedown", swallow, options);
+        session.element.addEventListener("click", swallow, options);
+        document.addEventListener("pointerdown", clear, options);
+        document.addEventListener("keydown", clear, options);
         openRef.current(task, { x: session.x, y: session.y });
       }, delayMs);
     },
