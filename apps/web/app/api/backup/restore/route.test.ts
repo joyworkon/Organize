@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { BACKUP_TABLES, createBackupV2, type BackupData } from "@/lib/backup/schema";
+import { historyFile, historicalVersions } from "@/lib/backup/history-fixture";
 import { POST } from "./route";
 
 const rpc = vi.hoisted(() => vi.fn());
@@ -63,4 +64,20 @@ it("旧 JSON 请求继续走正式恢复 RPC", async () => {
   const res = await post();
   expect(await res.json()).toEqual({ success: true, counts: { notes: 1 } });
   expect(rpc).toHaveBeenCalledWith("restore_backup_v2_full", expect.any(Object));
+});
+
+it.each(historicalVersions)("v$version 丢失原有表或损坏关系先拒绝，无数据库写入", async (shape) => {
+  const incomplete = historyFile(shape, true);
+  delete incomplete.manifest.counts.note_tags;
+  const dangling = historyFile(shape, true);
+  dangling.data.tags = [];
+  dangling.manifest.counts.tags = 0;
+  const lost = historyFile(shape, true);
+  delete lost.data.notes;
+  for (const body of [incomplete, { backup: dangling }, lost]) {
+    const res = await post(body);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ code: "INVALID_BACKUP", notWritten: true });
+    expect(rpc).not.toHaveBeenCalled();
+  }
 });

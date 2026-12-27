@@ -6,52 +6,56 @@ export const BACKUP_MAX_BYTES = 10 * 1024 * 1024;
 export const BACKUP_MAX_ROWS_PER_TABLE = 10_000;
 export const BACKUP_MAX_TOTAL_ROWS = 50_000;
 
-export const BACKUP_TABLES = [
-  "reading_items",
-  "notes",
-  "tags",
-  "item_tags",
-  "note_tags",
-  "tasks",
-  "task_dependencies",
-  "task_checklists",
-  "task_tags",
-  "lessons",
-  "lesson_tags",
-  "highlights",
-  "favorites",
-  "note_versions",
-  "note_comment_threads",
-  "note_comments",
-  "note_suggestions",
-  "synced_blocks",
-  "db_databases",
-  "db_rows",
-  // 033 任务工作台新增
-  "task_lists",
-  "task_reminders",
-  "task_attachments",
-  "task_activities",
-  "task_templates",
-  "countdown_days",
-  // 058（P0-04）收录：速记与任务↔笔记双链
-  "memos",
-  "task_item_refs",
-  // 075（R11）：速记转笔记关联
-  "memo_notes",
-  // 085（idea-canvas）：构思画布文档（content 为结构 JSON）
-  "canvas_documents",
-  // 091（备份 v7）：文件导入任务与逐文件记录（原件本体走附件包 import-files 桶目录）
-  "import_tasks",
-  "import_files",
-  // 092（备份 v8）：主题集合（引用容器，来源 id 随各来源表重映射）
-  "collections",
-  "collection_items",
-  // 093（备份 v9）：整理稿溯源（digest 是 reading_item，来源 id 随来源表重映射）
-  "digest_sources",
-] as const;
+type BackupVersion = (typeof BACKUP_ACCEPTED_VERSIONS)[number];
 
-export type BackupTable = (typeof BACKUP_TABLES)[number];
+// 表名、首次收录版本和导出顺序共用一份清单。v2 / v3 内部增表的早期文件见下方兼容逻辑。
+const TABLE_SINCE = {
+  reading_items: 2,
+  notes: 2,
+  tags: 2,
+  item_tags: 2,
+  note_tags: 2,
+  tasks: 2,
+  task_dependencies: 3,
+  task_checklists: 2,
+  task_tags: 2,
+  lessons: 2,
+  lesson_tags: 2,
+  highlights: 2,
+  favorites: 2,
+  note_versions: 2,
+  note_comment_threads: 2,
+  note_comments: 2,
+  note_suggestions: 2,
+  synced_blocks: 2,
+  db_databases: 2,
+  db_rows: 2,
+  // 033 任务工作台新增
+  task_lists: 3,
+  task_reminders: 3,
+  task_attachments: 3,
+  task_activities: 3,
+  task_templates: 3,
+  countdown_days: 3,
+  // 058（P0-04）收录：速记与任务↔笔记双链
+  memos: 4,
+  task_item_refs: 4,
+  // 075（R11）：速记转笔记关联
+  memo_notes: 5,
+  // 085（idea-canvas）：构思画布文档（content 为结构 JSON）
+  canvas_documents: 6,
+  // 091（备份 v7）：文件导入任务与逐文件记录（原件本体走附件包 import-files 桶目录）
+  import_tasks: 7,
+  import_files: 7,
+  // 092（备份 v8）：主题集合（引用容器，来源 id 随各来源表重映射）
+  collections: 8,
+  collection_items: 8,
+  // 093（备份 v9）：整理稿溯源（digest 是 reading_item，来源 id 随来源表重映射）
+  digest_sources: 9,
+} as const satisfies Record<string, BackupVersion>;
+
+export type BackupTable = keyof typeof TABLE_SINCE;
+export const BACKUP_TABLES = Object.keys(TABLE_SINCE) as readonly BackupTable[];
 export type BackupRow = Record<string, unknown>;
 export type BackupData = Record<BackupTable, BackupRow[]>;
 
@@ -60,7 +64,8 @@ type ImportTaskStatus = "saved" | "partial" | "failed";
 
 export interface BackupV2 {
   format: typeof BACKUP_FORMAT;
-  version: typeof BACKUP_VERSION;
+  /** 保留文件原版本，data 与 counts 在预检通过后均已补齐。 */
+  version: BackupVersion;
   exportedAt: string;
   manifest: {
     counts: Record<BackupTable, number>;
@@ -590,6 +595,38 @@ const EXPORT_EXCLUSIONS = [
   "note_ydocs",
 ];
 
+/** 仅在副本中为当时不存在的表补空。已提供的数据和计数仍交给完整校验。 */
+function normalizeLegacyTables(
+  version: BackupVersion | undefined,
+  rows: Record<string, unknown>,
+  manifest: unknown,
+) {
+  if (!version || version === BACKUP_VERSION || !isRecord(manifest) || !isRecord(manifest.counts)) {
+    return { data: rows, manifest };
+  }
+  const data = { ...rows };
+  const counts = { ...manifest.counts };
+  const has = (table: BackupTable) => Object.hasOwn(data, table) || Object.hasOwn(counts, table);
+  const allowed = new Set(BACKUP_TABLES.filter((table) => TABLE_SINCE[table] > version));
+
+  // 同一版本内的增表顺序也有约束。后一步的表出现时，前一步的表不再可缺省。
+  if (version === 2 && !has("db_databases") && !has("db_rows")) {
+    allowed.add("db_databases");
+    allowed.add("db_rows");
+    if (!has("synced_blocks")) allowed.add("synced_blocks");
+  }
+  if (version === 3 && !has("task_dependencies")) {
+    allowed.add("task_dependencies");
+    if (!has("countdown_days")) allowed.add("countdown_days");
+  }
+
+  for (const table of allowed) {
+    if (!Object.hasOwn(data, table)) data[table] = [];
+    if (!Object.hasOwn(counts, table)) counts[table] = 0;
+  }
+  return { data, manifest: { ...manifest, counts } };
+}
+
 export function inspectBackupV2(input: unknown): BackupInspection {
   const issues: BackupIssue[] = [];
   let value = input;
@@ -618,44 +655,11 @@ export function inspectBackupV2(input: unknown): BackupInspection {
   if (value.format !== BACKUP_FORMAT) {
     issues.push(issue("INVALID_FORMAT", "$.format", "备份格式标识不匹配"));
   }
-  if (!BACKUP_ACCEPTED_VERSIONS.includes(value.version as 2 | 3 | 4 | 5 | 6)) {
+  const version = BACKUP_ACCEPTED_VERSIONS.find((candidate) => candidate === value.version);
+  if (!version) {
     issues.push(
       issue("UNSUPPORTED_VERSION", "$.version", "仅支持 organize-backup v2–v9")
     );
-  }
-  // 旧 v2 备份没有 033 新表；早期 v3 备份没有 058 新表（memos/task_item_refs）；
-  // v4 备份没有 075 的 memo_notes；v5 备份没有 085 的 canvas_documents——
-  // 各自缺键补空数组（B01 实测：075 只补了 counts 兼容漏了 data 补空，
-  // 真实 v4 文件导入即 INVALID_TABLE）。
-  if (
-    (value.version === 2 ||
-      value.version === 3 ||
-      value.version === 4 ||
-      value.version === 5 ||
-      value.version === 6) &&
-    value.data &&
-    typeof value.data === "object"
-  ) {
-    const data = value.data as Record<string, unknown>;
-    const v3NewTables = ["task_lists", "task_reminders", "task_attachments", "task_activities", "task_templates", "countdown_days", "task_dependencies", "memos", "task_item_refs", "memo_notes"];
-    const fillTables = [
-      value.version === 4
-        ? ["memo_notes"]
-        : value.version === 5
-          ? ["canvas_documents"]
-          : v3NewTables,
-      // 091（v7）：v6 及更早的备份没有导入两表
-      ["import_tasks", "import_files"],
-      // 092（v8）：v7 及更早的备份没有集合两表
-      ["collections", "collection_items"],
-      // 093（v9）：v8 及更早的备份没有溯源表
-      ["digest_sources"],
-    ].flat();
-    for (const t of fillTables) {
-      if (data[t] === undefined) {
-        data[t] = [];
-      }
-    }
   }
   if (!isTimestamp(value.exportedAt)) {
     issues.push(issue("INVALID_FORMAT", "$.exportedAt", "导出时间无效"));
@@ -671,12 +675,13 @@ export function inspectBackupV2(input: unknown): BackupInspection {
     issues.push(issue("INVALID_TABLE", "$.data", "缺少数据表对象"));
     return { ok: false, issues };
   }
-  rejectUnknownKeys(value.data, [...BACKUP_TABLES], "$.data", issues);
+  const { data, manifest } = normalizeLegacyTables(version, value.data, value.manifest);
+  rejectUnknownKeys(data, [...BACKUP_TABLES], "$.data", issues);
 
   let totalRows = 0;
   const normalizedData = {} as BackupData;
   for (const table of BACKUP_TABLES) {
-    const rows = value.data[table];
+    const rows = data[table];
     if (!Array.isArray(rows)) {
       issues.push(issue("INVALID_TABLE", `$.data.${table}`, "数据表必须是数组"));
       normalizedData[table] = [];
@@ -705,11 +710,20 @@ export function inspectBackupV2(input: unknown): BackupInspection {
     );
   }
 
-  validateManifest(value.manifest, normalizedData, issues, value.version as number | undefined);
+  const validManifest = validateManifest(manifest, normalizedData, issues);
   validateRelationships(normalizedData, issues);
 
-  if (issues.length > 0) return { ok: false, issues };
-  return { ok: true, backup: value as unknown as BackupV2, issues: [] };
+  if (issues.length || !version || !validManifest || typeof value.exportedAt !== "string") {
+    return { ok: false, issues };
+  }
+  return {
+    ok: true,
+    backup: {
+      format: BACKUP_FORMAT, version, exportedAt: value.exportedAt,
+      data: normalizedData, manifest: validManifest,
+    },
+    issues: [],
+  };
 }
 
 export function createBackupV2(
@@ -795,39 +809,19 @@ function validateRows(
 function validateManifest(
   value: unknown,
   data: BackupData,
-  issues: BackupIssue[],
-  version?: number
-) {
+  issues: BackupIssue[]
+): BackupV2["manifest"] | null {
   if (!isRecord(value) || !isRecord(value.counts) || !Array.isArray(value.excluded)) {
     issues.push(issue("INVALID_MANIFEST", "$.manifest", "manifest 结构无效"));
-    return;
+    return null;
   }
   rejectUnknownKeys(value, ["counts", "excluded"], "$.manifest", issues);
   rejectUnknownKeys(value.counts, [...BACKUP_TABLES], "$.manifest.counts", issues);
 
-  // P0-04：v2/v3 老备份的 manifest 没有新表键（当时尚不存在），缺键按 0 记；
-  // v4 起严格要求数据与 counts 都齐全（memo_notes 是 075 的新键，v4 缺键按 0 记）
-  const v3CompatTables = new Set(["task_lists", "task_reminders", "task_attachments", "task_activities", "task_templates", "countdown_days", "task_dependencies", "memos", "task_item_refs", "memo_notes"]);
-  // v4 备份没有 075 的 memo_notes，缺键按 0 记
-  const v4CompatTables = new Set(["memo_notes"]);
-  // v5 备份没有 085 的 canvas_documents，缺键按 0 记
-  const v5CompatTables = new Set(["canvas_documents"]);
-  // v6 及更早的备份没有 091 的导入两表，缺键按 0 记
-  const v7CompatTables = new Set(["import_tasks", "import_files"]);
-  // v7 及更早的备份没有 092 的集合两表，缺键按 0 记
-  const v8CompatTables = new Set(["collections", "collection_items"]);
-  // v8 及更早的备份没有 093 的溯源表，缺键按 0 记
-  const v9CompatTables = new Set(["digest_sources"]);
+  const counts = {} as Record<BackupTable, number>;
   for (const table of BACKUP_TABLES) {
-    const declared = value.counts[table];
-    const isLegacyMissing =
-      ((version === 2 || version === 3) && v3CompatTables.has(table) && declared === undefined) ||
-      (version === 4 && v4CompatTables.has(table) && declared === undefined) ||
-      (version === 5 && v5CompatTables.has(table) && declared === undefined) ||
-      ((version ?? 0) <= 6 && v7CompatTables.has(table) && declared === undefined) ||
-      ((version ?? 0) <= 7 && v8CompatTables.has(table) && declared === undefined) ||
-      ((version ?? 0) <= 8 && v9CompatTables.has(table) && declared === undefined);
-    if ((isLegacyMissing ? 0 : declared) !== data[table].length) {
+    counts[table] = data[table].length;
+    if (value.counts[table] !== counts[table]) {
       issues.push(
         issue(
           "INVALID_MANIFEST",
@@ -853,6 +847,7 @@ function validateManifest(
       )
     );
   }
+  return issues.length ? null : { counts, excluded: exclusions };
 }
 
 function validateRelationships(data: BackupData, issues: BackupIssue[]) {
