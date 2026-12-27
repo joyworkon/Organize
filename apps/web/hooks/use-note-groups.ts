@@ -40,11 +40,13 @@ export function useNoteGroups(enabled = true) {
   // 最近一次成功加载的结果：失败时据此保留旧状态，而不是清空伪装成「全部未分组」
   const lastSuccessRef = useRef<NoteGroupsState | null>(null);
 
+  const readId = useRef(0);
   const reload = useCallback(async () => {
+    const current = ++readId.current;
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user || current !== readId.current) return;
     setUserId(user.id);
     let result: NoteGroupsState | null = null;
     let failure: unknown = null;
@@ -53,6 +55,7 @@ export function useNoteGroups(enabled = true) {
     } catch (err) {
       failure = err;
     }
+    if (current !== readId.current) return;
     if (result) lastSuccessRef.current = result;
     const plan = nextGroupsStateAfterLoad(lastSuccessRef.current, result);
     // 未迁移（表缺失）沿用空态退化，不算失败状态；离线失败由顶栏离线角标表达。
@@ -72,7 +75,10 @@ export function useNoteGroups(enabled = true) {
     void reload();
     const onChange = () => void reload();
     window.addEventListener(NOTE_GROUPS_CHANGED, onChange);
-    return () => window.removeEventListener(NOTE_GROUPS_CHANGED, onChange);
+    return () => {
+      ++readId.current;
+      window.removeEventListener(NOTE_GROUPS_CHANGED, onChange);
+    };
   }, [enabled, reload]);
 
   return { supabase, userId, groups, membership, loaded, loadError, reload };

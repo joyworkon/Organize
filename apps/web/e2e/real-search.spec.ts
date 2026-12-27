@@ -119,7 +119,28 @@ test("笔记列表加载失败与空结果区分，恢复后标签和正文可�
   const title = main.getByText("海边的书", { exact: true }).first();
   await expect(title).toBeVisible();
   const input = main.getByRole("searchbox", { name: /搜索笔记/ });
+  const rpc = "**/rest/v1/rpc/note_body_matches*";
+  let resume!: () => void;
+  const paused = new Promise<void>((resolve) => { resume = resolve; });
+  await page.route(rpc, async (route) => {
+    if (route.request().postDataJSON().p_terms.includes("旧词")) await paused;
+    await route.continue();
+  });
+  const started = page.waitForRequest((r) => r.url().includes("/rpc/note_body_matches")
+    && r.postDataJSON().p_terms.includes("旧词"));
+  await input.fill("旧词");
+  await started;
+  await input.fill("海边的书");
+  await expect(title).toBeVisible();
+  resume();
+  await page.unroute(rpc);
+  await page.route(rpc, (route) => route.fulfill({ status: 500, json: { message: "模拟正文检索失败" } }));
   await input.fill("亲子读物 纸上航线");
+  await expect(main.getByText("笔记搜索失败")).toBeVisible();
+  await expect(main.getByText("没有找到匹配的笔记")).toHaveCount(0);
+  await expect(title).toHaveCount(0);
+  await page.unroute(rpc);
+  await main.getByRole("button", { name: "重试", exact: true }).last().click();
   await expect(main.locator("mark").filter({ hasText: "纸上航线" }).first()).toBeVisible();
   await expect(title).toBeVisible();
   await failRefresh();

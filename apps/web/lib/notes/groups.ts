@@ -1,3 +1,4 @@
+import { collectNoteRows } from "./checked-pages";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { NoteGroup } from "@organize/shared";
 
@@ -83,22 +84,17 @@ export function isNoteGroupsTableMissing(error: unknown): boolean {
   return /could not find the table|does not exist/i.test(message);
 }
 
-/** 抛错时保留 PostgREST/Postgres 错误码，供调用方区分「表未迁移」与瞬时失败 */
-function throwPostgrestError(error: { message: string; code?: string }): never {
-  throw Object.assign(new Error(error.message), { code: error.code });
-}
-
 export async function loadNoteGroups(supabase: SupabaseClient, userId: string): Promise<NoteGroupsState> {
-  const [groupsRes, membersRes] = await Promise.all([
-    supabase.from("note_groups").select("*").eq("user_id", userId),
-    supabase.from("note_group_members").select("note_id, group_id").eq("user_id", userId),
+  const [rows, members] = await Promise.all([
+    collectNoteRows<NoteGroup>(supabase.from("note_groups")
+      .select("*", { count: "exact" }).eq("user_id", userId).order("id"), "id"),
+    collectNoteRows<{ note_id: string; group_id: string }>(supabase.from("note_group_members")
+      .select("note_id, group_id", { count: "exact" }).eq("user_id", userId).order("note_id"), "note_id"),
   ]);
-  if (groupsRes.error) throwPostgrestError(groupsRes.error);
-  if (membersRes.error) throwPostgrestError(membersRes.error);
-  const groups = sortGroups((groupsRes.data || []) as NoteGroup[]);
+  const groups = sortGroups(rows);
   const known = new Set(groups.map((g) => g.id));
   const membership = new Map<string, string>();
-  for (const row of (membersRes.data || []) as Array<{ note_id: string; group_id: string }>) {
+  for (const row of members) {
     if (known.has(row.group_id)) membership.set(row.note_id, row.group_id);
   }
   return { groups, membership };
@@ -153,5 +149,5 @@ export async function moveNotesToGroup(
         { onConflict: "note_id" }
       );
   if (error?.code === "23503") throw new Error("目标分组或笔记已不存在，请刷新后重试");
-  if (error) throwPostgrestError(error);
+  if (error) throw Object.assign(new Error(error.message), { code: error.code });
 }

@@ -44,7 +44,7 @@ export type NoteViewMode = "card" | "list";
 type DialogKind = "export" | "autotag" | "share" | null;
 
 /**
- * N04：批量收藏上下文——列表页一次 in(id) 查询全部收藏状态，卡片经 Context 共享，
+ * N04：批量收藏上下文——列表页分页查询收藏状态，卡片经 Context 共享，
  * 避免 100 张卡片打 100 次收藏查询。未提供 Context 的调用方回退为卡片各自查询。
  */
 export interface NoteFavoritesContextValue {
@@ -54,7 +54,7 @@ export interface NoteFavoritesContextValue {
 export const NoteFavoritesContext = createContext<NoteFavoritesContextValue | null>(null);
 
 interface NoteCardProps {
-  note: NoteWithTags;
+  note: NoteWithTags & { preview?: string | null };
   view: NoteViewMode;
   searchMatch?: NoteSearchMatch | null;
   titleMatched?: boolean;
@@ -111,7 +111,10 @@ export function NoteCard({
         onDragEnd: () => setIsDraggingNote(false),
       }
     : {};
-  const excerpt = searchMatch?.snippet || extractExcerpt(note.content);
+  const preview = Array.from(note.preview || "");
+  const excerpt = searchMatch?.snippet || (preview.length > 120
+    ? preview.slice(0, 120).join("") + "…"
+    : note.preview || extractExcerpt(note.content));
   const tags = note.tags || [];
   const href =
     !titleMatched && searchMatch?.blockId
