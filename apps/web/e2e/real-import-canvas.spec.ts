@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { createBoardShape, createTextBlock, emptyDoc } from "../lib/canvas/model";
 
 /**
  * 真实后端「导入 → 恢复 → 中断回收 → 重试 → 画布联动」回归（收口阶段 5）。
@@ -42,12 +43,12 @@ const FILE_BYTES = Buffer.from("# 真实导入标题\n\n- 中断恢复验证\n- 
 test.describe("真实后端导入与画布联动（收口阶段 5）", () => {
   test.skip(!REAL, "REAL_DB_E2E=1 + COLLAB_E2E=1 时才运行（需本地真实后端全栈）");
 
-  async function login(page: Page) {
+  async function login(page: Page, account = email) {
     await page.addInitScript(() => {
       window.localStorage.setItem("organize:onboarded", "1");
     });
     await page.goto("/login");
-    await page.getByPlaceholder("邮箱地址").fill(email);
+    await page.getByPlaceholder("邮箱地址").fill(account);
     await page.getByPlaceholder("密码").fill(password);
     await page.getByRole("button", { name: "登录", exact: true }).click();
     // 登录后进入工作台首页
@@ -195,5 +196,67 @@ test.describe("真实后端导入与画布联动（收口阶段 5）", () => {
     // 快照内容仍在（任何状态都不隐藏已保存的画布快照）
     await expect(card.locator(".canvas-material-card-title")).toHaveText("真实联动速记标题");
     await expect(card.getByText("来源不可用")).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("画布离线编辑后另一设备已保存，重开仅改标题也不覆盖原件", async ({ page, browser, baseURL }) => {
+    const account = `canvas-recovery-${crypto.randomUUID()}@real.test`;
+    const db = createClient(URL, ANON_KEY);
+    expect((await db.auth.signUp({ email: account, password })).error).toBeNull();
+    await login(page, account);
+    // 另一个浏览器上下文共享身份，但不共享 IndexedDB 草稿。
+    const second = await browser.newContext({ baseURL, storageState: await page.context().storageState() });
+    try {
+      await page.goto("/canvas");
+      await page.getByRole("button", { name: "新建构思画布" }).first().click();
+      await expect(page.getByTestId("canvas-viewport")).toBeVisible();
+      const original = page.url();
+      const id = original.split("/").pop()!;
+      const other = await second.newPage();
+      await other.goto(original);
+      await expect(other.getByTestId("canvas-viewport")).toBeVisible();
+
+      let offline = true;
+      const writes: number[] = [];
+      await page.route(`**/api/canvases/${id}`, (route) => {
+        if (route.request().method() !== "PATCH") return route.continue();
+        writes.push(route.request().postDataJSON().expected_revision);
+        return offline ? route.abort("internetdisconnected") : route.continue();
+      });
+      await page.getByLabel("画布名称").fill("离线修改");
+      await expect(page.getByTestId("canvas-save-status")).toContainText("保存失败");
+      await page.getByRole("link", { name: "返回画布列表", exact: true }).click();
+      await expect(page).toHaveURL(/\/canvas$/);
+
+      const doc = emptyDoc();
+      const board = createBoardShape({ x: 0, y: 0 });
+      board.regions[0].sections[0].columns[0].blocks = [createTextBlock("body", "另一台设备的新正文")];
+      doc.boards = [board];
+      const revision = await other.evaluate(async ({ doc, id }) => {
+        const result = await fetch(`/api/canvases/${id}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: "云端更新", content: doc, expected_revision: 1 }),
+        });
+        return (await result.json()).revision;
+      }, { doc, id });
+      expect(revision).toBe(2);
+      offline = false;
+      await page.goto(original);
+      await expect(page.getByTestId("canvas-conflict-banner")).toBeVisible();
+      await page.getByLabel("画布名称").fill("草稿重命名");
+      await page.waitForTimeout(1200); // 越过自动保存的防抖周期
+      await page.getByRole("button", { name: "比较版本" }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toContainText("另一台设备的新正文");
+      await expect(page.getByTestId("canvas-conflict-banner")).toBeHidden();
+      await dialog.getByRole("button", { name: "另存副本", exact: true }).click();
+      await expect(page.getByLabel("画布名称")).toHaveValue("草稿重命名 副本");
+      const rows = await db.from("canvas_documents").select("id,title,content,revision");
+      expect(rows.error).toBeNull();
+      expect(rows.data).toHaveLength(2);
+      expect(rows.data!.find((row) => row.id === id)).toMatchObject({ title: "云端更新", revision: 2, content: doc });
+      expect(writes).toEqual([1]);
+    } finally {
+      await second.close();
+    }
   });
 });

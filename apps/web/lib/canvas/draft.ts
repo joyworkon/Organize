@@ -32,7 +32,9 @@ function draftKey(userId: string, docId: string): string {
   return `${userId}:${docId}`;
 }
 
-let memoryDrafts: Map<string, CanvasDraft> | null = null;
+// 仅内存续写时保留它实际替代的磁盘快照，不能在清理时猜测另一标签页写了什么。
+type MemoryDraft = { draft: CanvasDraft; previous?: CanvasDraft | null };
+let memoryDrafts: Map<string, MemoryDraft> | null = null;
 let memoryBlobs: Map<string, Blob> | null = null;
 
 function openDb(): Promise<IDBDatabase | null> {
@@ -63,46 +65,77 @@ function reqAsPromise<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 
-export async function saveDraft(draft: CanvasDraft): Promise<void> {
+/** true 表示写盘事务已提交。仅内存可用时不能把草稿当作刷新后仍在。 */
+export async function saveDraft(draft: CanvasDraft, previous?: CanvasDraft | null): Promise<boolean> {
+  const key = draftKey(draft.userId, draft.docId);
   const db = await openDb();
-  if (!db) {
-    memoryDrafts ??= new Map();
-    memoryDrafts.set(draftKey(draft.userId, draft.docId), draft);
-    return;
+  if (db) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(DRAFT_STORE, "readwrite");
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error);
+        tx.objectStore(DRAFT_STORE).put(draft, key);
+      });
+      if ((memoryDrafts?.get(key)?.draft.updatedAt ?? 0) <= draft.updatedAt) memoryDrafts?.delete(key);
+      return true;
+    } catch (error) {
+      console.warn("[canvas] 草稿写入 IndexedDB 失败，回退内存", error);
+    } finally {
+      db.close();
+    }
   }
-  try {
-    const tx = db.transaction(DRAFT_STORE, "readwrite");
-    await reqAsPromise(tx.objectStore(DRAFT_STORE).put(draft, draftKey(draft.userId, draft.docId)));
-  } catch (error) {
-    console.warn("[canvas] 草稿写入 IndexedDB 失败，回退内存", error);
-    memoryDrafts ??= new Map();
-    memoryDrafts.set(draftKey(draft.userId, draft.docId), draft);
-  }
+  memoryDrafts ??= new Map();
+  const pending = memoryDrafts.get(key);
+  memoryDrafts.set(key, { draft, previous: pending && pending.draft === previous ? pending.previous : previous });
+  return false;
+}
+
+/** 仅用于 loadDraft 返回的原始快照。 */
+export function isVolatileDraft(draft: CanvasDraft): boolean {
+  return memoryDrafts?.get(draftKey(draft.userId, draft.docId))?.draft === draft;
 }
 
 export async function loadDraft(userId: string, docId: string): Promise<CanvasDraft | null> {
+  const key = draftKey(userId, docId);
   const db = await openDb();
-  if (!db) return memoryDrafts?.get(draftKey(userId, docId)) ?? null;
+  if (!db) return memoryDrafts?.get(key)?.draft ?? null;
   try {
     const tx = db.transaction(DRAFT_STORE, "readonly");
-    const draft = await reqAsPromise(tx.objectStore(DRAFT_STORE).get(draftKey(userId, docId)));
-    return (draft as CanvasDraft | undefined) ?? null;
+    const draft: CanvasDraft | undefined = await reqAsPromise(tx.objectStore(DRAFT_STORE).get(key));
+    const memory = memoryDrafts?.get(key)?.draft;
+    if (memory && (!draft || memory.updatedAt >= draft.updatedAt)) return memory;
+    return draft ?? null;
   } catch {
-    return memoryDrafts?.get(draftKey(userId, docId)) ?? null;
+    return memoryDrafts?.get(key)?.draft ?? null;
+  } finally {
+    db.close();
   }
 }
 
-export async function deleteDraft(userId: string, docId: string): Promise<void> {
+/** 只清除当前编辑器确认过的快照，避免迟到的响应删掉另一标签页的新草稿。 */
+export async function deleteDraft(userId: string, docId: string, expected?: CanvasDraft): Promise<void> {
+  const key = draftKey(userId, docId);
+  const matches = (current: CanvasDraft | undefined, target: CanvasDraft) =>
+    current?.updatedAt === target.updatedAt && current.localSeq === target.localSeq
+    && current.savedRevision === target.savedRevision && current.title === target.title
+    && JSON.stringify(current.doc) === JSON.stringify(target.doc);
+  const pending = memoryDrafts?.get(key);
+  const clearMemory = !expected || matches(pending?.draft, expected);
+  const previous = clearMemory && pending?.previous;
+  if (clearMemory) memoryDrafts?.delete(key);
   const db = await openDb();
-  if (!db) {
-    memoryDrafts?.delete(draftKey(userId, docId));
-    return;
-  }
+  if (!db) return;
   try {
-    const tx = db.transaction(DRAFT_STORE, "readwrite");
-    await reqAsPromise(tx.objectStore(DRAFT_STORE).delete(draftKey(userId, docId)));
-  } catch {
-    memoryDrafts?.delete(draftKey(userId, docId));
+    const store = db.transaction(DRAFT_STORE, "readwrite").objectStore(DRAFT_STORE);
+    const current = expected ? await reqAsPromise(store.get(key)) : undefined;
+    if (!expected || matches(current, expected) || (previous && matches(current, previous))) {
+      await reqAsPromise(store.delete(key));
+    }
+  } catch (error) {
+    console.warn("[canvas] 无法清除本机草稿", error);
+  } finally {
+    db.close();
   }
 }
 
