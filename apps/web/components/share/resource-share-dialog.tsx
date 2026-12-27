@@ -41,6 +41,7 @@ import {
   type TransferCandidate,
 } from "@/lib/share/transfer-candidates-load";
 import { nextTransferCandidateNamesAfterLoad } from "@/lib/share/transfer-candidate-names-load";
+import { transferConstraintMessage } from "@/lib/share/transfer-constraint";
 import {
   nextCollaboratorGrantsAfterLoad,
   type CollaboratorGrantRow,
@@ -815,10 +816,10 @@ function TransferOwnershipSection({
           // 共享空间成员的档案可见（064）；查不到名字时回退「协作者」
           const { data: profileRows, error: profileErr } = await supabase
             .from("user_profiles")
-            .select("user_id, display_name")
-            .in("user_id", userIds);
+            .select("id, display_name")
+            .in("id", userIds);
           for (const p of profileRows || [])
-            nameById.set(p.user_id, p.display_name as string | null);
+            nameById.set(p.id, p.display_name as string | null);
           profileError = profileErr;
         }
       } catch {
@@ -863,7 +864,7 @@ function TransferOwnershipSection({
     const target = candidates.find((c) => c.user_id === selected);
     const ok = await showConfirm({
       title: "移交属主？",
-      description: COPY[resourceType].transferConfirm.replace("{name}", target?.name || "该协作者"),
+      description: COPY[resourceType].transferConfirm.replace("{name}", () => target?.name || "该协作者"),
       confirmText: "移交",
       destructive: true,
     });
@@ -875,7 +876,9 @@ function TransferOwnershipSection({
         [resourceType === "note" ? "p_note_id" : "p_item_id"]: resourceId,
         p_new_owner: selected,
       });
-      if (rpcErr) throw new Error(rpcErrorMessage(rpcErr, COPY[resourceType].noun));
+      if (rpcErr) {
+        throw new Error(transferConstraintMessage(resourceType, rpcErr) ?? rpcErrorMessage(rpcErr, COPY[resourceType].noun));
+      }
       // 角色已变更：整页重载，让页面按新角色重建保存/写入管线
       window.location.reload();
     } catch (e) {
@@ -944,7 +947,7 @@ function TransferOwnershipSection({
           {candidatesRetryRow}
         </div>
       )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="break-words text-sm text-destructive">{error}</p>}
     </section>
   );
 }
