@@ -572,10 +572,10 @@ function CalendarPageInner() {
     <div ref={screenRef} className="organize-task-screen organize-calendar-screen relative flex min-h-0 w-full overflow-hidden bg-background text-foreground">
       <div className={cn("relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden", panels.detailOnly ? "hidden" : "flex")}>
         {selectedTaskId && !selectedTask && !loading && (
-          <TaskLinkNotice failed={!!taskError} stale={tasks.length > 0} deleted={!!linkedTask?.deleted_at} returnLabel="返回日历"
+          <TaskLinkNotice issue={loadIssue} failed={!!taskError} stale={tasks.length > 0} deleted={!!linkedTask?.deleted_at} returnLabel="返回日历"
             onClose={closeTask} onRetry={() => void refetch()} />
         )}
-        {loadIssue && !(selectedTaskId && !selectedTask && taskError) && (
+        {loadIssue && !(selectedTaskId && !selectedTask && !loading) && (
           <TaskLoadIssue issue={loadIssue} loading={loading} stale={!!taskError && !!tasks.length} />
         )}
         {/* 刷新时用遮罩而非卸载视图：保住周/月/日视图的内部状态（如当前模式与拖拽） */}

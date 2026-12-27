@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => {
       },
     },
     taskError: null as string | null,
+    loadIssue: null as string | null,
     refetch: vi.fn(),
     setTasks: vi.fn(),
     params: new URLSearchParams(),
@@ -54,6 +55,7 @@ vi.mock("@/lib/tasks/workspace", async (original) => ({
     dependencies: [],
     loading: false,
     error: mocks.taskError,
+    loadIssue: mocks.loadIssue,
     refetch: mocks.refetch,
     setTasks: mocks.setTasks,
     supabase: mocks.supabase,
@@ -245,6 +247,7 @@ describe("日历任务详情面板", () => {
     mocks.params = new URLSearchParams();
     mocks.tasks = [];
     mocks.taskError = null;
+    mocks.loadIssue = null;
     mocks.refetch.mockClear();
     mocks.push.mockClear();
     mocks.replace.mockClear();
@@ -272,14 +275,18 @@ describe("日历任务详情面板", () => {
   it.each([
     ["missing", "未找到此任务"],
     ["deleted", "已移入垃圾箱"],
+    ["trash-unavailable", "已删除任务加载失败"],
     ["failed", "任务加载失败"],
   ])("%s 链接保留重试与返回，不改变筛选", async (reason, message) => {
     mocks.params = new URLSearchParams("scope=list&list=l1&task=t1");
     if (reason === "failed") mocks.taskError = "网络不可用";
+    if (reason === "trash-unavailable") mocks.loadIssue = "已删除任务加载失败";
     if (reason === "deleted") mocks.tasks = [{ ...peekTask, deleted_at: new Date().toISOString() }];
     await renderPage();
     const alert = container.querySelector('[role="alert"]')!;
     expect(alert.textContent).toContain(message);
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    if (reason === "trash-unavailable") expect(alert.textContent).not.toContain("未找到此任务");
     expect(container.querySelector('[aria-label="任务详情"]')).toBeNull();
     const click = (label: string) => act(async () => {
       Array.from(alert.querySelectorAll("button")).find((button) => button.textContent === label)!.click();
@@ -289,6 +296,7 @@ describe("日历任务详情面板", () => {
     await click("返回日历");
     expect(replacedUrl()).toBe("/tasks/calendar?scope=list&list=l1");
     mocks.taskError = null;
+    mocks.loadIssue = null;
     mocks.tasks = [peekTask];
     await renderPage();
     expect(container.querySelector('[role="alert"]')).toBeNull();

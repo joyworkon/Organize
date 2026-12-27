@@ -211,7 +211,7 @@ test("真实已删任务在侧栏和列表只出现一次，RPC 重试后能从�
   const main = page.locator("main");
   const failure = main.getByRole("alert").filter({ hasText: "已删除任务加载失败" });
   await expect(failure).toBeVisible();
-  await expect(main.getByText("垃圾箱是空的")).toHaveCount(0);
+  await expect(main.getByText("没有已删除的任务")).toHaveCount(0);
   await page.unroute(api);
   await failure.getByRole("button", { name: "重试" }).click();
   const restore = main.getByRole("button", { name: "恢复任务：周日计划" });
@@ -219,7 +219,7 @@ test("真实已删任务在侧栏和列表只出现一次，RPC 重试后能从�
   const sidebar = page.locator(".organize-task-subnav-item:visible").filter({ hasText: "已删除任务" });
   await expect(sidebar).toHaveText("已删除任务1");
   await restore.click();
-  await expect(main.getByText("垃圾箱是空的")).toBeVisible();
+  await expect(main.getByText("没有已删除的任务")).toBeVisible();
   await expect(sidebar).toHaveText("已删除任务");
   const restored = await client.from("tasks").select("id, deleted_at").eq("id", task).single();
   expect(restored.data).toEqual({ id: task, deleted_at: null });

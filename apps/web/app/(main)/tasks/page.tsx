@@ -815,7 +815,7 @@ function TasksPageInner() {
     <div className="organize-task-screen flex h-[calc(100vh-11rem)] min-h-0 w-full overflow-hidden rounded-lg border bg-background text-foreground md:h-[calc(100vh-6rem)]">
       <section className={cn("organize-task-list-pane flex min-w-0 flex-1 flex-col", selectedTask && "hidden lg:flex")}>
         {missingTask && (
-          <TaskLinkNotice failed={!!loadError} stale={tasks.length > 0} deleted={!!linkedTask?.deleted_at} returnLabel="返回任务列表"
+          <TaskLinkNotice issue={loadIssue} failed={!!loadError} stale={tasks.length > 0} deleted={!!linkedTask?.deleted_at} returnLabel="返回任务列表"
             onClose={closeTask} onRetry={() => void fetchTasks()} />
         )}
         {/* U03：移动端清单头压缩（h1 缩小），首屏让位给任务列表 */}
@@ -1030,7 +1030,7 @@ function TasksPageInner() {
               </div>
             )}
 
-            {loadIssue && !(missingTask && loadError) && (
+            {loadIssue && !missingTask && (
               <TaskLoadIssue issue={loadIssue} loading={loading} stale={!!loadError && !!tasks.length} />
             )}
             {loading && tasks.length === 0 ? (
@@ -1039,7 +1039,7 @@ function TasksPageInner() {
               <>
                 {!filteredTasks.length ? (loadIssue ? null : (
                   <EmptyState icon={ListChecks}
-                    title={hasFilters ? "没有匹配的任务" : isTrashScope ? "垃圾箱是空的" : "还没有任务"}
+                    title={hasFilters ? "没有匹配的任务" : isTrashScope ? "没有已删除的任务" : "还没有任务"}
                     description={hasFilters ? "试试其他关键词或筛选条件" : isTrashScope ? "删除的任务会在这里出现，可直接恢复" : "写下下一步，或点右上角添加待办"} />
                 )) : isTrashScope ? <DeletedTaskList tasks={filteredTasks} /> : (
               <div className="overflow-hidden rounded-xl border bg-background">
