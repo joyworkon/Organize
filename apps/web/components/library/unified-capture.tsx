@@ -246,8 +246,9 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
           }
         }}
       >
-        <div className="flex min-w-0 items-start gap-2">
-          <PenLine className="mt-3.5 h-4 w-4 shrink-0 text-muted-foreground" />
+        {/* 先让装饰图标留出空间，单行提示和导入操作始终可用。 */}
+        <div className="flex min-w-0 items-start gap-2 [container-type:inline-size]">
+          <PenLine className="mt-3.5 h-4 w-4 shrink-0 text-muted-foreground [@container(max-width:14rem)]:hidden" />
           <textarea
             ref={composerRef}
             value={input}
@@ -281,7 +282,7 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
               importsOpen ? "bg-muted text-foreground" : "text-muted-foreground"
             )} aria-expanded={!!importsOpen} aria-controls="library-imports"
               aria-label="导入文件或识别整理" onClick={onToggleImports}>
-              <Paperclip className="h-4 w-4" />导入
+              <Paperclip className="h-4 w-4 [@container(max-width:14rem)]:hidden" />导入
             </button>
           )}
         </div>

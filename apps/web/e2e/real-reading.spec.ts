@@ -401,7 +401,22 @@ test("第二页文章可按标题和标签自然增高，无重叠或重复", as
   const panel = page.locator("#library-panel");
   const articles = panel.locator('a[href^="/library/"]');
   await expect(articles).toHaveCount(30);
-  await panel.getByRole("button", { name: /加载更多/ }).click();
+  // 首批还有分页按钮时就检查，点完「加载更多」后按钮会消失。
+  const loadMore = panel.getByRole("button", { name: /加载更多/ });
+  const capture = page.getByLabel("资料库统一输入", { exact: true });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.evaluate(() => document.fonts.ready);
+  for (const size of [24, 32]) {
+    await page.evaluate((px) => { document.documentElement.style.fontSize = px + "px"; }, size);
+    await expect(capture).toHaveAttribute("rows", "1");
+    expect(await capture.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    expect(await loadMore.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  }
+  await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loadMore.click();
   await expect(panel.getByRole("button", { name: /加载更多|加载中/ })).toHaveCount(0);
   const cards = panel.locator(".reading-list-row");
   const gaps = () => cards.evaluateAll((nodes) => {

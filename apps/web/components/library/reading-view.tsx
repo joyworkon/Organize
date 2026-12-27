@@ -852,8 +852,10 @@ export function ReadingView({ search, refreshTick, registerEscape }: ReadingView
 
       {hasMore && !loading && (
         <div className="text-center py-4">
-          <Button variant="outline" onClick={loadMore} disabled={loadingMore}>
-            {loadingMore ? "加载中..." : `加载更多（已显示 ${items.length} / ${total}）`}
+          <Button variant="outline" className="h-auto max-w-full flex-wrap whitespace-normal" onClick={loadMore} disabled={loadingMore}>
+            {loadingMore ? "加载中..." : (
+              <>加载更多<span className="text-balance">（已显示 {items.length} / {total}）</span></>
+            )}
           </Button>
         </div>
       )}
