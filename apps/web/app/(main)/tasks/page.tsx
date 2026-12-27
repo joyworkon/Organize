@@ -853,7 +853,7 @@ function TasksPageInner() {
     <div className="organize-task-screen flex h-[calc(100vh-11rem)] min-h-0 w-full overflow-hidden rounded-lg border bg-background text-foreground md:h-[calc(100vh-6rem)]">
       <section className={cn("organize-task-list-pane flex min-w-0 flex-1 flex-col", selectedTask && "hidden lg:flex")}>
         {missingTask && (
-          <TaskLinkNotice failed={!!loadError} deleted={!!linkedTask?.deleted_at} returnLabel="返回任务列表"
+          <TaskLinkNotice failed={!!loadError} stale={tasks.length > 0} deleted={!!linkedTask?.deleted_at} returnLabel="返回任务列表"
             onClose={closeTask} onRetry={() => void fetchTasks()} />
         )}
         {/* U03：移动端清单头压缩（h1 缩小），首屏让位给任务列表 */}
@@ -1066,7 +1066,7 @@ function TasksPageInner() {
 
             {loading && tasks.length === 0 ? (
               <div className="grid place-items-center py-20 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" /></div>
-            ) : loadError && tasks.length === 0 ? (
+            ) : missingTask && loadError && tasks.length === 0 ? null : loadError && tasks.length === 0 ? (
               <div className="flex flex-col items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-sm font-medium text-destructive">任务数据加载失败</p>
@@ -1076,7 +1076,7 @@ function TasksPageInner() {
               </div>
             ) : (
               <>
-                {loadError && tasks.length > 0 && (
+                {!missingTask && loadError && tasks.length > 0 && (
                   <div className="mb-3 flex items-center justify-between rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2">
                     <span className="text-xs text-destructive">刷新失败，当前显示的是上次内容</span>
                     <Button size="sm" variant="ghost" onClick={() => void fetchTasks()}>重试</Button>
