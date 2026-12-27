@@ -306,7 +306,7 @@ export default function ReadingDetailPage() {
           if (active && !statusError) setItem((prev) => prev ? { ...prev, reading_status: "reading" } : null);
         }
 
-        if (data.reading_progress && data.reading_progress > 0.01
+        if (active && data.reading_progress && data.reading_progress > 0.01
           && !new URLSearchParams(window.location.search).get("hl")) {
           cancelRestore = restoreReadingScroll(data.reading_progress, () => locatedHighlight.current);
         }

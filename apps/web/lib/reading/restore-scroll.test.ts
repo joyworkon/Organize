@@ -46,3 +46,13 @@ it("退出文章和高亮定位都能取消恢复，正常进入仍按布局校�
   expect(window.scrollTo).toHaveBeenLastCalledWith({ top: 300, behavior: "auto" });
   stop();
 });
+
+it("load 早于正文挂载时仍能在下一次布局后恢复进度", () => {
+  const height = vi.spyOn(document.documentElement, "scrollHeight", "get");
+  height.mockReturnValueOnce(0);
+  const stop = restoreReadingScroll(0.4, () => false);
+  window.dispatchEvent(new Event("load"));
+  vi.advanceTimersByTime(64);
+  expect(window.scrollTo).toHaveBeenCalledWith({ top: 400, behavior: "auto" });
+  stop();
+});

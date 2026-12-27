@@ -13,7 +13,7 @@ export function restoreReadingScroll(progress: number, hasLocated: () => boolean
     clearTimeout(early);
     clearTimeout(expire);
     inputs.forEach((name) => window.removeEventListener(name, cancel, true));
-    window.removeEventListener("load", onLoad);
+    window.removeEventListener("load", restore);
     document.removeEventListener("selectionchange", onSelect);
   }
   function onSelect() {
@@ -24,15 +24,12 @@ export function restoreReadingScroll(progress: number, hasLocated: () => boolean
     const height = document.documentElement.scrollHeight - window.innerHeight;
     if (height > 0) window.scrollTo({ top: height * progress, behavior: "auto" });
   }
-  function onLoad() {
-    restore();
-    cancel();
-  }
   frame = requestAnimationFrame(() => { frame = requestAnimationFrame(restore); });
   const early = setTimeout(restore, 600);
   const expire = setTimeout(cancel, 5000);
   inputs.forEach((name) => window.addEventListener(name, cancel, { capture: true, passive: true }));
-  window.addEventListener("load", onLoad);
+  // load 可能早于正文挂载，不取消双帧和首次布局校正。
+  window.addEventListener("load", restore, { once: true });
   document.addEventListener("selectionchange", onSelect);
   return cancel;
 }
