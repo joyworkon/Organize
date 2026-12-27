@@ -9,7 +9,8 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { appEvents } from "@/lib/plugin/events";
 import { setCurrentReadingItem } from "@/lib/plugin/current-context";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { readingBodyKind, readingResumeY, watchReadingLayout } from "@/lib/reading/reading-layout";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useReadingNotes } from "@/components/reading/reading-note-actions";
 import { fetchArticleHighlights } from "@/lib/reading/reading-note-choices";
@@ -134,15 +135,16 @@ export default function ReadingDetailPage() {
   const [editingDigest, setEditingDigest] = useState(false);
   const focusContentRef = useRef<HTMLDivElement>(null);
   const focusScrollContainerRef = useRef<HTMLDivElement>(null);
-  const progressTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const progressRef = useRef(0);
-  const rafRef = useRef<number | null>(null);
+  const topbarRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
+  const manualOverride = useRef(false);
+  const [savingStatus, setSavingStatus] = useState(false);
   const deepLinkId = useSearchParams().get("hl");
   const consumedLink = useRef<string | null>(null);
   const locatedHighlight = useRef(false);
   const [importSource, setImportSource] = useState<string | null>(null);
   const [isRefetching, setIsRefetching] = useState(false);
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const [scrollProgress, setScrollProgress] = useState<number | null>(null);
 
   const [item, setItem] = useState<ReadingItem | null>(null);
   const readingNotes = useReadingNotes(supabase, item, itemId);
@@ -186,7 +188,9 @@ export default function ReadingDetailPage() {
   const [roleLoadAttempt, setRoleLoadAttempt] = useState(0);
   const [fullWidth, setFullWidth] = useState(false);
 
-  const readingMinutes = item?.content ? estimateReadingTime(item.content) : null;
+  const bodyKind = useMemo(() => readingBodyKind(item?.content), [item?.content]);
+  const readingMinutes = useMemo(() => bodyKind === "text" && item?.content
+    ? estimateReadingTime(item.content) : null, [bodyKind, item?.content]);
   const renderedContent = useMemo(
     () => prepareReadingContent(item?.content || ""),
     [item?.content]
@@ -194,10 +198,6 @@ export default function ReadingDetailPage() {
   // React 19 按 dangerouslySetInnerHTML 对象引用比较：每次渲染新建对象会在任意重渲染
   // （如滚动进度 setItem）时重写正文 innerHTML，冲掉已注入的高亮 <mark>。引用必须稳定。
   const contentHtml = useMemo(() => ({ __html: renderedContent || "" }), [renderedContent]);
-  const focusContentHtml = useMemo(
-    () => ({ __html: renderedContent || "<p>无法提取正文内容</p>" }),
-    [renderedContent]
-  );
   // 目录刻度直接读正文 DOM：正文节点挂载/替换后交给它
   const [tocRoot, setTocRoot] = useState<HTMLDivElement | null>(null);
 
@@ -275,7 +275,12 @@ export default function ReadingDetailPage() {
     highlightReferencesRef.current = {};
     setHighlightReferences({});
     setHighlightReferencesLoadError(null);
-    progressRef.current = 0;
+    setScrollProgress(null);
+    setFocusMode(false);
+    setEditingDigest(false);
+    setIsRefetching(false);
+    manualOverride.current = false;
+    setSavingStatus(false);
     canWriteStateRef.current = false;
     setCanWriteState(false);
     async function loadItem() {
@@ -297,18 +302,12 @@ export default function ReadingDetailPage() {
         setCanWriteState(writable);
         setItem(data as ReadingItem);
         setFullWidth(data.full_width ?? false);
-        progressRef.current = data.reading_progress || 0;
-        if (writable && data.reading_status === "unread") {
-          const { error: statusError } = await supabase
-            .from("reading_items")
-            .update({ reading_status: "reading" })
-            .eq("id", itemId);
-          if (active && !statusError) setItem((prev) => prev ? { ...prev, reading_status: "reading" } : null);
-        }
-
-        if (active && data.reading_progress && data.reading_progress > 0.01
+        if (data.reading_progress > 0.01 && readingBodyKind(data.content) === "text"
           && !new URLSearchParams(window.location.search).get("hl")) {
-          cancelRestore = restoreReadingScroll(data.reading_progress, () => locatedHighlight.current);
+          cancelRestore = restoreReadingScroll(
+            () => readingResumeY(data.reading_progress, contentRef.current, topbarRef.current, footerRef.current),
+            () => locatedHighlight.current,
+          );
         }
       }
       if (active) setLoading(false);
@@ -433,145 +432,41 @@ export default function ReadingDetailPage() {
     };
   }, [itemId, supabase, otherItemsLoadAttempt]);
 
-  const calculateNormalProgress = useCallback((): number => {
-    const container = contentRef.current;
-    if (!container) return 0;
-
-    const containerRect = container.getBoundingClientRect();
-    const containerTop = containerRect.top + window.scrollY;
-    const containerHeight = container.offsetHeight;
-    const viewportHeight = window.innerHeight;
-    const scrollY = window.scrollY;
-
-    const bottomBarHeight = 80;
-    const effectiveViewportHeight = viewportHeight - bottomBarHeight;
-    const maxScroll = containerHeight - effectiveViewportHeight;
-
-    if (maxScroll <= 0) return 100;
-
-    const scrolled = scrollY - containerTop;
-    let progress = (scrolled / maxScroll) * 100;
-    progress = Math.min(Math.max(progress, 0), 100);
-
-    const distanceToBottom = containerHeight - (scrolled + effectiveViewportHeight);
-    if (distanceToBottom <= 60) {
-      progress = 100;
-    }
-
-    return progress;
-  }, []);
-
-  const calculateFocusProgress = useCallback((): number => {
-    const container = focusScrollContainerRef.current;
-    const content = focusContentRef.current;
-    if (!container || !content) return 0;
-
-    const scrollTop = container.scrollTop;
-    const viewportHeight = container.clientHeight;
-    const contentHeight = content.offsetHeight + 32 * 16;
-    const maxScroll = contentHeight - viewportHeight;
-
-    if (maxScroll <= 0) return 100;
-
-    let progress = (scrollTop / maxScroll) * 100;
-    progress = Math.min(Math.max(progress, 0), 100);
-
-    if (scrollTop + viewportHeight >= container.scrollHeight - 60) {
-      progress = 100;
-    }
-
-    return progress;
-  }, []);
-
-  const updateProgressToDB = useCallback((progressPercent: number) => {
-    if (progressTimerRef.current) {
-      clearTimeout(progressTimerRef.current);
-    }
-
-    progressTimerRef.current = setTimeout(() => {
-      progressTimerRef.current = null;
-
-      if (!canWriteStateRef.current) return; // 非属主（含只读分享）：只显示进度，不回写
-      const previousStatus = item?.reading_status || "unread";
-      const next = nextReadingProgress(progressPercent, progressRef.current, previousStatus);
-      if (!next) return;
-      const savedBefore = progressRef.current;
-      progressRef.current = next.progress;
-
-      setItem((prev) =>
-        prev ? { ...prev, reading_progress: next.progress, reading_status: next.status } : null
-      );
-
-      // 事件发射是副作用，放在 setState 更新器外面（项目约定）
-      if (previousStatus !== next.status) {
-        appEvents.emit("reading:status-changed", { itemId, from: previousStatus, to: next.status });
-      }
-
-      // supabase-js 查询是惰性的：必须 await/then 才会真正发出请求（此前漏掉导致进度从未落库）
-      void supabase
-        .from("reading_items")
-        .update({ reading_progress: next.progress, reading_status: next.status })
-        .eq("id", itemId)
-        .then(({ error }) => {
-          // 失败时回退已保存进度，下一次滚动会重试；不打断阅读
-          if (error && progressRef.current === next.progress) progressRef.current = savedBefore;
-        });
-    }, 300);
-  }, [itemId, supabase, item?.reading_status]);
-
-  const handleNormalScroll = useCallback(() => {
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-    }
-
-    rafRef.current = requestAnimationFrame(() => {
-      const progress = calculateNormalProgress();
-      setScrollProgress(progress);
-      updateProgressToDB(progress);
-    });
-  }, [calculateNormalProgress, updateProgressToDB]);
-
-  const handleFocusScroll = useCallback(() => {
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-    }
-
-    rafRef.current = requestAnimationFrame(() => {
-      const progress = calculateFocusProgress();
-      setScrollProgress(progress);
-      updateProgressToDB(progress);
-    });
-  }, [calculateFocusProgress, updateProgressToDB]);
-
+  const savedProgress = item?.reading_progress;
+  const savedStatus = item?.reading_status;
+  const loadedId = item?.id;
   useEffect(() => {
-    if (focusMode) {
-      const focusContainer = focusScrollContainerRef.current;
-      if (focusContainer) {
-        focusContainer.addEventListener("scroll", handleFocusScroll, { passive: true });
-        handleFocusScroll();
-      }
-      return () => {
-        if (focusContainer) {
-          focusContainer.removeEventListener("scroll", handleFocusScroll);
+    const content = focusMode ? focusContentRef.current : contentRef.current;
+    if (loading || editingDigest || !content || loadedId !== itemId || !savedStatus || bodyKind !== "text") return;
+    const generation = articleGeneration.current;
+    return watchReadingLayout({
+      content,
+      scroller: focusMode ? focusScrollContainerRef.current : null,
+      header: focusMode ? null : topbarRef.current,
+      footer: focusMode ? null : footerRef.current,
+      onProgress: setScrollProgress,
+      async onStable(percent) {
+        if (!canWriteStateRef.current || manualOverride.current) return;
+        const progress = savedProgress ?? 0;
+        // 正文真正可见后才算开始阅读，包括长文尚未滚动的 0%。
+        const next = nextReadingProgress(percent, progress, savedStatus, { bodyVisible: true });
+        if (!next) return;
+        const patch = { reading_progress: next.progress, reading_status: next.status };
+        // 只更新仍在旧状态且进度不领先的行，避免较慢的请求回退另一端的进度。
+        const query = supabase.from("reading_items").update(patch)
+          .eq("id", itemId).eq("reading_status", savedStatus).is("deleted_at", null);
+        const { data, error } = await (savedProgress == null
+          ? query.is("reading_progress", null)
+          : query.lte("reading_progress", patch.reading_progress)).select("id").maybeSingle();
+        if (error || !data || manualOverride.current || generation !== articleGeneration.current) return;
+        setItem((prev) => prev?.id === itemId && (prev.reading_progress ?? 0) <= patch.reading_progress
+          ? { ...prev, ...patch } : prev);
+        if (savedStatus !== patch.reading_status) {
+          appEvents.emit("reading:status-changed", { itemId, from: savedStatus, to: patch.reading_status });
         }
-      };
-    } else {
-      window.addEventListener("scroll", handleNormalScroll, { passive: true });
-      handleNormalScroll();
-      return () => window.removeEventListener("scroll", handleNormalScroll);
-    }
-  }, [focusMode, handleNormalScroll, handleFocusScroll]);
-
-  useEffect(() => {
-    return () => {
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
-      }
-      if (progressTimerRef.current) {
-        clearTimeout(progressTimerRef.current);
-      }
-    };
-  }, []);
+      },
+    });
+  }, [bodyKind, editingDigest, focusMode, itemId, loadedId, loading, renderedContent, savedProgress, savedStatus, supabase]);
 
   useEffect(() => {
     if (focusMode) {
@@ -682,31 +577,41 @@ export default function ReadingDetailPage() {
     const id = readyHighlightDeepLink(deepLinkId, {
       loading,
       hasContainer: !!contentRef.current,
+      bodyUnavailable: bodyKind === "empty" && !editingDigest,
       highlightCount: highlights.length,
     });
     if (!id || item?.id !== itemId || consumedLink.current === id || !highlights.some((h) => h.id === id)) return;
     consumedLink.current = id;
     locateHighlight(id);
-  }, [deepLinkId, highlights, loading, item?.id, itemId, locateHighlight]);
+  }, [bodyKind, deepLinkId, editingDigest, highlights, loading, item?.id, itemId, locateHighlight]);
 
   useEffect(() => {
     setBionicMode(false);
   }, [itemId]);
 
   const updateStatus = async (status: ReadingStatus) => {
-    if (!canWriteStateRef.current) return;
-    const { error } = await supabase
-      .from("reading_items")
-      .update({ reading_status: status })
-      .eq("id", itemId);
-    if (error) {
+    if (!canWriteStateRef.current || savingStatus || item?.id !== itemId) return;
+    const generation = articleGeneration.current;
+    const previousOverride = manualOverride.current;
+    // 手动选择在本次打开期间优先，尤其不能让短文在「撤销」后立即自动读完。
+    manualOverride.current = true;
+    setSavingStatus(true);
+    try {
+      const { data, error } = await supabase
+        .from("reading_items").update({ reading_status: status })
+        .eq("id", itemId).is("deleted_at", null).select("id").maybeSingle();
+      if (error || !data) throw new Error();
+      if (generation !== articleGeneration.current) return;
+      setItem((prev) => prev?.id === itemId ? { ...prev, reading_status: status } : prev);
+      if (item.reading_status !== status) {
+        appEvents.emit("reading:status-changed", { itemId, from: item.reading_status, to: status });
+      }
+    } catch {
+      if (generation !== articleGeneration.current) return;
+      manualOverride.current = previousOverride;
       toast({ title: "状态更新失败，请重试", variant: "destructive" });
-      return;
-    }
-    const previous = item?.reading_status;
-    setItem((prev) => prev ? { ...prev, reading_status: status } : null);
-    if (previous && previous !== status) {
-      appEvents.emit("reading:status-changed", { itemId, from: previous, to: status });
+    } finally {
+      if (generation === articleGeneration.current) setSavingStatus(false);
     }
   };
 
@@ -728,7 +633,8 @@ export default function ReadingDetailPage() {
 
   // 抓取失败（只存了链接）的条目：在阅读页直接重新抓取，而不是只显示「无法提取正文内容」
   const handleRefetch = useCallback(async () => {
-    if (!item || isRefetching) return;
+    if (item?.id !== itemId || !canWriteStateRef.current || isRefetching || isInternalUrn(item.url)) return;
+    const generation = articleGeneration.current;
     setIsRefetching(true);
     try {
       const res = await fetch("/api/scrape", {
@@ -737,7 +643,8 @@ export default function ReadingDetailPage() {
         body: JSON.stringify({ url: item.url, force: true }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.content) {
+      if (generation !== articleGeneration.current) return;
+      if (!res.ok || typeof data?.content !== "string" || readingBodyKind(data.content) === "empty") {
         toast({
           title: "仍然无法抓取正文",
           description: data?.error || "该网站可能需要登录或禁止抓取，可以点「原文」在浏览器中阅读",
@@ -748,16 +655,34 @@ export default function ReadingDetailPage() {
       const patch: Record<string, unknown> = { content: data.content, excerpt: data.excerpt ?? null };
       if (data.cover_image) patch.cover_image = data.cover_image;
       // 标题仍是 URL（抓取失败时的占位）才用抓到的标题覆盖，用户改过的标题不动
-      if (data.title && (!item.title || item.title === item.url)) patch.title = data.title;
-      const { error } = await supabase.from("reading_items").update(patch).eq("id", itemId);
-      if (error) {
-        toast({ title: "保存抓取结果失败，请重试", variant: "destructive" });
+      if (data.title && (!item.title?.trim() || item.title === item.url)) patch.title = data.title;
+      // 等待抓取期间，另一台设备也可能补全正文。允许无关的阅读状态变动，
+      // 但要核对将覆盖的字段，再用刚读取的版本做条件写，避免把正文放进过滤 URL。
+      const { data: latest, error } = await supabase.from("reading_items")
+        .select("url, title, content, excerpt, cover_image, updated_at")
+        .eq("id", itemId).is("deleted_at", null).maybeSingle();
+      if (generation !== articleGeneration.current) return;
+      if (error) throw error;
+      if (!latest || latest.url !== item.url || latest.content !== item.content
+        || latest.excerpt !== item.excerpt || latest.title !== item.title || latest.cover_image !== item.cover_image) {
+        toast({ title: "文章已更新，请刷新后查看" });
         return;
       }
-      setItem((prev) => (prev ? ({ ...prev, ...patch } as ReadingItem) : prev));
+      const query = supabase.from("reading_items").update(patch).eq("id", itemId).is("deleted_at", null);
+      const result = await (latest.updated_at == null ? query.is("updated_at", null)
+        : query.eq("updated_at", latest.updated_at)).select("id").maybeSingle();
+      if (generation !== articleGeneration.current) return;
+      if (result.error || !result.data) {
+        toast(result.error ? { title: "保存抓取结果失败，请重试", variant: "destructive" }
+          : { title: "文章已更新，请刷新后查看" });
+        return;
+      }
+      setItem((prev) => prev?.id === itemId ? ({ ...prev, ...patch } as ReadingItem) : prev);
       toast({ title: "已重新抓取正文" });
+    } catch {
+      if (generation === articleGeneration.current) toast({ title: "重新抓取失败，请重试", variant: "destructive" });
     } finally {
-      setIsRefetching(false);
+      if (generation === articleGeneration.current) setIsRefetching(false);
     }
   }, [isRefetching, item, itemId, supabase]);
 
@@ -932,6 +857,11 @@ export default function ReadingDetailPage() {
     if (changed) window.dispatchEvent(new CustomEvent("organize:tags-changed"));
   };
 
+  // 抓取失败时标题可能只是很长的 URL。保留完整链接，不将网址放大数十行。
+  const urlTitle = !isInternalUrn(item.url) && (!item.title?.trim() || item.title === item.url);
+  const displayTitle = urlTitle ? readingSourceLabel(item.url) || "已保存链接" : item.title || "无标题";
+  const sourceText = urlTitle ? item.url : readingSourceLabel(item.url);
+
   const handleRemoveItemTag = async (tagId: string) => {
     await removeItemTag(tagId);
     window.dispatchEvent(new CustomEvent("organize:tags-changed"));
@@ -961,10 +891,10 @@ export default function ReadingDetailPage() {
         highlights={highlights}
         unresolved={unresolved}
         onLocate={locateHighlight}
-        onReanchor={(id) => {
+        onReanchor={canWriteState && bodyKind === "text" && !editingDigest ? (id) => {
           setShowHighlightsPanel(false);
           setReanchorId(id);
-        }}
+        } : undefined}
         references={highlightReferences}
         loadError={highlightsLoadError}
         onRetry={retryLoadHighlights}
@@ -983,13 +913,13 @@ export default function ReadingDetailPage() {
 
       {/* 顶栏：全宽吸顶（负 margin 抵消主布局 p-4/md:p-6）。
           左侧返回+面包屑，右侧操作；进度条贴顶栏下沿 */}
-      <div className="reading-topbar organize-chrome-bar sticky top-14 md:top-0 z-30 -mx-4 -mt-4 mb-8 backdrop-blur md:-mx-6 md:-mt-6">
+      <div ref={topbarRef} className="reading-topbar organize-chrome-bar sticky top-14 md:top-0 z-30 -mx-4 -mt-4 mb-8 backdrop-blur md:-mx-6 md:-mt-6">
         <div className="flex h-14 items-center justify-between gap-2 px-2 md:h-10 md:px-3">
           <div className="flex items-center gap-1.5 min-w-0">
             <CollectionBackLink section="library" aria-label="返回阅读列表" className="grid h-11 w-11 shrink-0 place-items-center rounded-md hover:bg-accent md:h-8 md:w-8">
               <ArrowLeft className="h-5 w-5" />
             </CollectionBackLink>
-            <span className="truncate text-sm font-medium md:hidden">{item.title || "稍后读"}</span>
+            <span className="truncate text-sm font-medium md:hidden">{displayTitle}</span>
             <Breadcrumb className="hidden min-w-0 md:block">
               <BreadcrumbList>
                 <BreadcrumbItem className="hidden sm:inline-flex">
@@ -1005,7 +935,7 @@ export default function ReadingDetailPage() {
                     className="max-w-[20ch] sm:max-w-[30ch]"
                     title={item.title ?? undefined}
                   >
-                    {item.title || "无标题"}
+                    {displayTitle}
                   </BreadcrumbPage>
                 </BreadcrumbItem>
               </BreadcrumbList>
@@ -1036,6 +966,7 @@ export default function ReadingDetailPage() {
               size="sm"
               className={`gap-1 sm:gap-1.5 ${focusMode ? "bg-card text-primary shadow-xs hover:bg-card dark:bg-accent dark:hover:bg-accent" : ""}`}
               onClick={() => setFocusMode(!focusMode)}
+              disabled={bodyKind === "empty"}
               title="专注"
             >
               <Maximize2 className="h-3.5 w-3.5" />
@@ -1071,12 +1002,12 @@ export default function ReadingDetailPage() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            {!isInternalUrn(item.url) && <a href={item.url} target="_blank" rel="noopener noreferrer">
-              <Button variant="outline" size="sm" className="gap-2">
-                <ExternalLink className="h-3.5 w-3.5" />
-                原文
-              </Button>
-            </a>}
+            {!isInternalUrn(item.url) && (
+              <a href={item.url} target="_blank" rel="noopener noreferrer"
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-2")}>
+                <ExternalLink className="h-3.5 w-3.5" />原文
+              </a>
+            )}
           </div>
           <div className="mobile-reading-actions hidden">
             <FavoriteButton targetType="reading" targetId={itemId} />
@@ -1093,7 +1024,7 @@ export default function ReadingDetailPage() {
                 <DropdownMenuItem onSelect={() => setShareDialogOpen(true)}><Share2 className="mr-2 h-4 w-4" />分享文章</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => setBionicMode(!bionicMode)}><Zap className="mr-2 h-4 w-4" />{bionicMode ? "关闭速读" : "开启速读"}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setFocusMode(!focusMode)}><Maximize2 className="mr-2 h-4 w-4" />{focusMode ? "退出专注阅读" : "专注阅读"}</DropdownMenuItem>
+                <DropdownMenuItem disabled={bodyKind === "empty"} onSelect={() => setFocusMode(!focusMode)}><Maximize2 className="mr-2 h-4 w-4" />{focusMode ? "退出专注阅读" : "专注阅读"}</DropdownMenuItem>
                 <DropdownMenuItem onSelect={toggleFullWidth}><StretchHorizontal className="mr-2 h-4 w-4" />{fullWidth ? "恢复默认宽度" : "全宽阅读"}</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 {!isInternalUrn(item.url) && <DropdownMenuItem asChild><a href={item.url} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-2 h-4 w-4" />打开原文</a></DropdownMenuItem>}
@@ -1113,24 +1044,25 @@ export default function ReadingDetailPage() {
       >
         {/* 文章标题 */}
         <header className="mb-8">
-          <h1 className="text-[32px] font-semibold leading-[42px]">
-            {item.title}
+          <h1 className="text-balance text-[32px] font-semibold leading-[42px] [overflow-wrap:anywhere]">
+            {displayTitle}
           </h1>
-          <div className="flex items-center gap-3 mt-3 text-sm text-muted-foreground flex-wrap">
+          <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
             <a
               href={isInternalUrn(item.url) ? undefined : item.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-primary transition-colors"
+              className="min-w-0 truncate hover:text-primary transition-colors"
+              title={sourceText}
             >
-              {readingSourceLabel(item.url)}
+              {sourceText}
             </a>
             <span>·</span>
-            <span>{new Date(item.created_at).toLocaleDateString("zh-CN")}</span>
+            <span className="shrink-0">{new Date(item.created_at).toLocaleDateString("zh-CN")}</span>
             {readingMinutes && (
               <>
                 <span>·</span>
-                <span className="flex items-center gap-1">
+                <span className="flex shrink-0 items-center gap-1">
                   <Clock className="h-3 w-3 shrink-0 text-muted-foreground" />
                   <span>{formatReadingTime(readingMinutes)}</span>
                 </span>
@@ -1200,32 +1132,40 @@ export default function ReadingDetailPage() {
                 </button>
               </div>
             )}
-            {!item.content && !isInternalUrn(item.url) && (
-              <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed bg-muted/40 px-4 py-3 text-sm">
-                <span className="text-muted-foreground">没能抓取到这篇文章的正文（网站可能需要登录或限制抓取）。</span>
-                <span className="flex gap-2">
-                  <Button size="sm" variant="outline" disabled={isRefetching} onClick={() => void handleRefetch()}>
-                    {isRefetching && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-                    重新抓取
-                  </Button>
-                  <a href={item.url} target="_blank" rel="noopener noreferrer">
-                    <Button size="sm" variant="ghost"><ExternalLink className="mr-1.5 h-3.5 w-3.5" />打开原文</Button>
-                  </a>
-                </span>
+            {bodyKind === "empty" ? (
+              <div role="status" className="mb-4 space-y-2 rounded-xl border bg-muted/30 px-4 py-3 text-sm">
+                {isInternalUrn(item.url) ? <p>这份资料暂无正文。</p> : (
+                  <>
+                    <p>暂无正文。{canWriteState && item.reading_status !== "read" ? "读完原文后可手动标记已读。" : "可打开原文阅读。"}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <a className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-11")}
+                        href={item.url} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink className="mr-1.5 h-3.5 w-3.5" />打开原文
+                      </a>
+                      {canWriteState && (
+                        <Button size="sm" className="min-h-11" variant="ghost" disabled={isRefetching} onClick={() => void handleRefetch()}>
+                          {isRefetching && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                          重新抓取
+                        </Button>
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
+            ) : (
+              <HighlightMenu allowHighlight={canWriteState && bodyKind === "text"} onCreateHighlight={handleCreateHighlight} onReanchor={reanchor ? handleReanchor : undefined}>
+                <div
+                  ref={attachContent}
+                  className="reader-content"
+                  dangerouslySetInnerHTML={contentHtml}
+                />
+              </HighlightMenu>
             )}
-            <HighlightMenu allowHighlight={canWriteState && Boolean(renderedContent)} onCreateHighlight={handleCreateHighlight} onReanchor={reanchor ? handleReanchor : undefined}>
-              <div
-                ref={attachContent}
-                className="reader-content"
-                dangerouslySetInnerHTML={contentHtml}
-              />
-            </HighlightMenu>
           </>
         )}
 
         {/* 下一篇推荐 */}
-        <div className="pb-24 mt-12">
+        <div className={cn("pb-24", bodyKind === "empty" ? "mt-4" : "mt-12")}>
           {otherItemsLoadError && (
             <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 text-sm text-destructive">
               <span>{otherItemsLoadError}</span>
@@ -1245,9 +1185,9 @@ export default function ReadingDetailPage() {
               <div className="border rounded-md p-4 hover:bg-accent transition-colors cursor-pointer">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground mb-2">
                   <BookOpen className="h-4 w-4" />
-                  <span>📖 继续阅读</span>
+                  <span>继续阅读</span>
                 </div>
-                <h3 className="font-semibold text-lg mb-2">
+                <h3 className="line-clamp-2 text-lg font-semibold mb-2 [overflow-wrap:anywhere]">
                   {recommendedItem.title || "无标题"}
                 </h3>
                 <div className="flex items-center gap-3 text-sm text-muted-foreground">
@@ -1278,7 +1218,7 @@ export default function ReadingDetailPage() {
               <div className="border rounded-md p-4 hover:bg-accent transition-colors cursor-pointer text-center">
                 <div className="flex items-center justify-center gap-2 text-muted-foreground">
                   <Inbox className="h-4 w-4" />
-                  <span>🎉 暂无更多文章，回稍后读看看</span>
+                  <span>返回稍后读</span>
                 </div>
               </div>
             </Link>
@@ -1289,6 +1229,7 @@ export default function ReadingDetailPage() {
       {/* 底部操作 */}
       {/* 高亮面板打开时（xl 为固定右栏）让出右侧，避免「标记已读 / 写读书笔记」被面板遮住 */}
       <div
+        ref={footerRef}
         className={cn(
           "organize-sidebar-fixed-left fixed bottom-0 left-0 right-0 border-t bg-background/95 p-3 backdrop-blur transition-[left,right] duration-200",
           showHighlightsPanel && "xl:right-80"
@@ -1300,18 +1241,20 @@ export default function ReadingDetailPage() {
             fullWidth ? "max-w-none md:px-10" : "max-w-3xl"
           )}
         >
-          <span className="text-xs text-muted-foreground">
-            阅读进度: {Math.round(scrollProgress)}%
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {bodyKind === "empty" ? (isInternalUrn(item.url) ? "暂无正文" : "仅链接")
+              : bodyKind === "media" ? "媒体" : scrollProgress === null || editingDigest ? "—"
+                : "阅读进度 " + Math.round(scrollProgress) + "%"}
           </span>
           <div className="flex flex-wrap items-center justify-end gap-2">
             {/* 阅读状态是单一开关：已读时只提供「撤销」，未读/在读时只提供「标记已读」 */}
             {!canWriteState ? null : item.reading_status === "read" ? (
-              <Button variant="ghost" size="sm" onClick={() => updateStatus("unread")} title="标记为未读">
+              <Button variant="ghost" size="sm" disabled={savingStatus} onClick={() => updateStatus("unread")} title="标记为未读">
                 <Check className="mr-1.5 h-3.5 w-3.5" />
                 已读 · 撤销
               </Button>
             ) : (
-              <Button variant="outline" size="sm" onClick={() => updateStatus("read")}>
+              <Button variant="outline" size="sm" disabled={savingStatus} onClick={() => updateStatus("read")}>
                 标记已读
               </Button>
             )}
@@ -1338,24 +1281,25 @@ export default function ReadingDetailPage() {
             )}
           >
             <header className="mb-8">
-              <h1 className="text-[32px] font-semibold leading-[42px]">
-                {item.title}
+              <h1 className="text-balance text-[32px] font-semibold leading-[42px] [overflow-wrap:anywhere]">
+                {displayTitle}
               </h1>
-              <div className="flex items-center gap-3 mt-3 text-sm text-muted-foreground flex-wrap">
+              <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
                 <a
                   href={isInternalUrn(item.url) ? undefined : item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-primary transition-colors"
+                  className="min-w-0 truncate hover:text-primary transition-colors"
+                  title={sourceText}
                 >
-                  {readingSourceLabel(item.url)}
+                  {sourceText}
                 </a>
                 <span>·</span>
-                <span>{new Date(item.created_at).toLocaleDateString("zh-CN")}</span>
+                <span className="shrink-0">{new Date(item.created_at).toLocaleDateString("zh-CN")}</span>
                 {readingMinutes && (
                   <>
                     <span>·</span>
-                    <span className="flex items-center gap-1">
+                    <span className="flex shrink-0 items-center gap-1">
                       <Clock className="h-3 w-3 shrink-0 text-muted-foreground" />
                       <span>{formatReadingTime(readingMinutes)}</span>
                     </span>
@@ -1363,11 +1307,11 @@ export default function ReadingDetailPage() {
                 )}
               </div>
             </header>
-            <HighlightMenu allowHighlight={canWriteState && Boolean(renderedContent)} onCreateHighlight={handleCreateHighlight} onReanchor={reanchor ? handleReanchor : undefined}>
+            <HighlightMenu allowHighlight={canWriteState && bodyKind === "text"} onCreateHighlight={handleCreateHighlight} onReanchor={reanchor ? handleReanchor : undefined}>
               <div
                 ref={focusContentRef}
                 className="reader-content"
-                dangerouslySetInnerHTML={focusContentHtml}
+                dangerouslySetInnerHTML={contentHtml}
               />
             </HighlightMenu>
             <div className="mt-16 pt-8 border-t text-center">

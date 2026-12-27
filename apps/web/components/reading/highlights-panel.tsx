@@ -20,7 +20,7 @@ interface HighlightsPanelProps {
   highlights: Highlight[];
   unresolved: ReadonlySet<string>;
   onLocate: (id: string) => void;
-  onReanchor: (id: string) => void;
+  onReanchor?: (id: string) => void;
   references: Record<string, HighlightReferenceState>;
   loadError?: string | null;
   onRetry?: () => void;
@@ -173,9 +173,11 @@ export function HighlightsPanel({
                 <p className="break-words text-sm leading-relaxed">{highlight.content}</p>
                 <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-xs">
                   <span className="text-muted-foreground">原文位置待确认</span>
-                  <button type="button" className="min-h-10 underline underline-offset-4" onClick={() => onReanchor(highlight.id)}>
-                    重新定位
-                  </button>
+                  {onReanchor && (
+                    <button type="button" className="min-h-10 underline underline-offset-4" onClick={() => onReanchor(highlight.id)}>
+                      重新定位
+                    </button>
+                  )}
                 </div>
               </>
             ) : (

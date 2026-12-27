@@ -13,6 +13,10 @@ export function textToTiptap(paragraphs: string[]): JSONContent {
   };
 }
 
+export function hasBodyText(text: string) {
+  return /[^\s\u200b-\u200f\u2060]/.test(text);
+}
+
 /** 只在浏览器展开正文。template 保持导入片段惰性，按文本节点遍历一次，避免嵌套块重复。 */
 export function htmlToTextParagraphs(html: string): string[] {
   const template = document.createElement("template");
@@ -23,7 +27,7 @@ export function htmlToTextParagraphs(html: string): string[] {
   function flush() {
     for (const line of preDepth ? [text] : text.split(/\r?\n/)) {
       // 只跳过纯占位段。正文中的连接符、预格式化文本中的空行和缩进原样保留。
-      if (/[^\s\u200b-\u200f\u2060]/.test(line)) rows.push(preDepth ? line : line.trim());
+      if (hasBodyText(line)) rows.push(preDepth ? line : line.trim());
     }
     text = "";
   }
