@@ -47,11 +47,20 @@ test("窄屏选区菜单完整可点，开关速读和清单删除不改变原�
   await page.locator(".reader-content").evaluate((root) => {
     root.querySelector("p")!.style.marginBottom = "90px";
   });
-  await expect.poll(() => add.evaluate((button) => {
+  const distance = () => add.evaluate((button) => {
     const selection = window.getSelection()!.getRangeAt(0).getBoundingClientRect();
     const menu = button.parentElement!.parentElement!.getBoundingClientRect();
     return Math.round(selection.top - menu.bottom);
-  })).toBe(12);
+  });
+  await expect.poll(distance).toBe(12);
+  // 祖先容器位移不改变选区自身的宽高，ResizeObserver 不一定收到通知。
+  await page.locator(".reader-content").evaluate(async (root) => {
+    const wrapper = root.parentElement!;
+    wrapper.style.transition = "padding-top 150ms";
+    wrapper.style.paddingTop = "48px";
+    await Promise.all(wrapper.getAnimations().map((animation) => animation.finished));
+  });
+  await expect.poll(distance).toBe(12);
   await add.click();
   const mark = page.locator(".reader-content mark.hl-green");
   await expect(mark).toHaveText(quote);

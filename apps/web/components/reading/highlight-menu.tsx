@@ -61,7 +61,12 @@ export function HighlightMenu({ children, onCreateHighlight, onReanchor }: Highl
     const observer = new ResizeObserver(place);
     if (containerRef.current) observer.observe(containerRef.current);
     observer.observe(menu);
-    return () => observer.disconnect();
+    // 祖先容器只改变位置（例如路由切换）不一定触发正文尺寸变化。
+    document.addEventListener("transitionend", place, true);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("transitionend", place, true);
+    };
   }, [snapshot, onReanchor]);
 
   useEffect(() => {
