@@ -90,3 +90,27 @@ test("横屏窄窗的搜索框与控件不溢出，深色模式高亮沿用前�
   const colors = await hit.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(document.body).color]);
   expect(colors[0]).toBe(colors[1]);
 });
+
+test("按正文筛选时多选只作用于当前结果，换词清除不可见选项", async ({ page }) => {
+  await page.goto("/notes");
+  const main = page.locator("main");
+  const input = main.getByRole("searchbox", { name: "搜索笔记（标题 / 正文 / 标签）" });
+  const result = main.getByText("Cairn 设计系统落地清单", { exact: true }).first();
+  await expect(result).toBeVisible();
+  await main.getByRole("button", { name: "多选", exact: true }).click();
+  await result.click();
+  await expect(main.getByText(/已选 1\//)).toBeVisible();
+  await input.fill("产品");
+  await expect(main.getByText(/已选 1\/2 /)).toBeVisible();
+  await main.getByRole("checkbox").first().click();
+  await expect(main.getByText(/已选 2\/2 /)).toBeVisible();
+  await input.fill("产品 色板");
+  await expect(main.locator("mark").filter({ hasText: "色板" }).first()).toBeVisible();
+  await expect(main.getByText(/已选 1\/1 /)).toBeVisible();
+  await main.getByTitle("删除", { exact: true }).first().click();
+  await expect(page.getByText("将选中的 1 篇笔记移入垃圾箱？")).toBeVisible();
+  await page.getByRole("button", { name: "取消", exact: true }).last().click();
+  await input.fill("产品灵感碎片");
+  await expect(main.getByText("产品灵感碎片", { exact: true }).first()).toBeVisible();
+  await expect(main.getByText(/已选 \d+\//)).toHaveCount(0);
+});

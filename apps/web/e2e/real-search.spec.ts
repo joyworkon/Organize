@@ -104,11 +104,12 @@ test("面板按真实查询命中内容，换词忽略迟到结果，失败可�
 
 test("笔记列表加载失败与空结果区分，恢复后标签和正文可一起匹配", async ({ page }) => {
   await setup(page);
-  await page.route("**/rest/v1/notes?*", async (route) => {
+  const failRefresh = () => page.route("**/rest/v1/notes?*", async (route) => {
     if (decodeURIComponent(route.request().url()).includes("reading_item:reading_items")) {
       await route.fulfill({ status: 500, json: { message: "本次测试查询失败" } });
     } else await route.continue();
   });
+  await failRefresh();
   await page.goto("/notes");
   const main = page.locator("main");
   await expect(main.getByText("笔记列表加载失败")).toBeVisible();
@@ -120,6 +121,15 @@ test("笔记列表加载失败与空结果区分，恢复后标签和正文可�
   const input = main.getByRole("searchbox", { name: /搜索笔记/ });
   await input.fill("亲子读物 纸上航线");
   await expect(main.locator("mark").filter({ hasText: "纸上航线" }).first()).toBeVisible();
+  await expect(title).toBeVisible();
+  await failRefresh();
+  await page.evaluate(() => window.dispatchEvent(new Event("organize:notes-changed")));
+  await expect(main.getByRole("alert")).toContainText("正在显示上次加载的内容");
+  await expect(title).toBeVisible();
+  await expect(main.getByText("笔记列表加载失败")).toHaveCount(0);
+  await page.unroute("**/rest/v1/notes?*");
+  await main.getByRole("alert").getByRole("button", { name: "重试" }).click();
+  await expect(main.getByRole("alert")).toHaveCount(0);
   await expect(title).toBeVisible();
   await input.fill("毫无关联的词");
   await expect(main.getByText("没有找到匹配的笔记")).toBeVisible();
