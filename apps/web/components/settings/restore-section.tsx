@@ -2,7 +2,7 @@
 
 // P0-04：设置页「从备份恢复」入口。
 // 流程：选择 JSON 文件 → 客户端 inspect 预检（版本/行数/问题清单）→ 二次确认
-// （明示整体替换语义与排除项）→ POST /api/backup/restore → 逐表结果报告。
+// （仅写入空账户）→ POST /api/backup/restore → 逐表结果报告。
 // B07-4：可选第二输入「附件包」（.zip，与 JSON 成对导出的 organize-files-*.zip）——
 // 浏览器内完成安全解包校验 + Storage 重放（用户会话，只写自己 bucket），
 // 重映射随请求交服务端重写载荷（fail-closed 校验）；缺文件/上传失败进 missing
@@ -10,25 +10,10 @@
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { inspectBackupV2, BACKUP_TABLES, type BackupV2, type BackupIssue } from "@/lib/backup/schema";
-import {
-  AttachmentRestoreError,
-  restoreAttachmentPackage,
-  serializeAttachmentMapping,
-  type AttachmentMappingWire,
-} from "@/lib/backup/attachment-restore";
+import { restoreAccountBackup, type RestoreReport } from "@/lib/backup/restore-client";
 import { toast } from "@/hooks/use-toast";
 import { createClient } from "@/lib/supabase/client";
 import { Loader2, Upload, CheckCircle2, AlertTriangle, PackageOpen } from "@/components/icons";
-
-interface RestoreReport {
-  counts: Record<string, number>;
-  attachments?: {
-    migrated: { files: number; bytes: number };
-    missing: Array<{ file_key: string; old_urls: string[]; reason: string }>;
-    externalUrlCount: number;
-    inlineBase64Count: number;
-  };
-}
 
 const isMockMode = process.env.NEXT_PUBLIC_MOCK_BACKEND === "true";
 
@@ -78,69 +63,22 @@ export function RestoreSection() {
   };
 
   const doRestore = async () => {
-    if (!pending) return;
+    if (!pending || restoring) return;
     setRestoring(true);
-    let attachmentsWire: AttachmentMappingWire | undefined;
     try {
-      // B07-4：附件包先行（设计 §5 顺序「先文件后 JSON」）——浏览器内安全解包
-      // 校验 + Storage 重放，全部通过才进入载荷恢复
-      if (packageFile) {
-        setReplaying(true);
-        try {
-          const { data: { user } } = await supabase.auth.getUser();
-          if (!user) throw new AttachmentRestoreError("未登录");
-          const zipBytes = new Uint8Array(await packageFile.arrayBuffer());
-          const mapping = await restoreAttachmentPackage(zipBytes, {
-            supabase,
-            userId: user.id,
-          });
-          attachmentsWire = serializeAttachmentMapping(mapping);
-          if (mapping.missing.length > 0) {
-            toast({
-              title: `附件包：${mapping.migrated.files} 个已迁移，${mapping.missing.length} 个缺失/失败`,
-              description: "缺失项在恢复后以失效引用呈现，清单见完成报告",
-            });
-          }
-        } finally {
-          setReplaying(false);
-        }
-      }
-
-      const res = await fetch("/api/backup/restore", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          attachmentsWire ? { backup: pending, attachments: attachmentsWire } : pending
-        ),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        const message =
-          res.status === 409
-            ? "目标账户非空：恢复是整体替换语义，请先清空当前账户数据"
-            : data?.error || "恢复失败，未写入任何数据";
-        toast({ title: message, variant: "destructive" });
-        return;
-      }
-      setReport({
-        counts: (data?.counts ?? {}) as Record<string, number>,
-        attachments: attachmentsWire
-          ? {
-              migrated: attachmentsWire.migrated,
-              missing: attachmentsWire.missing,
-              externalUrlCount: attachmentsWire.externalUrlCount,
-              inlineBase64Count: attachmentsWire.inlineBase64Count,
-            }
-          : undefined,
-      });
+      const result = await restoreAccountBackup(supabase, pending, packageFile, setReplaying);
+      setReport(result);
       setPending(null);
       setPackageFile(null);
-      toast({ title: "恢复完成", description: "页面即将刷新以加载恢复的数据" });
-      setTimeout(() => window.location.reload(), 1500);
-    } catch {
+      if (result.attachments?.missing.length) {
+        toast({ title: "恢复完成，部分附件缺失", description: "请先核对下方清单，再刷新页面" });
+      } else {
+        toast({ title: "恢复完成", description: "页面即将刷新以加载恢复的数据" });
+        setTimeout(() => window.location.reload(), 1500);
+      }
+    } catch (error) {
       toast({
-        title: "附件包校验未通过或恢复请求失败",
-        description: "包损坏/校验失败时未写入任何数据",
+        title: error instanceof Error ? error.message : "恢复失败，请检查备份和网络",
         variant: "destructive",
       });
     } finally {
@@ -159,10 +97,9 @@ export function RestoreSection() {
         <h3 className="text-sm font-semibold">从备份恢复</h3>
       </div>
       <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
-        选择此前导出的 JSON 备份；如有配套的附件包（organize-files-*.zip）一并选择，
-        附件会重放到当前账户的存储并自动改写引用。恢复会先做完整校验（预检），并<b>整体写入当前账户</b>——
-        仅允许恢复到空账户；内部链接与任务绑定会在恢复时重建。
-        {!isMockMode && " 附件包在正式恢复前完成逐文件校验，任何损坏都不会写入数据。"}
+        请选择 JSON 备份。<b>仅能恢复到空账户</b>，回收站内的内容也计入检查。
+        原有内容会保留，恢复时会重建内部链接与任务关联。
+        {!isMockMode && " 如有配套的附件包，可一并选择。上传前会先检查账户并校验文件。"}
       </p>
       <input
         ref={fileRef}

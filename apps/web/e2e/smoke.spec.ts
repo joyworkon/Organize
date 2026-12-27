@@ -131,7 +131,7 @@ test("备份恢复：校验合同 + 非空账户 409 拒绝", async ({ page }) =
   // 账户非空（mock 种子数据）→ 服务端 409 → UI 明确拒绝，不假成功
   await page.getByRole("button", { name: "确认恢复" }).click();
   await expect(
-    page.getByText(/目标账户非空：恢复是整体替换语义，请先清空当前账户数据/)
+    page.getByText(/目标账户非空，请换用空账户恢复/)
   ).toBeVisible();
 });
 

@@ -41,6 +41,8 @@ export interface PackageRestoreOptions {
   userId: string;
   maxTotalBytes?: number;
   maxFiles?: number;
+  /** 仅在新路径上传成功后通知，用于确认未提交时的补偿清理。 */
+  onUploaded?: (bucket: PackageBucket, path: string) => void;
   /** 注入上传（单测）；默认 supabase-js storage .upload（用户会话） */
   uploadObject?: (
     bucket: PackageBucket,
@@ -328,6 +330,7 @@ export async function restoreAttachmentPackage(
       });
       continue;
     }
+    options.onUploaded?.(file.bucket, newPath);
     const newUrl = publicUrl(file.bucket, newPath);
     mapping.pathMap.set(`${file.bucket}/${file.path}`, {
       bucket: file.bucket,
