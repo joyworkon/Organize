@@ -120,26 +120,33 @@ export function MaterialImport({ onAdded }: { onAdded: () => void }) {
         if (dropped.length) void run(dropped);
       }}>
       <div className="flex flex-wrap items-center gap-2">
-        <Sparkles className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <span className="text-sm font-medium">导入物料</span>
-        <span className="min-w-0 flex-1 text-xs text-muted-foreground">拖入图片、文本或录音，识别排版后存入稍后读</span>
-        <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? "收起" : "选项 / 粘贴文字"}</Button>
-        <Button variant="outline" size="sm" disabled={busy || !processor} onClick={() => inputRef.current?.click()}><Upload className="mr-1.5 h-3.5 w-3.5" />选择文件</Button>
+        <span className="mr-auto inline-flex items-center gap-2 text-sm font-medium">
+          <Sparkles className="h-4 w-4 text-muted-foreground" />识别整理
+        </span>
+        <Button variant="outline" size="sm" className="h-11 md:h-8" disabled={busy || !processor} onClick={() => inputRef.current?.click()}>
+          <Upload className="mr-1.5 h-3.5 w-3.5" />选择素材
+        </Button>
         <input ref={inputRef} type="file" multiple accept={MATERIAL_ACCEPT} className="hidden" aria-label="选择待整理的文件" onChange={(event) => {
           const selected = Array.from(event.target.files ?? []); event.target.value = "";
           if (selected.length) void run(selected);
         }} />
       </div>
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+        图片、文字或录音会发给配置的 AI 服务。整理稿加入稍后读，不保存原件。
+      </p>
+      <Button variant="ghost" size="sm" className="mt-1 h-11 px-1 md:h-8" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {expanded ? "收起选项" : "粘贴文字与处理选项"}
+      </Button>
       {!processor && <p className="mt-2 text-xs text-muted-foreground">请在<Link href="/plugins" className="underline">插件管理</Link>启用“智能物料整理”。</p>}
       {expanded && <div className="mt-3 space-y-3">
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <label className="flex items-center gap-2">处理方式
-            <select aria-label="物料处理方式" className="rounded-md border bg-background px-2 py-1" value={mode} disabled={busy} onChange={(e) => setMode(e.target.value as MaterialRequest["mode"])}>
+          <label className="flex min-w-0 flex-wrap items-center gap-2">处理方式
+            <select aria-label="物料处理方式" className="min-h-11 max-w-full rounded-md border bg-background px-2 py-1 md:min-h-8" value={mode} disabled={busy} onChange={(e) => setMode(e.target.value as MaterialRequest["mode"])}>
               <option value="organize">按内容整理并分类</option><option value="extract">提取并排版（保留原文）</option>
             </select>
           </label>
-          {processors.length > 1 && <label className="flex items-center gap-2">整理插件
-            <select aria-label="整理插件" className="rounded-md border bg-background px-2 py-1" value={`${processor.pluginId}:${processor.extension.id}`} disabled={busy} onChange={(e) => setProcessorId(e.target.value)}>
+          {processors.length > 1 && <label className="flex min-w-0 flex-wrap items-center gap-2">整理插件
+            <select aria-label="整理插件" className="min-h-11 max-w-full rounded-md border bg-background px-2 py-1 md:min-h-8" value={`${processor.pluginId}:${processor.extension.id}`} disabled={busy} onChange={(e) => setProcessorId(e.target.value)}>
               {processors.map((p) => <option key={`${p.pluginId}:${p.extension.id}`} value={`${p.pluginId}:${p.extension.id}`}>{p.name} · {p.extension.label}</option>)}
             </select>
           </label>}
@@ -151,7 +158,7 @@ export function MaterialImport({ onAdded }: { onAdded: () => void }) {
             if (pasted.length) { event.preventDefault(); void run(pasted); }
           }} />
         <p className="text-xs leading-relaxed text-muted-foreground">支持 PNG / JPEG / WebP / GIF、TXT / Markdown / CSV / JSON、MP3 / WAV / M4A / OGG / WebM。每次最多 6 个文件、合计 20MB，单图最多 8MB。PDF、Office 文档和视频请先转为图片或文本。</p>
-        <p className="text-xs leading-relaxed text-muted-foreground">物料发送到<Link href="/settings" className="underline">设置中的 AI 服务</Link>，图片需要视觉模型，录音需要转写模型。整理后生成一篇未读条目，并自动添加分类和主题标签；原文件不自动保存。</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">请在<Link href="/settings" className="underline">AI 设置</Link>中为图片配置视觉模型，为录音配置转写模型。整理稿自动添加分类和主题标签。</p>
         <Button size="sm" disabled={busy || !processor || (!text.trim() && !files.length)} onClick={() => void run()}>整理并存入稍后读</Button>
       </div>}
       {files.length > 0 && <p className="mt-2 break-words text-xs text-muted-foreground">{files.map((file) => file.name).join("、")}</p>}

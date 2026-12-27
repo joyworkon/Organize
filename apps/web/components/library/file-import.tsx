@@ -39,9 +39,11 @@ type QueueRow = ImportFileResult & { file?: File };
 
 export function FileImport({
   onImported,
+  onBegin,
   compact = false,
 }: {
   onImported: () => void;
+  onBegin?: () => void;
   compact?: boolean;
 }) {
   const [dragging, setDragging] = useState(false);
@@ -55,6 +57,7 @@ export function FileImport({
 
   const submit = useCallback(async (pending: PendingFile[]) => {
     if (running || !pending.length) return;
+    onBegin?.();
     setRunning(true);
     // 先出队列占位（乐观状态：上传中），失败重试时保留原行
     setQueue((prev) => {
@@ -113,7 +116,7 @@ export function FileImport({
     } finally {
       setRunning(false);
     }
-  }, [running]);
+  }, [onBegin, running]);
 
   const runFiles = useCallback((files: File[]) => {
     const batchError = validateImportBatch(files);
@@ -175,14 +178,12 @@ export function FileImport({
       }}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Upload className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <span className="text-sm font-medium">导入文件</span>
-        <span className="min-w-0 flex-1 text-xs text-muted-foreground">
-          原件存档 + 提取正文入稍后读；支持 TXT / Markdown / CSV / JSON / PDF / DOCX / XLSX、图片与音频
+        <span className="mr-auto inline-flex items-center gap-2 text-sm font-medium">
+          <Upload className="h-4 w-4 text-muted-foreground" />保留原件
         </span>
-        <Button variant="outline" size="sm" disabled={running} onClick={() => inputRef.current?.click()}>
+        <Button variant="outline" size="sm" className="h-11 md:h-8" disabled={running} onClick={() => inputRef.current?.click()}>
           {running ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-          选择文件
+          导入文件
         </Button>
         <input
           ref={inputRef}
@@ -198,10 +199,13 @@ export function FileImport({
           }}
         />
       </div>
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+        选择或拖入文件，原件存入「文件」，提取的正文加入稍后读。支持文档、表格、图片和音频。
+      </p>
       {!isCompactIdle && (
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-          每次最多 6 个文件、合计 20MB；PDF 限 200 页，Excel 限 50 个工作表 / 10 万单元格。
-          扫描型 PDF 会提示需要 OCR；加密、损坏或超限文件会分别说明原因，原件保留、可单独重试。
+          支持 TXT、Markdown、CSV、JSON、PDF、DOCX、XLSX、图片和音频。每次最多 6 个文件，合计 20MB。PDF 限 200 页，Excel 限 50 个工作表 / 10 万单元格。
+          扫描型 PDF 会提示需要 OCR。加密、损坏或超限文件会分别说明原因，原件保留，可单独重试。
         </p>
       )}
 

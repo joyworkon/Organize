@@ -33,13 +33,14 @@ export function useMemoComposer(userId: string | null, entry: "library" | "main"
 
   // 保存期间可能已续写，另一标签页也可能更新同一份草稿。
   const clearInputIfSame = (submitted: string) => {
-    if (inputRef.current !== submitted) return;
+    if (inputRef.current !== submitted) return false;
     inputRef.current = "";
     setInput("");
     setDraftFailed(false);
     if (userId && loadMemoDraft(browserMemoStorage, userId, entry) === submitted) {
       clearMemoDraft(browserMemoStorage, userId, entry);
     }
+    return true;
   };
 
   const [failed, setFailed] = useState<Attempt | null>(null);
@@ -68,13 +69,14 @@ export function useMemoComposer(userId: string | null, entry: "library" | "main"
 interface SaveActionsProps {
   input: string;
   retry: boolean;
+  label: string;
   draftFailed: boolean;
   saving: boolean;
   disabled?: boolean;
   onSave: () => void;
 }
 
-export function MemoSaveActions({ input, retry, draftFailed, saving, disabled, onSave }: SaveActionsProps) {
+export function MemoSaveActions({ input, retry, label, draftFailed, saving, disabled, onSave }: SaveActionsProps) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(input);
@@ -96,7 +98,7 @@ export function MemoSaveActions({ input, retry, draftFailed, saving, disabled, o
       )}
       <Button type="button" size="sm" className="h-11 sm:h-8"
         onClick={onSave} disabled={!input.trim() || saving || disabled}>
-        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : retry ? "重试" : "保存"}
+        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : retry ? "重试" : label}
       </Button>
     </>
   );

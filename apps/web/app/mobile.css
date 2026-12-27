@@ -148,13 +148,8 @@
   .dashboard-capture > button { min-height: 44px; }
   .dashboard-capture > button:last-child { margin-left: auto; min-width: 88px; }
   .reading-quick-add { display: none; }
-  .reading-status-tabs { width: 100%; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .reading-status-tabs::-webkit-scrollbar { display: none; }
-  .reading-status-tabs > button { min-height: 44px; flex: 0 0 auto; padding-left: 12px; padding-right: 12px; white-space: nowrap; }
-  .reading-status-tabs > button > span { margin-left: 4px; }
-  .memo-composer { padding: 16px; border-radius: 16px; box-shadow: none; }
-  .memo-composer textarea { min-height: 108px; line-height: 1.7; }
-  .memo-composer button { min-height: 44px; min-width: 76px; }
+  .memo-actions > button { min-height: 44px; min-width: 44px; }
+  .memo-actions > button svg { width: 16px; height: 16px; }
   .mobile-note-tools { display: flex; gap: 6px; flex-wrap: wrap; }
   .mobile-note-tools button { min-height: 40px; }
   .mobile-note-tools > button { padding-left: 10px; padding-right: 10px; }

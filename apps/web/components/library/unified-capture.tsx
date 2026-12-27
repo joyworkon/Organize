@@ -5,11 +5,11 @@
 //   单 URL → collectReadingItem；多 URL → 逐条 collect；文字夹带 URL → 完整文字存速记
 //   + toast 动作「另存其中链接」；≤5000 字纯文本 → 速记；>5000 字 → 确定性物料切块
 //   （不截断，超 4 万字符明确报错）。
-// IME 防误提交（F01 同款 isImeComposing 守卫）、草稿（lib/memos/draft.ts，入口 "library"）、
+// IME 防误提交（F01 同款 isImeComposing 守卫）、草稿（lib/memos/draft.ts，入口 "library" 与旧 "main"）、
 // 提交互斥、速记离线队列与幂等 id 全部沿用既有链路（lib/memos/save-memo.ts）。
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { PenLine } from "@/components/icons";
+import { Paperclip, PenLine } from "@/components/icons";
 import { toast, dismiss as dismissToast } from "@/hooks/use-toast";
 import { isImeComposing } from "@/lib/input/submit-guard";
 import { classifyCapture, CAPTURE_MEMO_MAX_LENGTH } from "@/lib/library/classify-capture";
@@ -17,6 +17,8 @@ import { collectReadingItem, collectResultToast } from "@/lib/reading/collect";
 import { useMemoComposer, MemoSaveActions } from "./memo-submission";
 import { textToMaterialResult } from "@/lib/materials/text-material";
 import { materialFingerprint } from "@/lib/materials/article";
+import { parseMemoTags } from "@/lib/memos/tags";
+import { emitDataChanged } from "@/lib/desktop/notch";
 import { cn } from "@/lib/utils";
 
 export interface UnifiedCaptureHandle {
@@ -28,10 +30,11 @@ export interface UnifiedCaptureProps {
   onCaptured?: () => void;
   /** 由 LibraryAccountBoundary 注入的当前账号；换号时整个组件按 key 重建 */
   userId?: string | null;
+  importsOpen?: boolean;
+  onToggleImports?: () => void;
 }
 
-/** 拖入文件交给现有物料导入流程（MaterialImport 监听本事件并接管） */
-/** 阶段 D 起文件走导入流程（任务书 §七）；事件名保留 material 前缀的历史误称已无意义，换名 */
+/** 文件拖入统一输入框默认保留原件，FileImport 持续监听。 */
 export const IMPORT_FILES_EVENT = "organize:import-files";
 
 function shortUrl(url: string): string {
@@ -43,7 +46,7 @@ function shortUrl(url: string): string {
 }
 
 export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCaptureProps>(
-  function UnifiedCapture({ onCaptured, userId: boundUserId }, ref) {
+  function UnifiedCapture({ onCaptured, userId: boundUserId, importsOpen, onToggleImports }, ref) {
     const supabase = useMemo(() => createClient(), []);
     const [userId, setUserId] = useState<string | null>(boundUserId ?? null);
     /** 卸载（换号 remount）后为 false：停止剩余批量收集，旧 toast 动作失效 */
@@ -64,12 +67,32 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
       const handle = toast(props);
       if (handle?.id) toastIdsRef.current.add(handle.id);
     }, []);
-    const { input, updateInput, clearInputIfSame, saveMemo, retry, draftFailed } =
-      useMemoComposer(userId, "library");
+    // 原速记页与资料库各有一份草稿。保留各自的存储键、提交意图和重试 ID。
+    const library = useMemoComposer(userId, "library");
+    const legacy = useMemoComposer(userId, "main");
+    const [choice, setChoice] = useState<"library" | "main" | null>(null);
+    const legacyActive = choice ? choice === "main" : !!legacy.input && !library.input;
+    const { input, updateInput, clearInputIfSame, saveMemo, retry, draftFailed } = legacyActive ? legacy : library;
+    const [editing, setEditing] = useState(false);
+    const tags = useMemo(() => parseMemoTags(input), [input]);
+    const classification = useMemo(() => classifyCapture(input), [input]);
+    const isLinkList = classification.kind === "url" || classification.kind === "urls";
+    const expanded = editing || !!input || !!legacy.input || legacyActive;
     const [saving, setSaving] = useState(false);
     const [coarsePointer, setCoarsePointer] = useState(false);
     const [dragging, setDragging] = useState(false);
     const composerRef = useRef<HTMLTextAreaElement>(null);
+    // blur 在按下鼠标时发生。此时折叠输入区会把下方的文章或标签移出指针，
+    // 从而丢掉这次点击。点击已派发后再收起空输入区，Esc 也可主动收起。
+    useEffect(() => {
+      if (!editing) return;
+      const close = () => {
+        if (document.activeElement !== composerRef.current) setEditing(false);
+      };
+      document.addEventListener("click", close, true);
+      return () => document.removeEventListener("click", close, true);
+    }, [editing]);
+
     const onCapturedRef = useRef(onCaptured);
     onCapturedRef.current = onCaptured;
 
@@ -114,10 +137,13 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
       return allOk;
     }, [userId, notify]);
 
-    const handleSubmit = async () => {
+    const handleSubmit = async (memoOnly = false) => {
       const rawInput = input;
-      const cls = classifyCapture(rawInput);
-      if (cls.kind === "empty" || saving) return;
+      if (!rawInput.trim() || saving) return;
+      // 旧输入框允许把网址本身存成速记，不能改成抓取网页。
+      // 只有纯网址需要恢复「仅存为速记」的选择。混合文字保留另存链接的入口。
+      const asMemo = legacyActive || memoOnly || (isLinkList && retry);
+      const cls = asMemo ? { kind: "memo" as const, text: rawInput.trim() } : classification;
       setSaving(true);
       try {
         switch (cls.kind) {
@@ -136,9 +162,11 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
               notify({ title: "保存失败", description: result.message, variant: "destructive" });
               break;
             }
-            clearInputIfSame(rawInput);
+            const cleared = clearInputIfSame(rawInput);
             if (!aliveRef.current) break;
+            if (cleared && legacyActive) setChoice("library");
             if (result.status === "queued") {
+              window.dispatchEvent(new Event("organize:memo-queued"));
               notify({ title: "当前离线，已本地保存，联网后自动同步" });
               // MemoSyncBridge 在回放成功后通知，离线时不要重新请求服务端列表。
               break;
@@ -160,6 +188,7 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
             // 与 quick-add.tsx 同一合同：通知工作台/速记视图刷新；全部视图经 onCaptured 走 refreshTick
             onCapturedRef.current?.();
             window.dispatchEvent(new CustomEvent("organize:memos-synced"));
+            void emitDataChanged({ topic: "memos", origin: "main" });
             break;
           }
           case "text-material": {
@@ -196,7 +225,7 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
     return (
       <div
         className={cn(
-          "memo-composer rounded-lg border bg-card p-3 shadow-sm transition-colors focus-within:ring-1 focus-within:ring-primary",
+          "rounded-xl border bg-card px-3 transition-colors focus-within:ring-1 focus-within:ring-ring",
           dragging && "border-primary bg-accent"
         )}
         onDragOver={(event) => {
@@ -217,15 +246,23 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
           }
         }}
       >
-        <div className="flex items-start gap-2">
-          <PenLine className="mt-2.5 h-4 w-4 shrink-0 text-muted-foreground" />
+        <div className="flex min-w-0 items-start gap-2">
+          <PenLine className="mt-3.5 h-4 w-4 shrink-0 text-muted-foreground" />
           <textarea
             ref={composerRef}
             value={input}
-            onChange={(e) => updateInput(e.target.value)}
+            onFocus={() => setEditing(true)}
+            onChange={(e) => {
+              setChoice(legacyActive ? "main" : "library");
+              updateInput(e.target.value);
+            }}
             onKeyDown={(e) => {
               // F01：输入法组合态（中文选字）的 Enter 不作提交
               if (isImeComposing(e)) return;
+              if (e.key === "Escape") {
+                setEditing(false);
+                e.currentTarget.blur();
+              }
               if (e.key === "Enter") {
                 const submit = !e.shiftKey && (e.metaKey || e.ctrlKey || !coarsePointer);
                 if (!submit) return; // Shift+Enter / 触屏 Enter：换行
@@ -233,28 +270,64 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
                 void handleSubmit();
               }
             }}
-            placeholder="写点什么、粘贴链接，或拖入文件……"
+            placeholder={legacyActive ? "继续写速记" : "写速记或粘贴链接"}
             aria-label="资料库统一输入"
-            rows={3}
-            className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground/60"
+            rows={expanded ? 3 : 1}
+            className="min-w-0 flex-1 resize-none bg-transparent py-2.5 text-sm leading-6 outline-none placeholder:text-muted-foreground"
           />
-        </div>
-        <div className="mt-1 flex flex-wrap items-center justify-end gap-2">
-          {input.length > CAPTURE_MEMO_MAX_LENGTH * 0.9 && (
-            <span className="text-[11px] text-muted-foreground">
-              {input.length > CAPTURE_MEMO_MAX_LENGTH
-                ? "超长文本将作为物料保存（上限 4 万字符）"
-                : `${input.length}/${CAPTURE_MEMO_MAX_LENGTH}`}
-            </span>
+          {onToggleImports && (
+            <button type="button" className={cn(
+              "-mr-2 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm hover:bg-accent",
+              importsOpen ? "bg-muted text-foreground" : "text-muted-foreground"
+            )} aria-expanded={!!importsOpen} aria-controls="library-imports"
+              aria-label="导入文件或识别整理" onClick={onToggleImports}>
+              <Paperclip className="h-4 w-4" />导入
+            </button>
           )}
-          <MemoSaveActions
-            input={input}
-            retry={retry}
-            draftFailed={draftFailed}
-            saving={saving}
-            onSave={handleSubmit}
-          />
         </div>
+        {expanded && (
+          <div className="flex flex-wrap items-center justify-end gap-2 pb-2">
+            {(legacy.input || legacyActive) && (
+              <div className="mr-auto flex flex-wrap items-center gap-2 text-xs">
+                {legacyActive && <span className="text-muted-foreground">原速记草稿 · 仅存速记</span>}
+                <button type="button" className="min-h-11 underline underline-offset-4 md:min-h-8" disabled={saving}
+                  onClick={() => {
+                    setChoice(legacyActive ? "library" : "main");
+                    composerRef.current?.focus();
+                  }}>
+                  {legacyActive ? "切换到资料库输入" : "切换到原速记草稿"}
+                </button>
+              </div>
+            )}
+            {tags.length > 0 && (
+              <span className="mr-auto min-w-0 truncate text-xs text-muted-foreground">
+                {tags.map((tag) => `#${tag}`).join(" ")}
+              </span>
+            )}
+            {input.length > CAPTURE_MEMO_MAX_LENGTH * 0.9 && (
+              <span className="text-[11px] text-muted-foreground">
+                {input.length > CAPTURE_MEMO_MAX_LENGTH && !legacyActive
+                  ? "超长文本将作为物料保存（上限 4 万字符）"
+                  : `${input.length}/${CAPTURE_MEMO_MAX_LENGTH}`}
+              </span>
+            )}
+            {isLinkList && !legacyActive && !retry && input.trim().length <= CAPTURE_MEMO_MAX_LENGTH && (
+              <button type="button" className="min-h-11 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent md:min-h-8"
+                disabled={saving} onClick={() => void handleSubmit(true)}>
+                仅存为速记
+              </button>
+            )}
+            <MemoSaveActions
+              input={input}
+              retry={retry}
+              label={isLinkList && !legacyActive ? "保存到稍后读" : "保存"}
+              draftFailed={draftFailed}
+              saving={saving}
+              disabled={legacyActive && input.trim().length > CAPTURE_MEMO_MAX_LENGTH}
+              onSave={() => void handleSubmit()}
+            />
+          </div>
+        )}
       </div>
     );
   }

@@ -166,7 +166,7 @@ export function FilesView({
         <EmptyState
           icon={FileText}
           title="还没有导入过文件"
-          description="用上方「导入文件」拖入或选择文件：原件存档，正文提取后进入稍后读"
+          description="点上方「导入」选择文件，或把文件拖到输入框。原件保存在这里，正文加入稍后读。"
         />
       ) : visibleFiles.length === 0 ? (
         <EmptyState
