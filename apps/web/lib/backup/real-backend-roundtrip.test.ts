@@ -13,6 +13,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { fetchBackupData, pruneExportData } from "./export-data";
 import { scanAttachmentReferences, buildAttachmentPackage } from "./attachment-package";
 import { restoreAttachmentPackage } from "./attachment-restore";
+import { createNoteGroup, deleteNoteGroup, loadNoteGroups, moveNotesToGroup } from "@/lib/notes/groups";
 import { historyFile, historicalVersions } from "./history-fixture";
 import { BACKUP_TABLES, createBackupV2, inspectBackupV2 } from "./schema";
 import { prepareRestorePayload } from "./restore";
@@ -44,6 +45,57 @@ async function signUp(suffix: string): Promise<{ client: SupabaseClient; userId:
 }
 
 describe.skipIf(!REAL_DB)("真实后端备份往返", () => {
+  it("真实分组移动和跨账户恢复保留空组、成员与顺序", { timeout: 30_000 }, async () => {
+    const a = await signUp("groups-from");
+    const b = await signUp("groups-to");
+    const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    const inserted = await a.client.from("notes").insert(ids.map((id, i) => ({
+      id, user_id: a.userId, title: "笔记 " + i, content: { type: "doc", content: [] },
+    })));
+    expect(inserted.error).toBeNull();
+    const group = (name: string, order: number) => createNoteGroup(a.client, a.userId, name, order);
+    const first = await group("阅读", -4);
+    const second = await group("项目", 2);
+    const empty = await group("空组", 3);
+    const move = (notes: string[], target: string) => moveNotesToGroup(a.client, a.userId, notes, target);
+    await move(ids, first.id);
+    await move([ids[1], ids[1]], second.id);
+    const initial = await loadNoteGroups(a.client, a.userId);
+    await expect(move([ids[0], crypto.randomUUID()], second.id)).rejects.toThrow();
+    await expect(move([ids[1]], crypto.randomUUID())).rejects.toThrow();
+    expect(await loadNoteGroups(a.client, a.userId)).toEqual(initial);
+    expect((await a.client.rpc("mutate_trash", {
+      p_action: "soft_delete", p_resource_type: "note", p_ids: [ids[2]],
+    })).error).toBeNull();
+    const backup = createBackupV2(pruneExportData(await fetchBackupData(a.client, a.userId)));
+    expect(backup.manifest.counts.note_group_members).toBe(2);
+    expect(backup.version).toBe(10);
+    const payload = prepareRestorePayload(backup);
+    expect(payload.restore_payload_version).toBe(2);
+    const result = await b.client.rpc("restore_backup_v2_full", { p_payload: payload });
+    expect(result.error).toBeNull();
+    expect(result.data).toMatchObject({ status: "restored", counts: backup.manifest.counts });
+    const copied = await loadNoteGroups(b.client, b.userId);
+    expect(copied.groups.map(({ name, sort_order }) => [name, sort_order])).toEqual([
+      ["阅读", -4], ["项目", 2], ["空组", 3],
+    ]);
+    expect(copied.groups.every((g) => ![first.id, second.id, empty.id].includes(g.id))).toBe(true);
+    const again = await fetchBackupData(b.client, b.userId);
+    expect(again.note_group_members).toHaveLength(2);
+    for (const [i, sourceId] of ids.slice(0, 2).entries()) {
+      const noteId = String(again.notes.find((n) => n.title === "笔记 " + i)!.id);
+      expect(noteId).not.toBe(sourceId);
+      expect(copied.membership.get(noteId)).toBe(copied.groups[i].id);
+      expect(again.note_group_members.find((m) => m.note_id === noteId)?.created_at).toBe(
+        backup.data.note_group_members.find((m) => m.note_id === sourceId)?.created_at
+      );
+    }
+    await deleteNoteGroup(b.client, copied.groups[0].id);
+    expect((await loadNoteGroups(b.client, b.userId)).membership.size).toBe(1);
+    expect((await fetchBackupData(b.client, b.userId)).notes).toHaveLength(2);
+    expect((await loadNoteGroups(a.client, a.userId)).membership).toEqual(initial.membership);
+  });
+
   it.each(historicalVersions)("v$version 空文件和有数据文件依次恢复并回读", async (shape) => {
     const { client, userId } = await signUp("history-" + shape.version);
     for (const filled of [false, true]) {
@@ -242,7 +294,7 @@ describe.skipIf(!REAL_DB)("真实后端备份往返", () => {
         chunks.push(chunk);
       }, { supabase: a.client });
       const zipBytes = Buffer.concat(chunks.map((c) => Buffer.from(c)));
-      expect(manifest.backup_version).toBe(9);
+      expect(manifest.backup_version).toBe(10);
       expect(manifest.files.filter((f) => f.bucket === "import-files")).toHaveLength(3);
       expect(manifest.files.some((f) => f.bucket === "images" && f.path === imagePath)).toBe(true);
 

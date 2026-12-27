@@ -647,6 +647,7 @@ export default function NotesPage() {
       notifyNoteGroupsChanged();
       if (success) toast({ title: success });
     } catch (err) {
+      notifyNoteGroupsChanged();
       toast({ title: "分组操作失败", description: err instanceof Error ? err.message : undefined, variant: "destructive" });
     }
   }, []);

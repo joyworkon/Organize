@@ -8,7 +8,7 @@ import {
 import { remapAttachmentReferences, type AttachmentRestoreMapping } from "./attachment-restore";
 
 export interface RestorePayload {
-  restore_payload_version: 1;
+  restore_payload_version: 1 | 2;
   data: BackupData;
 }
 
@@ -62,6 +62,7 @@ export const ID_TABLES = [
   "collection_items",
   // 093（备份 v9）
   "digest_sources",
+  "note_groups",
 ] as const satisfies readonly BackupTable[];
 
 type IdTable = (typeof ID_TABLES)[number];
@@ -373,7 +374,15 @@ export function prepareRestorePayload(
     remapAttachmentReferences(data as unknown as Record<string, unknown>, options.attachments);
   }
 
-  return { restore_payload_version: 1, data };
+  data.note_groups = backup.data.note_groups.map((row) => withId(row, maps.note_groups));
+  data.note_group_members = backup.data.note_group_members.map((row) => ({
+    note_id: remap(row.note_id, maps.notes),
+    group_id: remap(row.group_id, maps.note_groups),
+    created_at: row.created_at,
+  }));
+
+  // 带分组的写入必须由 101 处理。旧数据库会拒绝新版载荷并整体回滚，避免只恢复正文。
+  return { restore_payload_version: data.note_groups.length > 0 ? 2 : 1, data };
 }
 
 function withId(row: BackupRow, map: Map<string, string>): BackupRow {

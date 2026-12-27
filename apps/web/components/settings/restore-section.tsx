@@ -9,7 +9,7 @@
 // 清单不阻断。mock 后端无 Storage，整个附件恢复区隐藏（B07-2/3 明示合同）。
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { inspectBackupV2, BACKUP_TABLES, type BackupV2, type BackupIssue } from "@/lib/backup/schema";
+import { inspectBackupV2, type BackupTable, type BackupV2, type BackupIssue } from "@/lib/backup/schema";
 import { restoreAccountBackup, type RestoreReport } from "@/lib/backup/restore-client";
 import { toast } from "@/hooks/use-toast";
 import { createClient } from "@/lib/supabase/client";
@@ -17,9 +17,38 @@ import { Loader2, Upload, CheckCircle2, AlertTriangle, PackageOpen } from "@/com
 
 const isMockMode = process.env.NEXT_PUBLIC_MOCK_BACKEND === "true";
 
+const tableLabels: Record<BackupTable, string> = {
+  reading_items: "阅读条目", notes: "笔记", tags: "标签", item_tags: "文章标签", note_tags: "笔记标签",
+  tasks: "任务", task_dependencies: "任务依赖", task_checklists: "任务清单项", task_tags: "任务标签",
+  lessons: "经验", lesson_tags: "经验标签", highlights: "高亮", favorites: "收藏",
+  note_versions: "笔记历史版本", note_comment_threads: "评论主题", note_comments: "评论", note_suggestions: "建议",
+  synced_blocks: "同步块", db_databases: "数据库块", db_rows: "数据行", task_lists: "任务清单",
+  task_reminders: "任务提醒", task_attachments: "任务附件记录", task_activities: "任务动态",
+  task_templates: "任务模板", countdown_days: "倒数日", memos: "速记", task_item_refs: "任务引用",
+  memo_notes: "速记关联", canvas_documents: "构思画布", import_tasks: "导入任务", import_files: "导入文件",
+  collections: "集合", collection_items: "集合条目", digest_sources: "整理稿来源",
+  note_groups: "笔记分组", note_group_members: "已分组笔记",
+};
+
+function BackupCounts({ counts }: { counts: Record<string, number> }) {
+  const entries = Object.entries(counts).filter(([, count]) => count > 0);
+  if (!entries.length) return <p className="text-muted-foreground">空备份</p>;
+  return (
+    <dl className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,8rem),1fr))] gap-x-5 gap-y-1.5">
+      {entries.map(([table, count]) => (
+        <div key={table} className="flex items-baseline justify-between gap-1">
+          <dt className="text-muted-foreground [overflow-wrap:anywhere]">{tableLabels[table as BackupTable] ?? table}</dt>
+          <dd className="tabular-nums">{count}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function RestoreSection() {
   const fileRef = useRef<HTMLInputElement>(null);
   const packageRef = useRef<HTMLInputElement>(null);
+  const selectedJson = useRef<File | null>(null);
   const supabase = useMemo(() => createClient(), []);
   const [pending, setPending] = useState<BackupV2 | null>(null);
   const [pendingName, setPendingName] = useState("");
@@ -30,12 +59,17 @@ export function RestoreSection() {
   const [report, setReport] = useState<RestoreReport | null>(null);
 
   const pickFile = async (file: File | undefined) => {
+    // 允许首次先选 ZIP。更换 JSON 时解除旧配对，迟到的读取结果不得覆盖新选择。
+    if (selectedJson.current) setPackageFile(null);
+    selectedJson.current = file ?? null;
     setPending(null);
     setIssues([]);
     setReport(null);
     if (!file) return;
     try {
-      const parsed: unknown = JSON.parse(await file.text());
+      const text = await file.text();
+      if (selectedJson.current !== file) return;
+      const parsed: unknown = JSON.parse(text);
       const inspection = inspectBackupV2(parsed);
       if (!inspection.ok) {
         setIssues(inspection.issues);
@@ -45,6 +79,7 @@ export function RestoreSection() {
       setPending(inspection.backup);
       setPendingName(file.name);
     } catch {
+      if (selectedJson.current !== file) return;
       toast({ title: "文件不是有效 JSON", variant: "destructive" });
     }
   };
@@ -55,11 +90,18 @@ export function RestoreSection() {
       setPackageFile(null);
       return;
     }
-    if (!file.name.endsWith(".zip")) {
+    if (!file.name.toLowerCase().endsWith(".zip")) {
+      setPackageFile(null);
       toast({ title: "附件包需为 .zip 文件（与 JSON 成对导出）", variant: "destructive" });
       return;
     }
     setPackageFile(file);
+  };
+
+  const clearSelection = () => {
+    selectedJson.current = null;
+    setPending(null);
+    setPackageFile(null);
   };
 
   const doRestore = async () => {
@@ -68,8 +110,7 @@ export function RestoreSection() {
     try {
       const result = await restoreAccountBackup(supabase, pending, packageFile, setReplaying);
       setReport(result);
-      setPending(null);
-      setPackageFile(null);
+      clearSelection();
       if (result.attachments?.missing.length) {
         toast({ title: "恢复完成，部分附件缺失", description: "请先核对下方清单，再刷新页面" });
       } else {
@@ -86,10 +127,6 @@ export function RestoreSection() {
     }
   };
 
-  const nonzeroCounts = pending
-    ? BACKUP_TABLES.filter((table) => (pending.data[table]?.length ?? 0) > 0)
-    : [];
-
   return (
     <div className="mt-5 border-t pt-4">
       <div className="flex items-center gap-2 mb-2">
@@ -98,7 +135,7 @@ export function RestoreSection() {
       </div>
       <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
         请选择 JSON 备份。<b>仅能恢复到空账户</b>，回收站内的内容也计入检查。
-        原有内容会保留，恢复时会重建内部链接与任务关联。
+        恢复时会重建分组归属、内部链接与任务关联。
         {!isMockMode && " 如有配套的附件包，可一并选择。上传前会先检查账户并校验文件。"}
       </p>
       <input
@@ -107,7 +144,10 @@ export function RestoreSection() {
         accept="application/json,.json"
         className="hidden"
         aria-label="选择 JSON 备份文件"
-        onChange={(e) => void pickFile(e.target.files?.[0])}
+        onChange={(e) => {
+          void pickFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
       />
       <input
         ref={packageRef}
@@ -115,7 +155,10 @@ export function RestoreSection() {
         accept=".zip,application/zip"
         className="hidden"
         aria-label="选择附件包 zip 文件（可选）"
-        onChange={(e) => pickPackage(e.target.files?.[0])}
+        onChange={(e) => {
+          pickPackage(e.target.files?.[0]);
+          e.target.value = "";
+        }}
       />
       <div className="flex flex-wrap gap-2">
         <Button
@@ -132,12 +175,14 @@ export function RestoreSection() {
           <Button
             variant="outline"
             size="sm"
-            className="gap-2"
+            className="min-w-0 max-w-full gap-2"
             onClick={() => packageRef.current?.click()}
             disabled={restoring}
           >
             <PackageOpen className="h-4 w-4" />
-            {packageFile ? `附件包：${packageFile.name}` : "选择附件包（可选）"}
+            <span className="truncate" title={packageFile?.name}>
+              {packageFile ? `附件包 · ${packageFile.name}` : "选择附件包（可选）"}
+            </span>
           </Button>
         )}
       </div>
@@ -163,16 +208,14 @@ export function RestoreSection() {
 
       {pending && (
         <div className="mt-3 rounded-md border bg-muted/30 p-3 text-xs space-y-2">
-          <div className="font-medium">
-            预检通过：{pendingName}（格式 v{pending.version}，导出于{" "}
+          <div className="font-medium [overflow-wrap:anywhere]">
+            预检通过 · {pendingName}（格式 v{pending.version}，导出于{" "}
             {new Date(pending.exportedAt).toLocaleString("zh-CN")}）
           </div>
-          <div className="text-muted-foreground">
-            将恢复 {nonzeroCounts.length} 类数据：
-            {nonzeroCounts
-              .map((table) => `${table}×${pending.data[table].length}`)
-              .join("、")}
-          </div>
+          {pending.version < 10 && pending.data.notes.length > 0 && pending.data.note_groups.length === 0 && (
+            <p className="text-muted-foreground">这份旧备份没有笔记分组，恢复后笔记会出现在「未分组」。</p>
+          )}
+          <BackupCounts counts={pending.manifest.counts} />
           <div className="flex gap-2 pt-1">
             <Button size="sm" onClick={() => void doRestore()} disabled={restoring} className="gap-1.5">
               {restoring ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
@@ -184,7 +227,7 @@ export function RestoreSection() {
                     ? "确认恢复（含附件包）"
                     : "确认恢复"}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => { setPending(null); setPackageFile(null); }} disabled={restoring}>
+            <Button size="sm" variant="ghost" onClick={clearSelection} disabled={restoring}>
               取消
             </Button>
           </div>
@@ -196,12 +239,7 @@ export function RestoreSection() {
           <div className="flex items-center gap-1.5 font-medium text-success">
             <CheckCircle2 className="h-3.5 w-3.5" /> 恢复成功
           </div>
-          <div className="text-muted-foreground">
-            {Object.entries(report.counts)
-              .filter(([, count]) => count > 0)
-              .map(([table, count]) => `${table}×${count}`)
-              .join("、") || "空备份"}
-          </div>
+          <BackupCounts counts={report.counts} />
           {report.attachments && (
             <div className="text-muted-foreground space-y-0.5">
               <div>

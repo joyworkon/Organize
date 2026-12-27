@@ -124,7 +124,7 @@ console.log(`drill run ${RUN}: A=${A.id} B=${B.id}`);
 const ids = {
   R1: uuid(), R2: uuid(), R3: uuid(), R4: uuid(), // R4 回收站
   N1: uuid(), N2: uuid(), N3: uuid(), N4: uuid(), // N4 回收站
-  G1: uuid(), G2: uuid(), G3: uuid(),
+  G1: uuid(), G2: uuid(), G3: uuid(), NG1: uuid(), NG2: uuid(),
   T1: uuid(), T2: uuid(), T3: uuid(), T5: uuid(), T6: uuid(), // T6 回收站
   L1: uuid(), L2: uuid(), // L2 回收站
   E1: uuid(),
@@ -177,6 +177,10 @@ const seed: Seed[] = [
   { table: "notes", row: { id: ids.N2, user_id: A.id, title: "父笔记", content: N2_CONTENT, reading_item_id: null, icon: null, cover_url: null, cover_position: 50, parent_note_id: null, full_width: false, font_family: "mono", small_font: false, is_pinned: false, last_edit_by: null, created_at: past, updated_at: ts } },
   { table: "notes", row: { id: ids.N3, user_id: A.id, title: "子笔记", content: { type: "doc", content: [] }, reading_item_id: null, icon: null, cover_url: null, cover_position: 50, parent_note_id: ids.N2, full_width: false, font_family: "default", small_font: false, is_pinned: false, last_edit_by: null, created_at: past, updated_at: ts } },
   { table: "notes", row: { id: ids.N4, user_id: A.id, title: "回收站笔记", content: N4_CONTENT, reading_item_id: null, icon: null, cover_url: null, cover_position: 50, parent_note_id: null, full_width: false, font_family: "default", small_font: false, is_pinned: false, last_edit_by: null, created_at: past, updated_at: ts, deleted_at: ts } },
+  { table: "note_groups", row: { id: ids.NG1, user_id: A.id, name: "读书笔记", sort_order: -2, created_at: past, updated_at: ts } },
+  { table: "note_groups", row: { id: ids.NG2, user_id: A.id, name: "空组", sort_order: 3, created_at: past, updated_at: ts } },
+  { table: "note_group_members", row: { note_id: ids.N1, user_id: A.id, group_id: ids.NG1, created_at: past } },
+  { table: "note_group_members", row: { note_id: ids.N4, user_id: A.id, group_id: ids.NG1, created_at: ts } },
   // 标签与关系（NT3 是回收站笔记的标签行——孤儿探针）
   { table: "tags", row: { id: ids.G1, user_id: A.id, name: "重要", color: "blue", created_at: past } },
   { table: "tags", row: { id: ids.G2, user_id: A.id, name: "稍后", color: "amber", created_at: past } },
@@ -319,6 +323,7 @@ const restoredB = await fetchBackupData(B.client, B.id);
 const TUPLE_KEYS: Record<string, string[]> = {
   item_tags: ["item_id", "tag_id"],
   note_tags: ["note_id", "tag_id"],
+  note_group_members: ["note_id", "group_id"],
   task_tags: ["task_id", "tag_id"],
   lesson_tags: ["lesson_id", "tag_id"],
   task_dependencies: ["task_id", "depends_on_task_id"],
