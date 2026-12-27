@@ -9,16 +9,14 @@
 // 提交互斥、速记离线队列与幂等 id 全部沿用既有链路（lib/memos/save-memo.ts）。
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Loader2, PenLine } from "@/components/icons";
+import { PenLine } from "@/components/icons";
 import { toast, dismiss as dismissToast } from "@/hooks/use-toast";
 import { isImeComposing } from "@/lib/input/submit-guard";
 import { classifyCapture, CAPTURE_MEMO_MAX_LENGTH } from "@/lib/library/classify-capture";
 import { collectReadingItem, collectResultToast } from "@/lib/reading/collect";
-import { submitMemo } from "@/lib/memos/save-memo";
+import { useMemoComposer, MemoSaveActions } from "./memo-submission";
 import { textToMaterialResult } from "@/lib/materials/text-material";
 import { materialFingerprint } from "@/lib/materials/article";
-import { clearMemoDraft, loadMemoDraft, saveMemoDraft } from "@/lib/memos/draft";
 import { cn } from "@/lib/utils";
 
 export interface UnifiedCaptureHandle {
@@ -66,16 +64,14 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
       const handle = toast(props);
       if (handle?.id) toastIdsRef.current.add(handle.id);
     }, []);
-    const [input, setInput] = useState("");
+    const { input, updateInput, clearInputIfSame, saveMemo, retry, draftFailed } =
+      useMemoComposer(userId, "library");
     const [saving, setSaving] = useState(false);
     const [coarsePointer, setCoarsePointer] = useState(false);
     const [dragging, setDragging] = useState(false);
     const composerRef = useRef<HTMLTextAreaElement>(null);
-    const draftRestoredRef = useRef(false);
     const onCapturedRef = useRef(onCaptured);
     onCapturedRef.current = onCaptured;
-    const inputRef = useRef("");
-    inputRef.current = input;
 
     useEffect(() => {
       if (boundUserId === undefined) {
@@ -101,32 +97,6 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
       return () => window.removeEventListener("organize:memo-compose", handler);
     }, [focusComposer]);
 
-    // 草稿按 用户+入口("library") 隔离；只恢复一次，用户已输入时不覆盖
-    useEffect(() => {
-      if (!userId || draftRestoredRef.current) return;
-      draftRestoredRef.current = true;
-      const draft = loadMemoDraft(localStorage, userId, "library");
-      if (draft && !inputRef.current) setInput(draft);
-    }, [userId]);
-
-    const updateInput = useCallback(
-      (value: string) => {
-        setInput(value);
-        if (userId) saveMemoDraft(localStorage, userId, "library", value);
-      },
-      [userId]
-    );
-
-    /** 仅当当前输入仍是被确认保存的版本时才清空（保存期间续写的内容保留） */
-    const clearInputIfSame = useCallback(
-      (submitted: string) => {
-        if (inputRef.current !== submitted) return;
-        setInput("");
-        if (userId) clearMemoDraft(localStorage, userId, "library");
-      },
-      [userId]
-    );
-
     /** 逐条收集；返回是否全部成功（saved / link-only / duplicate）。任一失败时调用方保留原稿 */
     const collectUrls = useCallback(async (urls: string[]): Promise<boolean> => {
       let allOk = true;
@@ -145,7 +115,7 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
     }, [userId, notify]);
 
     const handleSubmit = async () => {
-      const rawInput = inputRef.current;
+      const rawInput = input;
       const cls = classifyCapture(rawInput);
       if (cls.kind === "empty" || saving) return;
       setSaving(true);
@@ -161,14 +131,9 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
           }
           case "memo":
           case "memo-with-urls": {
-            const result = await submitMemo({ content: cls.text, userId });
+            const result = await saveMemo(cls.text);
             if (result.status === "error") {
               notify({ title: "保存失败", description: result.message, variant: "destructive" });
-              break;
-            }
-            if (result.status === "queued" && !result.persisted) {
-              // 未能落本地队列：保留输入，不报成功
-              notify({ title: "本地存储不可用，内容未保存，请稍后重试", variant: "destructive" });
               break;
             }
             clearInputIfSame(rawInput);
@@ -271,7 +236,7 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
             className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground/60"
           />
         </div>
-        <div className="mt-1 flex items-center justify-end gap-2">
+        <div className="mt-1 flex flex-wrap items-center justify-end gap-2">
           {input.length > CAPTURE_MEMO_MAX_LENGTH * 0.9 && (
             <span className="text-[11px] text-muted-foreground">
               {input.length > CAPTURE_MEMO_MAX_LENGTH
@@ -279,13 +244,13 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
                 : `${input.length}/${CAPTURE_MEMO_MAX_LENGTH}`}
             </span>
           )}
-          <Button
-            size="sm"
-            onClick={() => void handleSubmit()}
-            disabled={!input.trim() || saving}
-          >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "保存"}
-          </Button>
+          <MemoSaveActions
+            input={input}
+            retry={retry}
+            draftFailed={draftFailed}
+            saving={saving}
+            onSave={handleSubmit}
+          />
         </div>
       </div>
     );

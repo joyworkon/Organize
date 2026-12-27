@@ -16,13 +16,13 @@ import { AddToCanvasButton } from "./add-to-canvas-dialog";
 import { AddToCollectionsButton } from "@/components/collections/add-to-collections-button";
 import type { LibraryItem } from "@organize/shared";
 import { filterByPageSearch } from "@/lib/search/page-search";
-import { clearMemoDraft, loadMemoDraft, saveMemoDraft } from "@/lib/memos/draft";
 import {
   MEMO_CONVERSIONS_ERROR_HINT,
   resolveMemoConversionsLoad,
   type MemoConversion,
 } from "@/lib/memos/conversions";
-import { submitMemo, MEMO_MAX_LENGTH } from "@/lib/memos/save-memo";
+import { useMemoComposer, MemoSaveActions } from "./memo-submission";
+import { MEMO_MAX_LENGTH } from "@/lib/memos/save-memo";
 import { isImeComposing } from "@/lib/input/submit-guard";
 import { emitDataChanged, subscribeDataChanged } from "@/lib/desktop/notch";
 import { toast } from "@/hooks/use-toast";
@@ -90,7 +90,6 @@ export function MemosView({ search }: MemosViewProps) {
   // F04：服务端全量总数与游标加载
   const [total, setTotal] = useState<number | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [input, setInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [filterTag, setFilterTag] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -100,10 +99,8 @@ export function MemosView({ search }: MemosViewProps) {
   // F02：草稿按 用户+入口 隔离；userId 到位后恢复一次
   const [userId, setUserId] = useState<string | null>(null);
   const [coarsePointer, setCoarsePointer] = useState(false);
-  const inputRef = useRef("");
-  const draftRestoredRef = useRef(false);
-
-  inputRef.current = input;
+  const { input, updateInput, clearInputIfSame, saveMemo, retry, draftFailed } =
+    useMemoComposer(userId, "main");
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -112,32 +109,6 @@ export function MemosView({ search }: MemosViewProps) {
     // F01：触屏设备 Enter 用于换行（保存按钮始终可见）；桌面 Enter 保存
     setCoarsePointer(window.matchMedia("(pointer: coarse)").matches);
   }, [supabase]);
-
-  // F02：恢复本机草稿（只恢复一次；用户已开始输入时不覆盖）
-  useEffect(() => {
-    if (!userId || draftRestoredRef.current) return;
-    draftRestoredRef.current = true;
-    const draft = loadMemoDraft(localStorage, userId, "main");
-    if (draft && !inputRef.current) setInput(draft);
-  }, [userId]);
-
-  const updateInput = useCallback(
-    (value: string) => {
-      setInput(value);
-      if (userId) saveMemoDraft(localStorage, userId, "main", value);
-    },
-    [userId]
-  );
-
-  /** 仅当当前输入仍是被确认保存的版本时才清空（保存期间续写的内容保留） */
-  const clearInputIfSame = useCallback(
-    (submitted: string) => {
-      if (inputRef.current !== submitted) return;
-      setInput("");
-      if (userId) clearMemoDraft(localStorage, userId, "main");
-    },
-    [userId]
-  );
 
   // R11：速记 → 关联笔记状态（memo_notes join notes 含软删，用于状态展示）
   const [conversions, setConversions] = useState<Map<string, MemoConversion>>(new Map());
@@ -328,7 +299,7 @@ export function MemosView({ search }: MemosViewProps) {
 
   /** F01/F02：统一提交入口（lib/memos/save-memo.ts，与页级统一输入框同一链路） */
   const handleSave = async () => {
-    const rawInput = inputRef.current;
+    const rawInput = input;
     if (!rawInput.trim() || saving) return;
     if (rawInput.trim().length > MEMO_MAX_LENGTH) {
       toast({
@@ -340,23 +311,17 @@ export function MemosView({ search }: MemosViewProps) {
     }
     setSaving(true);
     try {
-      const result = await submitMemo({ content: rawInput, userId });
+      const result = await saveMemo(rawInput);
       if (result.status === "error") {
         toast({ title: "保存失败", description: result.message, variant: "destructive" });
         return;
       }
-      if (result.status === "queued") {
-        setMemos((prev) => [result.memo, ...prev]);
-        clearInputIfSame(rawInput);
-        toast(
-          result.persisted
-            ? { title: "当前离线，已本地保存，联网后自动同步" }
-            : { title: "本地存储不可用，离线创建可能丢失", variant: "destructive" }
-        );
-        return;
-      }
       setMemos((prev) => [result.memo, ...prev.filter((m) => m.id !== result.clientId)]);
       clearInputIfSame(rawInput);
+      if (result.status === "queued") {
+        toast({ title: "当前离线，已本地保存，联网后自动同步" });
+        return;
+      }
       void emitDataChanged({ topic: "memos", origin: "main" });
     } finally {
       setSaving(false);
@@ -467,7 +432,7 @@ export function MemosView({ search }: MemosViewProps) {
           rows={3}
           className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground/60"
         />
-        <div className="mt-1 flex items-center justify-between">
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1">
             {inputTags.map((tag) => (
               <span key={tag} className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
@@ -475,7 +440,7 @@ export function MemosView({ search }: MemosViewProps) {
               </span>
             ))}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {/* F03：服务端 5,000 字限制的前端计数提示 */}
             {input.length > MEMO_MAX_LENGTH * 0.9 && (
               <span
@@ -487,13 +452,14 @@ export function MemosView({ search }: MemosViewProps) {
                 {input.length}/{MEMO_MAX_LENGTH}
               </span>
             )}
-            <Button
-              size="sm"
-              onClick={() => void handleSave()}
-              disabled={!input.trim() || saving || input.length > MEMO_MAX_LENGTH}
-            >
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "保存"}
-            </Button>
+            <MemoSaveActions
+              input={input}
+              retry={retry}
+              draftFailed={draftFailed}
+              saving={saving}
+              disabled={input.trim().length > MEMO_MAX_LENGTH}
+              onSave={handleSave}
+            />
           </div>
         </div>
       </div>
