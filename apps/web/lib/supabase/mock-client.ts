@@ -52,7 +52,8 @@ class MockQuery implements PromiseLike<MockQueryResult> {
   private table: string;
   private op: "select" | "insert" | "upsert" | "update" | "delete" = "select";
   private filters: Filter[] = [];
-  private orderBy: OrderBy | null = null;
+  private orderBy: OrderBy[] = [];
+  private withNoteTags = false;
   private payload: any = null;
   private wantCount = false;
   private withReadingDefault = false;
@@ -112,6 +113,7 @@ class MockQuery implements PromiseLike<MockQueryResult> {
     } else {
       this.selectAfterMutate = true;
     }
+    this.withNoteTags = this.table === "note_tags" && !!_cols?.includes("note:notes!inner(");
     this.withReadingDefault = this.table === "notes" && !!_cols?.includes("reading_note_defaults(");
     if (opts?.count) this.wantCount = true;
     return this;
@@ -178,7 +180,7 @@ class MockQuery implements PromiseLike<MockQueryResult> {
     return this;
   }
   order(column: string, opts?: { ascending?: boolean }) {
-    this.orderBy = { column, ascending: opts?.ascending !== false };
+    this.orderBy.push({ column, ascending: opts?.ascending !== false });
     return this;
   }
   limit(n: number) {
@@ -267,14 +269,27 @@ class MockQuery implements PromiseLike<MockQueryResult> {
     }
 
     // select
-    let result = this.applyFilters(rows);
-    if (this.orderBy) {
-      const { column, ascending } = this.orderBy;
+    let source = rows;
+    if (this.withNoteTags) {
+      const notes = new Map(mockDb.notes.map((note) => [note.id, note]));
+      const tags = new Map(mockDb.tags.map((tag) => [tag.id, tag]));
+      source = rows.flatMap((row) => {
+        const note = notes.get(row.note_id);
+        return note ? [{
+          ...row, tag: tags.get(row.tag_id) ?? null,
+          "note.user_id": note.user_id, "note.deleted_at": note.deleted_at ?? null,
+        }] : [];
+      });
+    }
+    let result = this.applyFilters(source);
+    if (this.orderBy.length) {
       result = [...result].sort((a, b) => {
-        const aVal = a[column];
-        const bVal = b[column];
-        if (aVal < bVal) return ascending ? -1 : 1;
-        if (aVal > bVal) return ascending ? 1 : -1;
+        for (const { column, ascending } of this.orderBy) {
+          const aVal = a[column];
+          const bVal = b[column];
+          if (aVal < bVal) return ascending ? -1 : 1;
+          if (aVal > bVal) return ascending ? 1 : -1;
+        }
         return 0;
       });
     }

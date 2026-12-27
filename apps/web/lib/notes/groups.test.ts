@@ -100,12 +100,12 @@ describe("loadNoteGroups", () => {
     return {
       from(table: string) {
         return {
-          select() {
-            return {
-              eq() {
-                return Promise.resolve(results[table] ?? { data: [], error: null });
-              },
-            };
+          select() { return this; },
+          eq() { return this; },
+          order() { return this; },
+          range() {
+            const result = results[table];
+            return Promise.resolve({ ...result, count: Array.isArray(result.data) ? result.data.length : 0 });
           },
         };
       },

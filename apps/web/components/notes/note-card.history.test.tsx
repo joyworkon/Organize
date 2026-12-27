@@ -50,6 +50,32 @@ describe("NoteCard 历史入口", () => {
     container.remove();
   });
 
+  it("收藏分页未完成时不能按未收藏写入，加载后按实际结果切换", async () => {
+    const toggleFavorite = vi.fn(async () => {});
+    const render = (status: "loading" | "ready") => act(async () => {
+      root.render(createElement(
+        NoteFavoritesContext.Provider,
+        { value: { status, favoritedIds: new Set(status === "ready" ? [note.id] : []), toggleFavorite } },
+        createElement(NoteCard, { note, view: "card" })
+      ));
+    });
+    await render("loading");
+    const trigger = container.querySelector('button[title="更多操作"]') as HTMLButtonElement;
+    act(() => {
+      trigger.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+      trigger.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+    });
+    const favorite = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+      .find((el) => el.textContent?.includes("收藏"))!;
+    expect(favorite().getAttribute("aria-disabled")).toBe("true");
+    await act(async () => { favorite().click(); });
+    expect(toggleFavorite).not.toHaveBeenCalled();
+    await render("ready");
+    expect(favorite().textContent).toContain("取消收藏");
+    await act(async () => { favorite().click(); });
+    expect(toggleFavorite).toHaveBeenCalledWith(note.id);
+  });
+
   it("更多菜单里的历史版本打开笔记页并展开版本历史", async () => {
     await act(async () => {
       root.render(createElement(

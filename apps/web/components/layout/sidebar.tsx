@@ -1,5 +1,6 @@
 "use client";
 
+import { readNoteTree } from "@/lib/notes/checked-pages";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -202,19 +203,17 @@ const visibleNavItems = useMemo(() => {
     };
   }, [isTaskWorkspace, pathname]);
 
+  const treeReadId = useRef(0);
   const loadNoteTree = useCallback(async () => {
+    const currentRead = ++treeReadId.current;
     setNotesLoading(true);
     try {
       const {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return;
-      const { data, error } = await supabase
-        .from("notes")
-        .select("id, title, icon, parent_note_id, updated_at, is_pinned")
-        .eq("user_id", user.id)
-        .is("deleted_at", null)
-        .order("updated_at", { ascending: false });
+      const { data, error } = await readNoteTree(supabase, user.id);
+      if (treeReadId.current !== currentRead) return;
       const plan = nextSidebarNoteTreeAfterLoad({
         previous: lastNoteRowsRef.current,
         data,
@@ -227,7 +226,7 @@ const visibleNavItems = useMemo(() => {
         setNoteTree(buildNoteTree(plan.rows));
       }
     } finally {
-      setNotesLoading(false);
+      if (treeReadId.current === currentRead) setNotesLoading(false);
     }
   }, [supabase]);
 

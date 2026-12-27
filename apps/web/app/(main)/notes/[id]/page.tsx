@@ -1,5 +1,6 @@
 "use client";
 
+import { readNoteTree } from "@/lib/notes/checked-pages";
 import { isTitleLastLine } from "@/lib/notes/note-title-navigation";
 
 import { Suspense, useEffect, useState, useRef, useCallback, useMemo, useLayoutEffect } from "react";
@@ -400,17 +401,15 @@ function NoteEditorContent({ noteId, invalidateRef }: {
     }
   }, [collabConfigured, collab.status, showToast]);
 
+  const treeReadId = useRef(0);
   const loadNoteTree = useCallback(async () => {
+    const currentRead = ++treeReadId.current;
     const {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) return;
-    const { data, error } = await supabase
-      .from("notes")
-      .select("id, title, icon, parent_note_id, updated_at")
-      .eq("user_id", user.id)
-      .is("deleted_at", null)
-      .order("updated_at", { ascending: false });
+    const { data, error } = await readNoteTree(supabase, user.id);
+    if (treeReadId.current !== currentRead) return;
     // 失败不吞成 null：保留上次成功快照（allNotesRef 读取，避免闭包旧值），
     // 错误交给 NoteChildPages 展示 + 重试，丢弃判定同时把 hasChildren 视为「不确定 → 保留」
     const plan = nextNoteTreeAfterLoad({ previous: allNotesRef.current, data, error });

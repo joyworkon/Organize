@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { showConfirm } from "@/components/ui/prompt-dialog";
 import { resetOnboarding } from "@/components/onboarding";
-import { tiptapJsonToMarkdown } from "@/lib/export/tiptap-to-md";
+import { exportNotebookMarkdown } from "@/lib/export/notebook-markdown";
 import { BACKUP_TABLES, BACKUP_VERSION, createBackupV2 } from "@/lib/backup/schema";
 import { fetchBackupData, pruneExportData } from "@/lib/backup/export-data";
 import {
@@ -193,44 +193,19 @@ export default function SettingsPage() {
         throw new Error("未登录");
       }
 
-      const { data: notes, error: notesError } = await supabase
-        .from("notes")
-        .select("id, title, content, created_at, updated_at")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: true });
-
-      if (notesError) throw notesError;
-
-      const mdParts: string[] = [];
-      mdParts.push(`# Cairn 笔记导出\n\n导出时间: ${new Date().toLocaleString("zh-CN")}\n\n---\n`);
-
-      for (const note of notes || []) {
-        let noteContent = "";
-        if (note.content && typeof note.content === "object") {
-          try {
-            noteContent = tiptapJsonToMarkdown(note.content, note.title || undefined);
-          } catch {
-            noteContent = note.title ? `# ${note.title}\n\n(内容解析失败)` : "(内容解析失败)";
-          }
-        } else if (note.title) {
-          noteContent = `# ${note.title}\n\n(无内容)`;
-        }
-
-        if (noteContent) {
-          mdParts.push(noteContent);
-          mdParts.push("\n\n---\n");
-        }
-      }
-
+      const { markdown, count, degraded } = await exportNotebookMarkdown(supabase, user.id);
       const dateStr = formatDateForFilename(new Date());
       downloadFile(
         `organize-notes-${dateStr}.md`,
-        mdParts.join("\n"),
+        markdown,
         "text/markdown;charset=utf-8"
       );
 
       loadingToast.dismiss();
-      toast({ title: "导出成功", description: "笔记已导出为 Markdown 文件" });
+      toast({
+        title: `已导出 ${count} 篇笔记`,
+        description: degraded ? `其中 ${degraded} 篇含有简化的内容。完整备份请使用 JSON 和附件包。` : "已生成 Markdown 文件",
+      });
     } catch (err) {
       console.error("Markdown export failed:", err);
       loadingToast.dismiss();
@@ -435,6 +410,9 @@ export default function SettingsPage() {
               mock 模式无对象存储，附件包导出不可用；仅支持 JSON 元数据导出。
             </p>
           )}
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            Markdown 只导出笔记文本。迁移分组、版本和附件请使用「JSON + 附件包」。
+          </p>
           <RestoreSection />
         </div>
         )}
