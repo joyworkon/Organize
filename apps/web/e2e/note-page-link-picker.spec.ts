@@ -141,8 +141,16 @@ test("@ respects prefixes, Escape and blur, and creates a linked page on mobile"
   await page.goto("/notes/note-1");
   const editor = page.locator(".tiptap.organize-editor");
   await expect(editor).toHaveAttribute("contenteditable", "true");
-  await editor.locator("p").first().click();
-  await page.keyboard.press("Home");
+  // 点段落中心会落到任意折行。等编辑器也读到首行位置后再按回车分段。
+  const firstLine = async () => {
+    await editor.locator("p").first().click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("Home");
+    await expect.poll(() => editor.evaluate((node) => {
+      const root = node as HTMLElement & { editor: import("@tiptap/core").Editor };
+      return root.editor.state.selection.$from.parentOffset;
+    })).toBe(0);
+  };
+  await firstLine();
   await page.keyboard.insertText("name@");
   const picker = page.locator(".page-link-popover");
   await expect(picker).toHaveCount(0);
@@ -164,9 +172,9 @@ test("@ respects prefixes, Escape and blur, and creates a linked page on mobile"
   await page.getByPlaceholder("无标题笔记").focus();
   await expect(picker).toHaveCount(0);
   await expect(editor).toContainText("@新会议页面-at-e2e");
-  await editor.locator("p").first().click();
-  await page.keyboard.press("Home");
+  await firstLine();
   await page.keyboard.press("Enter");
+  await expect(editor.locator("p").first()).toHaveText("");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.insertText("@新会议页面-at-e2e");
   await expect(picker.getByRole("option", { name: "新建页面“新会议页面-at-e2e”" })).toBeEnabled();
