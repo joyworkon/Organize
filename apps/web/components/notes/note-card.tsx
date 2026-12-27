@@ -49,6 +49,7 @@ type DialogKind = "export" | "autotag" | "share" | null;
  */
 export interface NoteFavoritesContextValue {
   favoritedIds: Set<string>;
+  status?: "loading" | "error" | "ready";
   toggleFavorite: (id: string) => Promise<void>;
 }
 export const NoteFavoritesContext = createContext<NoteFavoritesContextValue | null>(null);
@@ -163,7 +164,7 @@ export function NoteCard({
   const handleToggleFavorite = async (e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
-    if (isTogglingFavorite) return;
+    if (isTogglingFavorite || favoritesBatch?.status === "loading") return;
     setIsTogglingFavorite(true);
     try {
       if (favoritesBatch) {
@@ -310,10 +311,12 @@ export function NoteCard({
 
         <DropdownMenuItem
           onClick={handleToggleFavorite}
-          disabled={isTogglingFavorite}
+          disabled={isTogglingFavorite || favoritesBatch?.status === "loading"}
         >
           <Star className={cn("h-3.5 w-3.5 mr-2", isFavorited && "fill-yellow-500 text-yellow-500")} />
-          {isFavorited ? "取消收藏" : "收藏"}
+          {favoritesBatch?.status === "loading" ? "正在读取收藏…"
+            : favoritesBatch?.status === "error" ? "重试读取收藏"
+            : isFavorited ? "取消收藏" : "收藏"}
         </DropdownMenuItem>
 
         <DropdownMenuItem

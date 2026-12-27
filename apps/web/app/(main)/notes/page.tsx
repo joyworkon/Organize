@@ -56,6 +56,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { JoyspaceImportDialog } from "@/components/notes/joyspace-import-dialog";
 import { MarkdownImportDialog } from "@/components/notes/markdown-import-dialog";
 import { mutateTrash } from "@/lib/trash/client";
+import { MAX_TRASH_IDS } from "@/lib/trash/contracts";
 import { isOnline, useOnlineStatus } from "@/lib/offline/network";
 import { isNetworkSaveError } from "@/lib/offline/note-sync";
 import {
@@ -158,9 +159,11 @@ export default function NotesPage() {
 
   // N04：按用户分页读收藏，不再将整库 ID 塞入 URL。旧响应不能覆盖后续的手动切换。
   const [favoritedIds, setFavoritedIds] = useState<Set<string>>(new Set());
+  const [favoriteStatus, setFavoriteStatus] = useState<"loading" | "error" | "ready">("loading");
   const favoritesRequest = useRef(0);
   const loadFavorites = useCallback(async (userId: string) => {
     const request = ++favoritesRequest.current;
+    setFavoriteStatus("loading");
     try {
       const data = await collectNoteRows<{ target_id: string }>(
         supabase.from("favorites").select("target_id", { count: "exact" })
@@ -168,8 +171,11 @@ export default function NotesPage() {
       );
       if (request !== favoritesRequest.current) return;
       setFavoritedIds((current) => favoriteIdsAfterLoad(current, { data, error: null }));
+      setFavoriteStatus("ready");
     } catch (error) {
-      if (request === favoritesRequest.current && isOnline()) {
+      if (request !== favoritesRequest.current) return;
+      setFavoriteStatus("error");
+      if (isOnline()) {
         toast({ title: "收藏状态加载失败", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
       }
     }
@@ -521,6 +527,10 @@ export default function NotesPage() {
   const batchDelete = async () => {
     if (selectedIds.size === 0) return;
     const ids = Array.from(selectedIds);
+    if (ids.length > MAX_TRASH_IDS) {
+      toast({ title: `一次最多移入垃圾箱 ${MAX_TRASH_IDS} 篇`, description: "请减少选择后分批操作。当前选择已保留。" });
+      return;
+    }
     const idSet = new Set(ids);
     const ok = await showConfirm({
       title: `将选中的 ${ids.length} 篇笔记移入垃圾箱？`,
@@ -552,9 +562,7 @@ export default function NotesPage() {
       return;
     }
     try {
-      if (serverIds.length > 0) {
-        await mutateTrash("note", serverIds, "soft_delete");
-      }
+      const deleted = serverIds.length > 0 ? await mutateTrash("note", serverIds, "soft_delete") : 0;
       if (offlineCount > 0) {
         // 丢弃离线草稿要真实生效：同步移出队列并刷新计数，
         // 否则 pendingCreatesAsNotes 会把它们重新合并回列表、联网后被回放插入
@@ -563,6 +571,14 @@ export default function NotesPage() {
       }
       setNotes((prev) => removeNotes(prev, idSet));
       exitSelection();
+      if (deleted !== serverIds.length) {
+        toast({
+          title: `${deleted} 篇已移入垃圾箱，${serverIds.length - deleted} 篇状态有变`,
+          description: offlineCount > 0 ? `另有 ${offlineCount} 篇离线草稿已丢弃，正在刷新列表` : "正在刷新列表",
+        });
+        void fetchNotes();
+        return;
+      }
       toast({
         title:
           offlineCount > 0
@@ -681,11 +697,14 @@ export default function NotesPage() {
   }, [visibleNotes, view, sortBy, sortOrder, search]);
 
   const toggleFavoriteById = useCallback(async (id: string) => {
+    if (favoriteStatus === "loading") return;
+    const request = favoritesRequest.current;
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
       toast({ title: "请先登录", variant: "destructive" });
       return;
     }
+    if (favoriteStatus === "error") return loadFavorites(user.id);
     const wasFavorited = favoritedIds.has(id);
     const { error } = wasFavorited
       ? await supabase
@@ -699,10 +718,15 @@ export default function NotesPage() {
           .insert({ user_id: user.id, target_type: "note", target_id: id });
     // 写失败抛给调用方提示，本地状态保持原样（星星不得停在与服务器相反的一侧）
     if (error) throw new Error(error.message);
-    ++favoritesRequest.current;
-    setFavoritedIds((current) => favoriteIdsAfterToggle(current, id, false) ?? current);
+    setFavoritedIds((current) => current.has(id) === wasFavorited
+      ? favoriteIdsAfterToggle(current, id, false) ?? current : current);
+    // 写入期间如有刷新，重新读取最新快照，不能丢掉其他页的收藏。
+    if (request !== favoritesRequest.current) void loadFavorites(user.id);
     toast({ title: wasFavorited ? "已取消收藏" : "已收藏" });
-  }, [supabase, favoritedIds]);
+  }, [supabase, favoritedIds, favoriteStatus, loadFavorites]);
+  const favorites = useMemo(() => ({
+    favoritedIds, status: favoriteStatus, toggleFavorite: toggleFavoriteById,
+  }), [favoritedIds, favoriteStatus, toggleFavoriteById]);
 
   const noteCardProps = (note: NoteWithTags) => ({
     note,
@@ -1046,7 +1070,7 @@ export default function NotesPage() {
                   {section.label}
                   <span className="ml-1.5">{section.items.length}</span>
                 </h2>
-                <NoteFavoritesContext.Provider value={{ favoritedIds, toggleFavorite: toggleFavoriteById }}>
+                <NoteFavoritesContext.Provider value={favorites}>
                   <div className="grid gap-0">
                     {section.items.map((note) => (
                       <NoteCard key={note.id} {...noteCardProps(note)} />
@@ -1057,7 +1081,7 @@ export default function NotesPage() {
             ))}
           </div>
         ) : (
-          <NoteFavoritesContext.Provider value={{ favoritedIds, toggleFavorite: toggleFavoriteById }}>
+          <NoteFavoritesContext.Provider value={favorites}>
             <div className="grid gap-0">
               {visibleNotes.map((note) => (
                 <NoteCard key={note.id} {...noteCardProps(note)} />
@@ -1066,7 +1090,7 @@ export default function NotesPage() {
           </NoteFavoritesContext.Provider>
         )
       ) : (
-        <NoteFavoritesContext.Provider value={{ favoritedIds, toggleFavorite: toggleFavoriteById }}>
+        <NoteFavoritesContext.Provider value={favorites}>
           <div className="grid gap-2 sm:gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {visibleNotes.map((note) => (
               <NoteCard key={note.id} {...noteCardProps(note)} />

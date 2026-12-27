@@ -122,9 +122,14 @@ test("笔记列表加载失败与空结果区分，恢复后标签和正文可�
   const rpc = "**/rest/v1/rpc/note_body_matches*";
   let resume!: () => void;
   const paused = new Promise<void>((resolve) => { resume = resolve; });
+  let settled!: () => void;
+  const done = new Promise<void>((resolve) => { settled = resolve; });
   await page.route(rpc, async (route) => {
-    if (route.request().postDataJSON().p_terms.includes("旧词")) await paused;
-    await route.continue();
+    if (!route.request().postDataJSON().p_terms.includes("旧词")) return route.continue();
+    await paused;
+    // 客户端已取消的请求在 Chromium 中可能已经终止，不再二次放行。
+    if (!route.request().failure()) await route.continue();
+    settled();
   });
   const started = page.waitForRequest((r) => r.url().includes("/rpc/note_body_matches")
     && r.postDataJSON().p_terms.includes("旧词"));
@@ -133,6 +138,8 @@ test("笔记列表加载失败与空结果区分，恢复后标签和正文可�
   await input.fill("海边的书");
   await expect(title).toBeVisible();
   resume();
+  await done;
+  await expect(title).toBeVisible();
   await page.unroute(rpc);
   await page.route(rpc, (route) => route.fulfill({ status: 500, json: { message: "模拟正文检索失败" } }));
   await input.fill("亲子读物 纸上航线");

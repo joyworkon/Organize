@@ -32,6 +32,13 @@ describe("parseTrashMutation", () => {
     });
   });
 
+  it("笔记移入垃圾箱的单次上限为 200 个唯一编号", () => {
+    const ids = Array.from({ length: 201 }, (_, i) => id.slice(0, -3) + String(i).padStart(3, "0"));
+    const mutation = { action: "soft_delete", resource_type: "note" };
+    expect(parseTrashMutation({ ...mutation, ids: [...ids.slice(0, 200), ids[0]] })?.ids).toHaveLength(200);
+    expect(parseTrashMutation({ ...mutation, ids })).toBeNull();
+  });
+
   it.each([
     null,
     {},

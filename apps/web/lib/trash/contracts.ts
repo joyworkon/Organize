@@ -1,3 +1,5 @@
+// 与 mutate_trash RPC 的事务上限保持一致。
+export const MAX_TRASH_IDS = 200;
 export const TRASH_RESOURCE_TYPES = [
   "note",
   "reading_item",
@@ -41,7 +43,7 @@ export function parseTrashMutation(body: unknown): TrashMutation | null {
   );
   if (
     ids.length === 0 ||
-    ids.length > 200 ||
+    ids.length > MAX_TRASH_IDS ||
     ids.some((id) => !UUID_PATTERN.test(id))
   ) {
     return null;
