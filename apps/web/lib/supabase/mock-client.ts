@@ -445,7 +445,7 @@ function updateTaskAtomic(args: Record<string, any>) {
 
 // 048 mutate_trash 的任务分支：软删级联整个子树，restore 把随父入桶的子孙一并恢复
 // （比父任务更早独立删除的保持不动）。其余资源类型维持原有假成功兜底。
-function mutateTaskTrash(args: Record<string, any>) {
+export function mutateTaskTrash(args: Record<string, any>) {
   const action = args.p_action as string;
   const ids = new Set<string>((args.p_ids ?? []) as string[]);
   const rows = mockDb.tasks ?? [];
@@ -975,6 +975,16 @@ export function createMockClient(): any {
       from: (bucket: string) => mockStorageBucket(bucket),
     },
     rpc: async (name: string, args: Record<string, any> = {}) => {
+      if (name === "list_trashed_tasks") {
+        const tags = new Map(mockDb.tags.filter((tag) => tag.user_id === MOCK_USER.id).map((tag) => [tag.id, tag]));
+        const data = mockDb.tasks.filter((row) => row.user_id === MOCK_USER.id && row.deleted_at)
+          .map((row) => ({
+            ...row,
+            tags: mockDb.task_tags.filter((link) => link.task_id === row.id)
+              .map((link) => tags.get(link.tag_id)).filter(Boolean),
+          }));
+        return { data, error: null };
+      }
       if (name === "save_note_with_tasks") return saveNoteWithTasks(args);
       if (name === "update_task_atomic") return updateTaskAtomic(args);
       if (name === "mutate_trash" && args?.p_resource_type === "task") return mutateTaskTrash(args);

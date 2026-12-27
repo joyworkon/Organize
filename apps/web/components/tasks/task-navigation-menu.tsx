@@ -17,6 +17,7 @@ import type { TaskList, TaskWithTags } from "@organize/shared";
 import { showPrompt } from "@/components/ui/prompt-dialog";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { retryTaskReads } from "@/lib/tasks/workspace";
 import { useTaskRepository } from "@/lib/tasks/repository";
 import type { SidebarSelection } from "@/components/tasks/task-sidebar";
 import {
@@ -159,7 +160,7 @@ export function TaskNavigationMenu({
                 <span role="alert" className="min-w-0 flex-1">{loadError}</span>
                 <button
                   type="button"
-                  onClick={() => void refetch()}
+                  onClick={retryTaskReads}
                   className="shrink-0 transition-colors hover:text-foreground"
                 >
                   重试
@@ -190,7 +191,8 @@ export function TaskNavigationMenu({
             />
             <TaskMenuItem
               icon={Trash2}
-              label="垃圾桶"
+              label="已删除任务"
+              count={tasks.filter((task) => task.deleted_at && !task.parent_task_id).length}
               onClick={() => select({ scope: "trash", listId: null })}
             />
           </div>

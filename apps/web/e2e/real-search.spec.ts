@@ -200,3 +200,82 @@ test("手机任务链接请求失败保留导航和唯一重试，恢复后能�
     await expect(nav).toBeVisible();
   }
 });
+
+test("真实已删任务在侧栏和列表只出现一次，RPC 重试后能从原位恢复", async ({ page }) => {
+  const { client, task } = await setup(page);
+  const result = await client.rpc("mutate_trash", { p_action: "soft_delete", p_resource_type: "task", p_ids: [task] });
+  expect(result.error).toBeNull();
+  const api = "**/rest/v1/rpc/list_trashed_tasks*";
+  await page.route(api, (route) => route.fulfill({ status: 400, json: { message: "暂时不可用" } }));
+  await page.goto("/tasks?scope=trash");
+  const main = page.locator("main");
+  const failure = main.getByRole("alert").filter({ hasText: "已删除任务加载失败" });
+  await expect(failure).toBeVisible();
+  await expect(main.getByText("垃圾箱是空的")).toHaveCount(0);
+  await page.unroute(api);
+  await failure.getByRole("button", { name: "重试" }).click();
+  const restore = main.getByRole("button", { name: "恢复任务：周日计划" });
+  await expect(restore).toHaveCount(1);
+  const sidebar = page.locator(".organize-task-subnav-item:visible").filter({ hasText: "已删除任务" });
+  await expect(sidebar).toHaveText("已删除任务1");
+  await restore.click();
+  await expect(main.getByText("垃圾箱是空的")).toBeVisible();
+  await expect(sidebar).toHaveText("已删除任务");
+  const restored = await client.from("tasks").select("id, deleted_at").eq("id", task).single();
+  expect(restored.data).toEqual({ id: task, deleted_at: null });
+
+  expect((await client.rpc("mutate_trash", {
+    p_action: "soft_delete", p_resource_type: "task", p_ids: [task],
+  })).error).toBeNull();
+  await page.goto("/trash");
+  const tab = main.getByRole("tab", { name: "任务" });
+  await tab.click();
+  const action = main.getByRole("button", { name: "恢复：周日计划" });
+  await expect(action).toBeEnabled();
+  await page.route("**/api/trash", (route) => route.fulfill({ status: 500, json: { error: "暂时不可用" } }));
+  await main.getByRole("button", { name: "刷新垃圾箱" }).click();
+  const stale = main.getByRole("alert").filter({ hasText: "垃圾箱加载失败" });
+  await expect(stale).toContainText("上次内容");
+  await expect(action).toBeVisible();
+  await expect(action).toBeDisabled();
+  await page.unroute("**/api/trash");
+  await stale.getByRole("button", { name: "重试" }).click();
+  await expect(action).toBeEnabled();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await action.click();
+  await expect(main.getByText("没有这类已删除内容")).toBeVisible();
+});
+
+test("日历标签失败不清筛选，任务搜索刷新失败保留结果和关键词", async ({ page }) => {
+  const { user_id, tag, task, client } = await setup(page);
+  expect((await client.from("task_tags").insert({ task_id: task, tag_id: tag })).error).toBeNull();
+  const filterKey = "organize:calendar-filters:" + user_id;
+  await page.evaluate(({ key, tagId }) => localStorage.setItem(key, JSON.stringify({ tagIds: [tagId] })),
+    { key: filterKey, tagId: tag });
+  const links = "**/rest/v1/task_tags?*";
+  await page.route(links, (route) => route.fulfill({ status: 400, json: { message: "暂时不可用" } }));
+  await page.goto("/tasks/calendar");
+  const main = page.locator("main");
+  const failure = main.getByRole("alert").filter({ hasText: "标签关联加载失败" });
+  await expect(failure).toBeVisible();
+  await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), filterKey)).toContain(tag);
+  await page.unroute(links);
+  await failure.getByRole("button", { name: "重试" }).click();
+  await expect(main.getByRole("button", { name: /移除筛选条件.*亲子读物/ })).toBeVisible();
+
+  await page.goto("/tasks/search?q=" + encodeURIComponent("亲子读物"));
+  const match = main.getByRole("button", { name: /周日计划/ });
+  await expect(match).toBeVisible();
+  const tasks = "**/rest/v1/tasks?*";
+  await page.route(tasks, (route) => route.fulfill({ status: 400, json: { message: "暂时不可用" } }));
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("organize:tasks-changed")));
+  const warning = main.getByRole("alert").filter({ hasText: "任务加载失败" });
+  await expect(warning).toContainText("上次内容");
+  await expect(match).toBeVisible();
+  await expect(main.getByText("没有匹配任务")).toHaveCount(0);
+  await page.unroute(tasks);
+  await warning.getByRole("button", { name: "重试" }).click();
+  await expect(warning).toHaveCount(0);
+  await expect(main.getByRole("textbox", { name: "搜索任务" })).toHaveValue("亲子读物");
+  await expect(match).toBeVisible();
+});

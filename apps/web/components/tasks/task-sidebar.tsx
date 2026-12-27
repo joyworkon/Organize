@@ -205,7 +205,7 @@ export function TaskSidebar({ lists, tasks, selection, onSelect, onCreateList, o
           <div className={cn("mt-2 flex flex-col gap-0.5 border-t pt-1.5", nested && "border-border/60")}>
             <p className="organize-task-subnav-caption">归档</p>
             <NavItem icon={CheckCircle2} label="已完成" count={completedCount} sel={{ scope: "completed", listId: null }} />
-            {/* 与侧栏一级导航的「垃圾箱」区分：这里只是"已删除的任务"视图（只读） */}
+            {/* 与侧栏一级导航的「垃圾箱」区分：这里只是"已删除的任务"视图（可恢复） */}
             <NavItem icon={Trash2} label="已删除任务" count={trashCount} sel={{ scope: "trash", listId: null }} />
           </div>
         </div>

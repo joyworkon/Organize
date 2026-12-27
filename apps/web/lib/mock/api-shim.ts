@@ -4,6 +4,7 @@
 // 由 lib/supabase/client.ts 在 mock 模式下模块加载时同步安装（先于任何组件 effect）。
 // 不在覆盖范围（保持直连、由调用方按失败降级）：AI（/api/ai/*）、上传（/api/upload）、
 // 数据库块（/api/databases*）、未登录 cron 类接口。
+import { mutateTaskTrash } from "@/lib/supabase/mock-client";
 import { mockDb, MOCK_USER } from "@/lib/supabase/mock-data";
 import { parseMemoTags } from "@/lib/memos/tags";
 import { createCollectionRoutes } from "@/lib/mock/api-shim-collections";
@@ -1144,6 +1145,10 @@ const mutateTrash: MockHandler = ({ body }) => {
     return { status: 400, body: { error: "垃圾箱操作无效", code: "INVALID_TRASH_MUTATION" } };
   }
   const idSet = new Set(ids);
+  if (type === "task" && action === "restore") {
+    const result = mutateTaskTrash({ p_action: action, p_ids: ids });
+    return { body: { success: true, affected: result.data } };
+  }
   const table = mockDb[src.table] || [];
   const hit = table.filter((r) => r.user_id === MOCK_USER.id && r.deleted_at && idSet.has(r.id));
   if (action === "restore") {

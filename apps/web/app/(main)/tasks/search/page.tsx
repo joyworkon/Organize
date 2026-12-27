@@ -8,13 +8,14 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { TASK_STATUS_CONFIG } from "@organize/shared";
 import { formatTaskDate } from "@/components/tasks/task-date-popover";
+import { TaskLoadIssue } from "@/components/tasks/task-load-issue";
 import { searchTasks, taskDate, useTaskWorkspaceData } from "@/lib/tasks/workspace";
 import { cn } from "@/lib/utils";
 
 function SearchPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { tasks, lists, loading } = useTaskWorkspaceData();
+  const { tasks, lists, loading, error, loadIssue } = useTaskWorkspaceData({ includeDependencies: false });
   const queryFromUrl = searchParams.get("q") || "";
   const [query, setQuery] = useState(queryFromUrl);
 
@@ -51,12 +52,15 @@ function SearchPageInner() {
           </div>
         }
       />
+      {loadIssue && (
+        <TaskLoadIssue issue={loadIssue} loading={loading} stale={!!error && !!tasks.length} />
+      )}
       <div className="text-sm text-muted-foreground">
-        {loading ? "正在搜索…" : query.trim() ? `找到 ${results.length} 个结果` : "输入关键词开始搜索"}
+        {loading ? "正在搜索…" : loadIssue ? "" : query.trim() ? `找到 ${results.length} 个结果` : "输入关键词开始搜索"}
       </div>
-      {!loading && query.trim() && results.length === 0 ? (
+      {!loading && !loadIssue && query.trim() && results.length === 0 ? (
         <EmptyState icon={SearchIcon} title="没有匹配任务" description="试试标题、描述、清单名或标签名称" />
-      ) : query.trim() ? (
+      ) : query.trim() && results.length > 0 ? (
         <div className="divide-y border-y">
           {results.map((task) => {
             const status = TASK_STATUS_CONFIG[task.status];

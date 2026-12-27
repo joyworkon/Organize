@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   Database as DatabaseIcon,
@@ -68,22 +68,29 @@ export default function TrashPage() {
     action: "restore" | "permanent_delete";
   } | null>(null);
 
+  const request = useRef<symbol | null>(null);
   const loadItems = useCallback(async () => {
+    const current = Symbol();
+    request.current = current;
     setLoading(true);
-    setError(null);
     try {
-      setItems(await listTrash());
+      const result = await listTrash();
+      if (request.current !== current) return;
+      setItems(result);
+      setError(null);
     } catch (loadError) {
+      if (request.current !== current) return;
       setError(
         loadError instanceof Error ? loadError.message : "无法读取垃圾箱"
       );
     } finally {
-      setLoading(false);
+      if (request.current === current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void loadItems();
+    return () => { request.current = null; };
   }, [loadItems]);
 
   const visibleItems = useMemo(() => {
@@ -112,9 +119,10 @@ export default function TrashPage() {
     const key = `${item.resource_type}:${item.id}`;
     setPendingOperation({ key, action: "restore" });
     try {
-      await mutateTrash(item.resource_type, [item.id], "restore");
+      const affected = await mutateTrash(item.resource_type, [item.id], "restore");
       removeLocalItem(item);
-      toast({ title: `已恢复${resourceConfig[item.resource_type].label}` });
+      toast({ title: affected ? `已恢复${resourceConfig[item.resource_type].label}` : "内容已变更，正在重新读取" });
+      if (item.resource_type === "task" || !affected) await loadItems();
     } catch (restoreError) {
       toast({
         title: "恢复失败",
@@ -141,6 +149,7 @@ export default function TrashPage() {
       await mutateTrash(item.resource_type, [item.id], "permanent_delete");
       removeLocalItem(item);
       toast({ title: "已永久删除" });
+      if (item.resource_type === "task") await loadItems();
     } catch (deleteError) {
       toast({
         title: "永久删除失败",
@@ -170,7 +179,7 @@ export default function TrashPage() {
             variant="outline"
             size="icon"
             onClick={() => void loadItems()}
-            disabled={loading}
+            disabled={loading || pendingOperation !== null}
             title="刷新"
             aria-label="刷新垃圾箱"
           >
@@ -200,24 +209,20 @@ export default function TrashPage() {
         ))}
       </div>
 
-      {loading ? (
+      {error && (
+        <div role="alert" className="flex items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 text-sm">
+          <span>垃圾箱加载失败{items.length ? "，当前显示的是上次内容" : ""}</span>
+          <Button className="min-h-11 shrink-0" variant="ghost" disabled={loading} onClick={() => void loadItems()}>
+            {loading ? "重试中…" : "重试"}
+          </Button>
+        </div>
+      )}
+      {loading && !items.length ? (
         <div className="flex items-center justify-center py-20 text-muted-foreground">
           <Loader2 className="mr-2 h-5 w-5 animate-spin" />
           正在读取垃圾箱
         </div>
-      ) : error ? (
-        <EmptyState
-          icon={Trash2}
-          title="垃圾箱加载失败"
-          description={error}
-          action={
-            <Button variant="outline" onClick={() => void loadItems()}>
-              <RefreshCw className="mr-2 h-4 w-4" />
-              重试
-            </Button>
-          }
-        />
-      ) : visibleItems.length === 0 ? (
+      ) : (error || loading) && !visibleItems.length ? null : visibleItems.length === 0 ? (
         <EmptyState
           icon={Trash2}
           title={
@@ -274,8 +279,9 @@ export default function TrashPage() {
                   <Button
                     variant="ghost"
                     size="sm"
+                    aria-label={`恢复：${item.title}`}
                     onClick={() => void restoreItem(item)}
-                    disabled={pendingOperation !== null}
+                    disabled={loading || !!error || pendingOperation !== null}
                   >
                     {restoring ? (
                       <Loader2 className="h-4 w-4 animate-spin sm:mr-2" />
@@ -288,8 +294,9 @@ export default function TrashPage() {
                     variant="ghost"
                     size="sm"
                     className="text-destructive hover:text-destructive"
+                    aria-label={`永久删除：${item.title}`}
                     onClick={() => void permanentlyDeleteItem(item)}
-                    disabled={pendingOperation !== null}
+                    disabled={loading || !!error || pendingOperation !== null}
                   >
                     {permanentlyDeleting ? (
                       <Loader2 className="h-4 w-4 animate-spin sm:mr-2" />

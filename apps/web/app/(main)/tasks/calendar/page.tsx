@@ -14,6 +14,7 @@ import {
   type UnscheduledQuickShortcut,
 } from "@/components/tasks/calendar-unscheduled-tray";
 import type { SidebarSelection } from "@/components/tasks/task-sidebar";
+import { TaskLoadIssue } from "@/components/tasks/task-load-issue";
 import { useTaskWorkspaceData, filterTasksByScope } from "@/lib/tasks/workspace";
 import { computeDragReschedule } from "@/lib/tasks/reschedule";
 import {
@@ -70,7 +71,7 @@ function CalendarPageInner() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const clearTaskVersionsRef = useRef<() => void>(() => {});
-  const { tasks, lists, tags, dependencies, loading, error: taskError, refetch, setTasks, supabase } = useTaskWorkspaceData({
+  const { tasks, lists, tags, dependencies, loading, tagsLoaded, ownerId, loadIssue, error: taskError, refetch, setTasks, supabase } = useTaskWorkspaceData({
     onLoaded: () => clearTaskVersionsRef.current(),
   });
   const [countdowns, setCountdowns] = useState<CountdownDay[]>([]);
@@ -148,19 +149,20 @@ function CalendarPageInner() {
 
   // 日历筛选（标签/优先级/关键词）：默认不筛选；标签与优先级按用户持久化，关键词只留在本次会话。
   const [calendarFilter, setCalendarFilter] = useState<CalendarTaskFilter>(DEFAULT_CALENDAR_TASK_FILTER);
+  const [filterOwner, setFilterOwner] = useState<string | null>(null);
   useEffect(() => {
+    setFilterOwner(userId);
     setCalendarFilter(loadCalendarTaskFilter(window.localStorage, userId));
   }, [userId]);
-  // 标签列表加载完成后剔除已删除的标签 id（加载中 tags 为空，不能误清）。
+  // 只有同一账号的一次完整读取能证实标签已被删除。先恢复该账号的筛选，再裁剪。
   useEffect(() => {
-    if (loading) return;
-    const validTagIds = new Set(tags.map((tag) => tag.id));
-    setCalendarFilter((current) => {
-      const next = pruneCalendarTaskFilterTags(current, validTagIds);
-      if (next !== current) saveCalendarTaskFilter(window.localStorage, userId, next);
-      return next;
-    });
-  }, [loading, tags, userId]);
+    if (loading || taskError || !tagsLoaded || !userId || filterOwner !== userId || ownerId !== userId) return;
+    const next = pruneCalendarTaskFilterTags(calendarFilter, new Set(tags.map((tag) => tag.id)));
+    if (next !== calendarFilter) {
+      setCalendarFilter(next);
+      saveCalendarTaskFilter(window.localStorage, userId, next);
+    }
+  }, [calendarFilter, filterOwner, loading, ownerId, tags, tagsLoaded, taskError, userId]);
   const changeCalendarFilter = useCallback((next: CalendarTaskFilter) => {
     setCalendarFilter(next);
     saveCalendarTaskFilter(window.localStorage, userId, next);
@@ -572,6 +574,9 @@ function CalendarPageInner() {
         {selectedTaskId && !selectedTask && !loading && (
           <TaskLinkNotice failed={!!taskError} stale={tasks.length > 0} deleted={!!linkedTask?.deleted_at} returnLabel="返回日历"
             onClose={closeTask} onRetry={() => void refetch()} />
+        )}
+        {loadIssue && !(selectedTaskId && !selectedTask && taskError) && (
+          <TaskLoadIssue issue={loadIssue} loading={loading} stale={!!taskError && !!tasks.length} />
         )}
         {/* 刷新时用遮罩而非卸载视图：保住周/月/日视图的内部状态（如当前模式与拖拽） */}
         {loading && (

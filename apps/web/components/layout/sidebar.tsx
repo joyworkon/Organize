@@ -59,6 +59,7 @@ import { useOpenTabsStore } from "@/lib/notes/open-tabs-store";
 import { TaskSidebar, type SidebarSelection } from "@/components/tasks/task-sidebar";
 import type { TaskList } from "@organize/shared";
 import type { TaskScope } from "@/lib/tasks/repository";
+import { retryTaskReads } from "@/lib/tasks/workspace";
 import { useTaskRepository } from "@/lib/tasks/repository";
 import { showPrompt } from "@/components/ui/prompt-dialog";
 import { useAllTags } from "@/components/tags/use-tags";
@@ -153,7 +154,6 @@ export function Sidebar() {
     createList,
     updateList,
     deleteList,
-    refetch: refetchTasks,
   } = useTaskRepository({ enabled: tasksFetchEnabled });
   const recentNotes = useOpenTabsStore((state) => state.recents);
   const {
@@ -255,12 +255,6 @@ const visibleNavItems = useMemo(() => {
       </button>
     </div>
   );
-
-  useEffect(() => {
-    const reloadTasks = () => void refetchTasks();
-    window.addEventListener("organize:tasks-changed", reloadTasks);
-    return () => window.removeEventListener("organize:tasks-changed", reloadTasks);
-  }, [refetchTasks]);
 
   const toggleCollapsed = () => {
     const next = !collapsed;
@@ -609,7 +603,7 @@ const visibleNavItems = useMemo(() => {
                         <span role="alert" className="min-w-0 flex-1">{tasksLoadError}</span>
                         <button
                           type="button"
-                          onClick={() => void refetchTasks()}
+                          onClick={retryTaskReads}
                           className="shrink-0 transition-colors hover:text-foreground"
                         >
                           重试
