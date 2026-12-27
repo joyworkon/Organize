@@ -5,7 +5,7 @@ import { bionicProcessText } from "@/lib/reading/bionic";
 import { DigestEditor } from "@/components/reading/digest-editor";
 
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { appEvents } from "@/lib/plugin/events";
 import { setCurrentReadingItem } from "@/lib/plugin/current-context";
@@ -45,12 +45,13 @@ import { type CollabRole } from "@/lib/collab/roles";
 import { resolveResourceRole } from "@/lib/share/resource-role-load";
 import { prepareReadingContent } from "@/lib/reading-images";
 import type { HighlightReferenceState } from "@/lib/reading/highlight-references";
-import { findAndWrapHighlightText, focusHighlight } from "@/lib/reading/highlight-locate";
+import { renderHighlights, samePassage, type HighlightSelection } from "@/lib/reading/highlight-anchor";
+import { focusHighlight } from "@/lib/reading/highlight-locate";
 import { nextHighlightsAfterLoad } from "@/lib/reading/highlights-load";
 import { nextHighlightReferencesAfterLoad } from "@/lib/reading/highlight-references-load";
 import { nextOtherItemsAfterLoad } from "@/lib/reading/other-items-load";
 import { nextReadingNoteIdAfterLookup } from "@/lib/reading/reading-note-lookup-load";
-import { canWriteReadingState, findHighlightMarks, nextReadingProgress, readyHighlightDeepLink, unwrapMark } from "@/lib/reading/progress";
+import { canWriteReadingState, findHighlightMarks, nextReadingProgress, readyHighlightDeepLink } from "@/lib/reading/progress";
 
 interface RecommendedItem {
   id: string;
@@ -135,11 +136,10 @@ export default function ReadingDetailPage() {
   const focusScrollContainerRef = useRef<HTMLDivElement>(null);
   const progressTimerRef = useRef<NodeJS.Timeout | null>(null);
   const progressRef = useRef(0);
-  const originalContentRef = useRef<string | null>(null);
-  const originalFocusContentRef = useRef<string | null>(null);
   const rafRef = useRef<number | null>(null);
-  // E02-2 深链 ?hl={highlightId}：loadItem（跳过进度恢复）与定位 effect 共用
-  const deepLinkHighlightIdRef = useRef<string | null>(null);
+  const deepLinkId = useSearchParams().get("hl");
+  const consumedLink = useRef<string | null>(null);
+  const locatedHighlight = useRef(false);
   const [isConvertingToNote, setIsConvertingToNote] = useState(false);
   // 「读 → 记 → 复盘」闭环：本文关联的读书笔记（有则直接打开，无则一键创建）
   const [readingNoteId, setReadingNoteId] = useState<string | null>(null);
@@ -160,6 +160,19 @@ export default function ReadingDetailPage() {
   const [otherItemsLoadAttempt, setOtherItemsLoadAttempt] = useState(0);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const highlightsRef = useRef<Highlight[]>([]);
+  const [unresolved, setUnresolved] = useState<Set<string>>(new Set());
+  const [reanchorId, setReanchorId] = useState<string | null>(null);
+  const reanchor = highlights.find((h) => h.id === reanchorId);
+  const articleGeneration = useRef(0);
+  const referenceRequest = useRef(0);
+  const invalidateHighlightRequests = useCallback(() => {
+    articleGeneration.current++;
+    referenceRequest.current++;
+  }, []);
+  const changeHighlights = useCallback((change: (current: Highlight[]) => Highlight[]) => {
+    highlightsRef.current = change(highlightsRef.current);
+    setHighlights(highlightsRef.current);
+  }, []);
   const [highlightsLoadError, setHighlightsLoadError] = useState<string | null>(null);
   const [highlightsLoadAttempt, setHighlightsLoadAttempt] = useState(0);
   const [highlightReferences, setHighlightReferences] = useState<
@@ -193,14 +206,21 @@ export default function ReadingDetailPage() {
   // 目录刻度直接读正文 DOM：正文节点挂载/替换后交给它
   const [tocRoot, setTocRoot] = useState<HTMLDivElement | null>(null);
 
+  const attachContent = useCallback((el: HTMLDivElement | null) => {
+    contentRef.current = el;
+    setTocRoot(el);
+  }, []);
+
   const recommendedItem = useMemo(() => {
     return getNextRecommendation(otherItems, itemId);
   }, [otherItems, itemId]);
 
   const loadHighlightReferences = useCallback(async () => {
+    const request = ++referenceRequest.current;
     const { data, error } = await supabase.rpc("get_highlight_reference_states", {
       p_reading_item_id: itemId,
     });
+    if (request !== referenceRequest.current) return;
     const plan = nextHighlightReferencesAfterLoad<HighlightReferenceState>(
       error || !data
         ? { previous: highlightReferencesRef.current, ok: false, error }
@@ -248,6 +268,10 @@ export default function ReadingDetailPage() {
     otherItemsRef.current = [];
     setOtherItems([]);
     setOtherItemsLoadError(null);
+    consumedLink.current = null;
+    locatedHighlight.current = false;
+    setReanchorId(null);
+    setShowHighlightsPanel(false);
     highlightsRef.current = [];
     setHighlights([]);
     setHighlightsLoadError(null);
@@ -288,6 +312,7 @@ export default function ReadingDetailPage() {
         if (data.reading_progress && data.reading_progress > 0.01
           && !new URLSearchParams(window.location.search).get("hl")) {
           const restoreScroll = () => {
+            if (!active || locatedHighlight.current) return;
             const docHeight = document.documentElement.scrollHeight - window.innerHeight;
             if (docHeight > 0) {
               const targetY = docHeight * data.reading_progress;
@@ -313,8 +338,9 @@ export default function ReadingDetailPage() {
     void loadItem();
     return () => {
       active = false;
+      invalidateHighlightRequests();
     };
-  }, [itemId, supabase, loadAttempt]);
+  }, [itemId, supabase, loadAttempt, invalidateHighlightRequests]);
 
   // 角色判定在条目加载后进行（协作者经 064 RLS 也能读到行，属主判定看 user_id）
   useEffect(() => {
@@ -365,12 +391,18 @@ export default function ReadingDetailPage() {
   useEffect(() => {
     let active = true;
     async function loadHighlights() {
+      const previous = highlightsRef.current;
       const { data, error } = await supabase
         .from("highlights")
         .select("*")
         .eq("reading_item_id", itemId)
         .order("created_at", { ascending: false });
       if (!active) return;
+      // 加载期间写入了新高亮，再读一次，不能用较旧的列表覆盖写入结果。
+      if (previous !== highlightsRef.current) {
+        retryLoadHighlights();
+        return;
+      }
       const plan = nextHighlightsAfterLoad<Highlight>(
         error || !data
           ? { previous: highlightsRef.current, ok: false, error }
@@ -389,32 +421,7 @@ export default function ReadingDetailPage() {
     return () => {
       active = false;
     };
-  }, [itemId, loadHighlightReferences, supabase, highlightsLoadAttempt]);
-
-  // E02-2：任务侧「关联阅读」深链 ?hl={highlightId}——内容渲染后按高亮正文定位并
-  // 滚动闪烁；高亮已删或正文匹配不到时静默降级为条目顶部（不滚动）。一次性消费。
-  useEffect(() => {
-    if (!item) return;
-    if (deepLinkHighlightIdRef.current === null) {
-      deepLinkHighlightIdRef.current = new URLSearchParams(window.location.search).get("hl");
-    }
-    const container = contentRef.current;
-    // 正文未挂载（仍在 loading）或高亮未到时不消费，等下一次依赖变化再试
-    const highlightId = readyHighlightDeepLink(deepLinkHighlightIdRef.current, {
-      loading,
-      hasContainer: Boolean(container),
-      highlightCount: highlights.length,
-    });
-    if (!highlightId || !container) return;
-    deepLinkHighlightIdRef.current = "";
-    const highlight = highlights.find((h) => h.id === highlightId);
-    if (!highlight) return;
-    const target = findAndWrapHighlightText(container, highlight.content, highlight.color);
-    if (target) {
-      target.el.dataset.highlightId = highlight.id;
-      focusHighlight(target.el);
-    }
-  }, [item, highlights, loading]);
+  }, [itemId, loadAttempt, loadHighlightReferences, supabase, highlightsLoadAttempt, retryLoadHighlights]);
 
   const retryLoadOtherItems = useCallback(() => {
     setOtherItemsLoadError(null);
@@ -669,60 +676,48 @@ export default function ReadingDetailPage() {
     return true;
   }, []);
 
-  const applyBionicReading = useCallback(() => {
-    const contentEl = contentRef.current;
-    if (contentEl) {
-      if (originalContentRef.current === null) {
-        originalContentRef.current = contentEl.innerHTML;
-      }
-      applyBionicToElement(contentEl);
+  // 先还原速读包装，在真实正文上按 ID 分段绘制，最后重新应用速读。
+  // 普通和专注模式各有一份 DOM。只在正文/模式/高亮变化时重建，进度写回不会重绘。
+  useEffect(() => {
+    if (loading || item?.id !== itemId) return;
+    const roots = [contentRef.current, focusContentRef.current];
+    let missing = new Set(highlights.map((h) => h.id));
+    for (const root of roots) {
+      if (!root) continue;
+      unwrapBionicElement(root);
+      missing = renderHighlights(root, renderedContent ? highlights : []);
+      if (!renderedContent) missing = new Set(highlights.map((h) => h.id));
+      if (bionicMode) applyBionicToElement(root);
     }
+    setUnresolved(missing);
+  }, [bionicMode, loading, item?.id, itemId, renderedContent, highlights, editingDigest, focusMode, applyBionicToElement, unwrapBionicElement]);
 
-    const focusEl = focusContentRef.current;
-    if (focusEl) {
-      if (originalFocusContentRef.current === null) {
-        originalFocusContentRef.current = focusEl.innerHTML;
-      }
-      applyBionicToElement(focusEl);
+  const locateHighlight = useCallback((id: string) => {
+    const root = focusMode ? focusContentRef.current : contentRef.current;
+    const mark = root && findHighlightMarks(root, id)[0];
+    if (mark) {
+      locatedHighlight.current = true;
+      setShowHighlightsPanel(false);
+      focusHighlight(mark);
+    } else {
+      setShowHighlightsPanel(true);
     }
-  }, [applyBionicToElement]);
-
-  const restoreOriginalContent = useCallback(() => {
-    const contentEl = contentRef.current;
-    if (contentEl) {
-      if (!unwrapBionicElement(contentEl) && originalContentRef.current !== null) {
-        contentEl.innerHTML = originalContentRef.current;
-      }
-      originalContentRef.current = null;
-    }
-
-    const focusEl = focusContentRef.current;
-    if (focusEl) {
-      if (!unwrapBionicElement(focusEl) && originalFocusContentRef.current !== null) {
-        focusEl.innerHTML = originalFocusContentRef.current;
-      }
-      originalFocusContentRef.current = null;
-    }
-  }, [unwrapBionicElement]);
+  }, [focusMode]);
 
   useEffect(() => {
-    if (loading || !item) return;
-
-    const timer = setTimeout(() => {
-      if (bionicMode) {
-        applyBionicReading();
-      } else {
-        restoreOriginalContent();
-      }
-    }, 100);
-
-    return () => clearTimeout(timer);
-  }, [bionicMode, loading, item, applyBionicReading, restoreOriginalContent, focusMode]);
+    if (!deepLinkId) consumedLink.current = null;
+    const id = readyHighlightDeepLink(deepLinkId, {
+      loading,
+      hasContainer: !!contentRef.current,
+      highlightCount: highlights.length,
+    });
+    if (!id || item?.id !== itemId || consumedLink.current === id || !highlights.some((h) => h.id === id)) return;
+    consumedLink.current = id;
+    locateHighlight(id);
+  }, [deepLinkId, highlights, loading, item?.id, itemId, locateHighlight]);
 
   useEffect(() => {
     setBionicMode(false);
-    originalContentRef.current = null;
-    originalFocusContentRef.current = null;
   }, [itemId]);
 
   const updateStatus = async (status: ReadingStatus) => {
@@ -1033,10 +1028,12 @@ export default function ReadingDetailPage() {
     targetType: "note" | "task",
     openAfterCreate = false
   ) => {
+    const generation = articleGeneration.current;
     const { data, error } = await supabase.rpc("convert_highlight_reference", {
       p_highlight_id: highlightId,
       p_target_type: targetType,
     });
+    if (generation !== articleGeneration.current) return;
     if (error || !data?.target_id) {
       toast({
         title: `转为${targetType === "note" ? "笔记" : "任务"}失败`,
@@ -1046,7 +1043,7 @@ export default function ReadingDetailPage() {
       return;
     }
     const targetId = String(data.target_id);
-    setHighlights((current) =>
+    changeHighlights((current) =>
       current.map((highlight) =>
         highlight.id === highlightId
           ? {
@@ -1057,78 +1054,84 @@ export default function ReadingDetailPage() {
       )
     );
     await loadHighlightReferences();
+    if (generation !== articleGeneration.current) return;
     toast({
       title: data.status === "existing"
         ? `${targetType === "note" ? "笔记" : "任务"}已存在`
         : `${targetType === "note" ? "笔记" : "任务"}创建成功`,
     });
     if (openAfterCreate) router.push(`/${targetType === "note" ? "notes" : "tasks"}/${targetId}`);
-  }, [loadHighlightReferences, router, supabase]);
+  }, [changeHighlights, loadHighlightReferences, router, supabase]);
 
   const handleCreateHighlight = useCallback(async (
-    content: string,
+    selection: HighlightSelection,
     color: HighlightColor,
-    targetType?: "note" | "task",
-    mark?: HTMLElement | null
+    targetType?: "note" | "task"
   ) => {
+    const generation = articleGeneration.current;
+    let created: Highlight;
     try {
       const { data: { user } } = await supabase.auth.getUser();
+      if (generation !== articleGeneration.current) return;
       if (!user) {
         toast({ title: "请先登录", variant: "destructive" });
         return;
       }
       const { data, error } = await supabase
         .from("highlights")
-        .insert({
-          user_id: user.id,
-          reading_item_id: itemId,
-          content,
-          color,
-        })
+        .insert({ user_id: user.id, reading_item_id: itemId, ...selection, color })
         .select()
         .single();
-      if (error) {
-        if (mark) unwrapMark(mark); // 保存失败：撤掉乐观包上的 mark，避免显示一个不存在的高亮
-        toast({ title: "高亮保存失败", variant: "destructive" });
-        return;
-      }
-      if (data) {
-        if (mark) mark.dataset.highlightId = data.id;
-        setHighlights((prev) => [data as Highlight, ...prev]);
-        if (targetType) {
-          await handleConvertHighlight(data.id, targetType, true);
-        } else {
-          toast({ title: "高亮已添加" });
-        }
-      }
+      if (generation !== articleGeneration.current) return;
+      if (error || !data) throw error;
+      created = data as Highlight;
     } catch {
       toast({ title: "高亮保存失败", variant: "destructive" });
+      return;
     }
-  }, [handleConvertHighlight, itemId, supabase]);
+    changeHighlights((prev) => [created, ...prev.filter((h) => h.id !== created.id)]);
+    if (targetType) await handleConvertHighlight(created.id, targetType, true);
+    else toast({ title: "高亮已添加" });
+  }, [changeHighlights, handleConvertHighlight, itemId, supabase]);
+
+  const handleReanchor = useCallback(async (selection: HighlightSelection) => {
+    if (!reanchor) return;
+    if (!samePassage(reanchor.content, selection.content)) {
+      toast({ title: "请选中与原摘录相同的文字", description: "原摘录和关联笔记均已保留。" });
+      return;
+    }
+    const generation = articleGeneration.current;
+    const { anchor_path, anchor_offset } = selection;
+    try {
+      const { data, error } = await supabase.from("highlights")
+        .update({ anchor_path, anchor_offset }).eq("id", reanchor.id).eq("reading_item_id", itemId)
+        .select("*").single();
+      if (generation !== articleGeneration.current) return;
+      if (error || !data) throw error;
+      changeHighlights((prev) => prev.map((h) => h.id === reanchor.id ? { ...h, anchor_path, anchor_offset } : h));
+      setReanchorId(null);
+      toast({ title: "高亮位置已更新" });
+    } catch {
+      toast({ title: "位置保存失败，请重试", variant: "destructive" });
+    }
+  }, [changeHighlights, reanchor, itemId, supabase]);
 
   const handleDeleteHighlight = useCallback(async (id: string) => {
+    const generation = articleGeneration.current;
     try {
-      const { error } = await supabase
-        .from("highlights")
-        .delete()
-        .eq("id", id);
-      if (error) {
-        toast({ title: "删除失败", variant: "destructive" });
-        return;
-      }
-      setHighlights((prev) => prev.filter((h) => h.id !== id));
-      setHighlightReferences((current) => {
-        const next = { ...current };
-        delete next[id];
-        return next;
-      });
-      // 按高亮 id 精确移除（不再按文本匹配，重复文本不会删错段落）
-      findHighlightMarks(document, id).forEach(unwrapMark);
+      const { error } = await supabase.from("highlights").delete().eq("id", id).eq("reading_item_id", itemId);
+      if (generation !== articleGeneration.current) return;
+      if (error) throw error;
+      changeHighlights((prev) => prev.filter((h) => h.id !== id));
+      const next = { ...highlightReferencesRef.current };
+      delete next[id];
+      highlightReferencesRef.current = next;
+      setHighlightReferences(next);
       toast({ title: "高亮已删除" });
     } catch {
       toast({ title: "删除失败", variant: "destructive" });
     }
-  }, [supabase]);
+  }, [changeHighlights, itemId, supabase]);
 
   if (loading) {
     return (
@@ -1198,16 +1201,31 @@ export default function ReadingDetailPage() {
   return (
     <div
       className={cn(
-        "organize-lane-full relative transition-[padding] duration-300",
+        "organize-lane-full relative xl:transition-[padding-right] xl:duration-300",
         // 高亮面板是 xl 下 fixed 的右侧栏（w-80），打开时整体右移内容列避免遮挡
         showHighlightsPanel && "xl:pr-80"
       )}
     >
       <TocMinimap root={tocRoot} mobileSheet />
+      {reanchor && (
+        <div role="status" className="fixed inset-x-3 bottom-20 z-[55] mx-auto flex max-w-lg items-center gap-3 rounded-xl border bg-popover px-4 py-2 text-sm shadow-md md:bottom-6">
+          <div className="min-w-0 flex-1">
+            请在正文中重新选中这段摘录
+            <p className="line-clamp-2 break-words text-muted-foreground">{reanchor.content}</p>
+          </div>
+          <button type="button" className="min-h-11 px-2" onClick={() => setReanchorId(null)}>取消</button>
+        </div>
+      )}
       <HighlightsPanel
         isOpen={showHighlightsPanel}
         onClose={() => setShowHighlightsPanel(false)}
         highlights={highlights}
+        unresolved={unresolved}
+        onLocate={locateHighlight}
+        onReanchor={(id) => {
+          setShowHighlightsPanel(false);
+          setReanchorId(id);
+        }}
         references={highlightReferences}
         loadError={highlightsLoadError}
         onRetry={retryLoadHighlights}
@@ -1449,12 +1467,9 @@ export default function ReadingDetailPage() {
                 </span>
               </div>
             )}
-            <HighlightMenu onCreateHighlight={handleCreateHighlight}>
+            <HighlightMenu onCreateHighlight={handleCreateHighlight} onReanchor={reanchor ? handleReanchor : undefined}>
               <div
-                ref={(el) => {
-                  contentRef.current = el;
-                  setTocRoot(el);
-                }}
+                ref={attachContent}
                 className="reader-content"
                 dangerouslySetInnerHTML={contentHtml}
               />
@@ -1624,7 +1639,7 @@ export default function ReadingDetailPage() {
                 )}
               </div>
             </header>
-            <HighlightMenu onCreateHighlight={handleCreateHighlight}>
+            <HighlightMenu onCreateHighlight={handleCreateHighlight} onReanchor={reanchor ? handleReanchor : undefined}>
               <div
                 ref={focusContentRef}
                 className="reader-content"

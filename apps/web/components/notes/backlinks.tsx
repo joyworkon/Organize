@@ -13,6 +13,7 @@ import {
   RELATED_LOAD_ERROR_MESSAGE,
   classifyReadingResult,
   mergeHighlightReferences,
+  noteReadingReferenceId,
   type LinkedContentStateRow,
 } from "@/lib/notes/backlinks-related-load";
 import { BookOpen, ArrowLeftRight, ExternalLink, Loader2 } from "@/components/icons";
@@ -168,6 +169,10 @@ export function Backlinks({ noteId, readingItemId }: BacklinksProps) {
 
   const hasReading = !!readingItem;
   const hasBacklinks = backlinkNotes.length > 0;
+  const sources = highlightReferences.filter((row) =>
+    row.highlight_id !== noteReadingReferenceId(noteId) &&
+    row.note_id === noteId && row.reading_item_id === readingItem?.id && row.reading_state === "active"
+  );
   const linkedTasks = highlightReferences.filter((reference) => reference.task_id);
   // 只有真·查无此行才算「不可用」；加载失败由 relatedLoadError 表达，不得混入
   const hasUnavailableReading = !!readingItemId && readingMissing;
@@ -223,7 +228,7 @@ export function Backlinks({ noteId, readingItemId }: BacklinksProps) {
             关联阅读
           </h3>
           <Link
-            href={`/library/${readingItem.id}`}
+            href={`/library/${readingItem.id}` + (sources.length === 1 ? "?hl=" + encodeURIComponent(sources[0].highlight_id) : "")}
             className="flex items-start gap-2 p-2 rounded hover:bg-accent transition-colors group"
           >
             <div className="flex-1 min-w-0">
@@ -244,6 +249,19 @@ export function Backlinks({ noteId, readingItemId }: BacklinksProps) {
               )}
             </div>
           </Link>
+          {sources.length > 1 && (
+            <div className="flex flex-wrap gap-2 px-2">
+              {sources.map((source, index) => (
+                <Link
+                  key={source.highlight_id}
+                  href={`/library/${readingItem.id}?hl=${encodeURIComponent(source.highlight_id)}`}
+                  className="inline-flex min-h-10 items-center text-sm underline underline-offset-4"
+                >
+                  回到摘录 {index + 1}
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

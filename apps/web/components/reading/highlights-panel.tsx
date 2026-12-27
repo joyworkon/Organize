@@ -4,7 +4,6 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { ExternalLink, ListTodo, StickyNote, Trash2, X } from "@/components/icons";
 import type { Highlight, HighlightColor } from "@organize/shared";
-import { toast } from "@/hooks/use-toast";
 import type { HighlightReferenceState } from "@/lib/reading/highlight-references";
 
 const COLOR_DOT: Record<HighlightColor, string> = {
@@ -19,6 +18,9 @@ interface HighlightsPanelProps {
   isOpen: boolean;
   onClose: () => void;
   highlights: Highlight[];
+  unresolved: ReadonlySet<string>;
+  onLocate: (id: string) => void;
+  onReanchor: (id: string) => void;
   references: Record<string, HighlightReferenceState>;
   loadError?: string | null;
   onRetry?: () => void;
@@ -38,6 +40,9 @@ export function HighlightsPanel({
   isOpen,
   onClose,
   highlights,
+  unresolved,
+  onLocate,
+  onReanchor,
   references,
   loadError,
   onRetry,
@@ -50,24 +55,12 @@ export function HighlightsPanel({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [convertingKey, setConvertingKey] = useState<string | null>(null);
 
+  if (!isOpen) return null;
+
   const handleDelete = async (id: string) => {
     setDeletingId(id);
     await onDelete(id);
     setDeletingId(null);
-  };
-
-  const handleHighlightClick = (highlight: Highlight) => {
-    const marks = document.querySelectorAll("mark.hl-yellow, mark.hl-green, mark.hl-blue, mark.hl-pink, mark.hl-purple");
-    for (const mark of Array.from(marks)) {
-      if (mark.textContent?.trim() === highlight.content.trim()) {
-        mark.scrollIntoView({ behavior: "smooth", block: "center" });
-        mark.classList.add("ring-2", "ring-primary", "ring-offset-1");
-        setTimeout(() => mark.classList.remove("ring-2", "ring-primary", "ring-offset-1"), 1500);
-        onClose();
-        return;
-      }
-    }
-    toast({ title: "请选中后点击高亮位置", description: "刷新页面后高亮位置需要重新选择" });
   };
 
   const handleConvert = async (id: string, targetType: "note" | "task") => {
@@ -168,13 +161,31 @@ export function HighlightsPanel({
     highlights.map((highlight) => (
       <div
         key={highlight.id}
-        className="group cursor-pointer rounded-lg border p-3 transition-colors hover:bg-accent/50"
-        onClick={() => handleHighlightClick(highlight)}
+        className="group rounded-lg border p-3 transition-colors hover:bg-accent/50"
       >
         <div className="flex items-start gap-2">
           <div className={cn("mt-1.5 h-2 w-2 flex-shrink-0 rounded-full", COLOR_DOT[highlight.color])} />
           <div className="min-w-0 flex-1">
-            <p className="text-sm leading-relaxed text-foreground">{truncateText(highlight.content)}</p>
+            {unresolved.has(highlight.id) ? (
+              <>
+                <p className="break-words text-sm leading-relaxed">{highlight.content}</p>
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-xs">
+                  <span className="text-muted-foreground">原文位置待确认</span>
+                  <button type="button" className="min-h-10 underline underline-offset-4" onClick={() => onReanchor(highlight.id)}>
+                    重新定位
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onLocate(highlight.id)}
+                className="block w-full break-words text-left text-sm leading-relaxed hover:underline"
+                title="回到高亮位置"
+              >
+                {truncateText(highlight.content)}
+              </button>
+            )}
             {highlight.note && (
               <p className="mt-1.5 border-l-2 border-muted pl-2 text-xs text-muted-foreground">
                 {highlight.note}
@@ -223,6 +234,7 @@ export function HighlightsPanel({
           <h4 className="text-sm font-semibold">划线高亮</h4>
           <button
             onClick={onClose}
+            aria-label="关闭高亮清单"
             className="text-muted-foreground hover:text-foreground p-1 rounded transition-colors"
           >
             <X className="h-4 w-4" />
@@ -265,6 +277,7 @@ export function HighlightsPanel({
             <h4 className="text-sm font-semibold">划线高亮</h4>
             <button
               onClick={onClose}
+              aria-label="关闭高亮清单"
               className="text-muted-foreground hover:text-foreground text-sm p-1"
             >
               关闭
