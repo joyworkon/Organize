@@ -168,7 +168,7 @@ function LibraryPageInner({ userId }: { userId: string }) {
       />
       {/* 折叠不卸载，拖入文件时仍能接收事件，收起再展开也保留进度与失败重试。 */}
       <div id="library-imports" hidden={!importsOpen}>
-        <div className="grid min-w-0 gap-2 xl:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-2 xl:grid-cols-2">
           <FileImport onImported={bumpRefresh} onBegin={() => setImportsOpen(true)} compact={view !== "files"} />
           <MaterialImport onAdded={bumpRefresh} />
         </div>
