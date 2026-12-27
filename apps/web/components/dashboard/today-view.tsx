@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "@/hooks/use-toast";
 import { showPrompt } from "@/components/ui/prompt-dialog";
 import { cn } from "@/lib/utils";
-import type { Task, TaskWithTags, ReadingItem, NoteWithTags, Tag } from "@organize/shared";
+import type { Task, TaskWithTags } from "@organize/shared";
 import { TASK_CATEGORY_CONFIG } from "@organize/shared";
 import { computeTaskStreak, computeTodayCompletion } from "@/lib/dashboard/workbench-stats";
 import { applyTaskUpdate } from "@/lib/tasks/atomic-update";
@@ -32,7 +32,6 @@ import {
   CheckCircle2,
   Clock,
   RefreshCw,
-  Loader2,
   ListChecks,
   ChevronDown,
   ChevronRight,
@@ -41,7 +40,9 @@ import {
 import { TaskNavigationMenu } from "@/components/tasks/task-navigation-menu";
 import { DashboardCapture } from "./dashboard-capture";
 import { mergeActionableTasks } from "@/lib/dashboard/workbench-tasks";
-import { fetchAllRows } from "@/lib/dashboard/paginated-query";
+import {
+  readDashboardArticles, readDashboardMemos, readDashboardNotes, readDashboardTasks,
+} from "@/lib/dashboard/today-data";
 import { localCalendarDayDifference } from "@/lib/dashboard/workbench-stats";
 
 function formatDate(date: Date): string {
@@ -125,9 +126,8 @@ export default function TodayView({ search = "", searchControl }: { search?: str
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
 
-  const [loading, setLoading] = useState(true);
-  const [hasLoaded, setHasLoaded] = useState(false);
-  const [loadError, setLoadError] = useState(false);
+  const [failed, setFailed] = useState({ tasks: false, reading: false, notes: false, memos: false });
+  const loadError = Object.values(failed).some(Boolean);
   const [loadedModules, setLoadedModules] = useState({ tasks: false, reading: false, notes: false, memos: false });
   // 问候语与日期依赖浏览器本地时区：SSR 与客户端时区不同会触发 hydration
   // 不匹配，所以首帧渲染中性文案，挂载后再按本地时间计算。
@@ -138,8 +138,8 @@ export default function TodayView({ search = "", searchControl }: { search?: str
   const [overdueTasks, setOverdueTasks] = useState<TaskWithTags[]>([]);
   const [todayTasks, setTodayTasks] = useState<TaskWithTags[]>([]);
   const [inProgressTasks, setInProgressTasks] = useState<TaskWithTags[]>([]);
-  const [unreadArticles, setUnreadArticles] = useState<ReadingItem[]>([]);
-  const [recentNotes, setRecentNotes] = useState<NoteWithTags[]>([]);
+  const [unreadArticles, setUnreadArticles] = useState<Awaited<ReturnType<typeof readDashboardArticles>>>([]);
+  const [recentNotes, setRecentNotes] = useState<Awaited<ReturnType<typeof readDashboardNotes>>>([]);
   // D03 §5.1：最近速记（最多 3 条；沿用 /api/memos 既有路径）
   const [recentMemos, setRecentMemos] = useState<Array<{ id: string; content: string; created_at: string }>>([]);
   // 全量任务驻留内存：完成率与连续天数都由它即时计算（纯函数，见 lib/dashboard/workbench-stats）
@@ -152,60 +152,33 @@ export default function TodayView({ search = "", searchControl }: { search?: str
 
   const loadData = useCallback(async () => {
     const generation = ++requestGeneration.current;
-    setLoading(true);
-    setLoadError(false);
+    setFailed({ tasks: false, reading: false, notes: false, memos: false });
     try {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (generation !== requestGeneration.current) return;
       if (authError) throw authError;
       if (!user) {
         router.push("/login");
         return;
       }
 
-      const results = await Promise.allSettled([
-        fetchAllRows(supabase.from("tasks").select("*").eq("user_id", user.id).order("id", { ascending: true })),
-        supabase.from("reading_items")
-          .select("*, item_tags(tag_id, tags(id, name))")
-          .eq("user_id", user.id).eq("reading_status", "reading")
-          .order("is_pinned", { ascending: false }).order("created_at", { ascending: false }).limit(5),
-        supabase.from("reading_items")
-          .select("*, item_tags(tag_id, tags(id, name))")
-          .eq("user_id", user.id).eq("reading_status", "unread")
-          .order("is_pinned", { ascending: false }).order("created_at", { ascending: false }).limit(5),
-        supabase.from("notes")
-          .select("*, reading_item:reading_items(id, title, url), note_tags(tag_id, tags(id, name))")
-          .eq("user_id", user.id)
-          .order("updated_at", { ascending: false })
-          .limit(5),
-      ]);
-
-      if (generation !== requestGeneration.current) return;
-
-      if (results.some((result) => result.status === "rejected" || (result.status === "fulfilled" && "error" in result.value && !!result.value.error))) setLoadError(true);
-
-      if (results[0].status === "fulfilled") {
-        const tasksList = results[0].value as Task[];
+      // 每块独立到达即可展示。慢请求和局部重试不得卸载输入框，迟到响应不能覆盖新一轮。
+      async function load<T>(key: keyof typeof failed, request: Promise<T>, show: (value: T) => void) {
         try {
-          const [tagLinks, tagsData] = await Promise.all([
-            fetchAllRows(supabase.from("task_tags").select("task_id, tag_id").order("task_id", { ascending: true }).order("tag_id", { ascending: true })),
-            fetchAllRows(supabase.from("tags").select("id, name").eq("user_id", user.id).order("id", { ascending: true })),
-          ]);
+          const result = await request;
           if (generation !== requestGeneration.current) return;
-          const tagMap = new Map(tagsData.map((t) => [t.id, t as Tag]));
-          const linksByTask = new Map<string, Tag[]>();
-          for (const link of tagLinks) {
-            const tag = tagMap.get(link.tag_id);
-            if (tag) {
-              const existing = linksByTask.get(link.task_id) || [];
-              existing.push(tag);
-              linksByTask.set(link.task_id, existing);
-            }
-          }
-
-          const tasksWithTags: TaskWithTags[] = tasksList.map((t) => ({
-            ...t,
-            tags: linksByTask.get(t.id) || [],
-          }));
+          show(result);
+          setLoadedModules((current) => ({ ...current, [key]: true }));
+        } catch {
+          if (generation !== requestGeneration.current) return;
+          setFailed((current) => ({ ...current, [key]: true }));
+        }
+      }
+      await Promise.all([
+        load("reading", readDashboardArticles(supabase, user.id), setUnreadArticles),
+        load("notes", readDashboardNotes(supabase, user.id), setRecentNotes),
+        load("memos", readDashboardMemos(), setRecentMemos),
+        load("tasks", readDashboardTasks(supabase, user.id), (tasksWithTags) => {
           setAllTasks(tasksWithTags);
           const latestTasks = new Map(tasksWithTags.map((task) => [task.id, task]));
           setJustCreatedTasks((current) => current.flatMap((task) => {
@@ -231,48 +204,11 @@ export default function TodayView({ search = "", searchControl }: { search?: str
           setOverdueTasks(overdue);
           setTodayTasks(dueToday);
           setInProgressTasks(inProgress);
-          setLoadedModules((current) => ({ ...current, tasks: true }));
-        } catch (error) {
-          console.error("Failed to load dashboard task tags:", error);
-          if (generation === requestGeneration.current) setLoadError(true);
-        }
-      }
-
-      if (results[1].status === "fulfilled" && !results[1].value.error && results[2].status === "fulfilled" && !results[2].value.error) {
-        const mapTags = (rows: unknown) => ((rows || []) as Array<ReadingItem & { item_tags?: Array<{ tags?: Tag }> }>).map((article) => ({
-          ...article,
-          tags: article.item_tags?.flatMap((link) => link.tags ? [link.tags] : []) ?? article.tags ?? [],
-        }));
-        setUnreadArticles([...mapTags(results[1].value.data), ...mapTags(results[2].value.data)].slice(0, 5));
-        setLoadedModules((current) => ({ ...current, reading: true }));
-      }
-
-      if (results[3].status === "fulfilled" && !results[3].value.error) {
-        const notes = (results[3].value.data || []) as Array<NoteWithTags & { note_tags?: Array<{ tags?: Tag }> }>;
-        setRecentNotes(notes.map((note) => ({ ...note, tags: note.note_tags?.flatMap((link) => link.tags ? [link.tags] : []) ?? note.tags ?? [] })));
-        setLoadedModules((current) => ({ ...current, notes: true }));
-      }
-
-      try {
-        const res = await fetch("/api/memos?limit=3", { cache: "no-store" });
-        if (res.ok) {
-          const memos = await res.json();
-          if (generation === requestGeneration.current) {
-            setRecentMemos(memos.slice(0, 3));
-            setLoadedModules((current) => ({ ...current, memos: true }));
-          }
-        } else if (generation === requestGeneration.current) setLoadError(true);
-      } catch {
-        // 速记加载失败不阻塞工作台其余模块
-        if (generation === requestGeneration.current) setLoadError(true);
-      }
-    } catch (err) {
-      console.error("Failed to load dashboard data:", err);
-      if (generation === requestGeneration.current) setLoadError(true);
-    } finally {
+        }),
+      ]);
+    } catch {
       if (generation === requestGeneration.current) {
-        setLoading(false);
-        setHasLoaded(true);
+        setFailed({ tasks: true, reading: true, notes: true, memos: true });
       }
     }
   }, [supabase, router]);
@@ -440,261 +376,252 @@ export default function TodayView({ search = "", searchControl }: { search?: str
         }
       />
 
-      {loading && !hasLoaded ? (
-        <div className="dashboard-loading" role="status">
-          <Loader2 className="h-5 w-5 animate-spin" /> 加载中…
+      <DashboardCapture onAdded={(task) => {
+        if (task) setJustCreatedTasks((current) => [
+          { ...task, tags: [] } as TaskWithTags,
+          ...current.filter((item) => item.id !== task.id),
+        ]);
+        void loadData();
+      }} />
+      {loadError && (
+        <div className="flex items-center justify-between rounded-lg border border-destructive/30 px-3 py-2 text-sm" role="alert">
+          <span>部分内容暂时无法加载，已加载的内容仍可查看。请重试。</span>
+          <Button variant="outline" size="sm" onClick={() => void loadData()}>重试</Button>
         </div>
-      ) : (
-        <>
-          <DashboardCapture onAdded={(task) => {
-            if (task) setJustCreatedTasks((current) => [
-              { ...task, tags: [] } as TaskWithTags,
-              ...current.filter((item) => item.id !== task.id),
-            ]);
-            void loadData();
-          }} />
-          {loadError && (
-            <div className="flex items-center justify-between rounded-lg border border-destructive/30 px-3 py-2 text-sm" role="alert">
-              <span>部分内容暂时无法加载，已加载的内容仍可查看。请重试。</span>
-              <Button variant="outline" size="sm" onClick={() => void loadData()}>重试</Button>
+      )}
+
+      <div className="dashboard-today-grid">
+        <DashboardSection
+          className="dashboard-reading-section"
+          title="继续阅读"
+          icon={BookOpen}
+          actions={
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="px-1.5 text-xs font-normal text-muted-foreground"
+                onClick={handleRecommendNext}
+                disabled={visibleArticles.length === 0}
+              >
+                <RefreshCw className="h-3 w-3 mr-1" />
+                随机一篇
+              </Button>
+              <Link aria-label="全部文章" href="/library" className="dashboard-section-link">
+                全部
+                <ChevronRight className="h-3 w-3" />
+              </Link>
+            </div>
+          }
+        >
+          {!loadedModules.reading ? (
+            <p className="text-sm text-muted-foreground text-center py-6" role="status">{failed.reading ? "阅读数据暂时无法加载" : "正在加载…"}</p>
+          ) : visibleArticles.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-6">
+              {search.trim()
+                ? "没有匹配的文章"
+                : "阅读清单已清空，去稍后读添加新文章"}
+            </p>
+          ) : (
+            <div className={cn("dashboard-recent-items", !search.trim() && "is-summary")}>
+              {visibleArticles.map((article) => (
+                <Link
+                  key={article.id}
+                  href={`/library/${article.id}`}
+                  className="dashboard-article-row block rounded-lg hover:bg-accent"
+                >
+                  <p className="text-sm font-medium line-clamp-1">
+                    {article.title || article.url || "无标题"}
+                  </p>
+                  <p className="mt-1 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                    <span className="shrink-0 tabular-nums">
+                      {article.reading_status === "reading"
+                        ? `在读 · ${Math.round((article.reading_progress || 0) * 100)}%`
+                        : "未读"}
+                    </span>
+                    <span className="truncate">{article.excerpt || (article.title ? article.url : "")}</span>
+                  </p>
+                </Link>
+              ))}
             </div>
           )}
+        </DashboardSection>
 
-          <div className="dashboard-content-grid">
-            {/* 主列（约 2/3）：继续处理 */}
-            <div className="lg:col-span-2 space-y-4">
-              <DashboardSection
-                title="继续处理"
-                actions={
-                  <div className="flex items-center gap-3">
-                    {overdueTasks.length > 0 && (
-                      <span className="dashboard-metric-alert">
-                        逾期 {overdueTasks.length}
-                      </span>
-                    )}
-                    <Link href="/tasks?scope=all" className="dashboard-section-link">
-                      全部待办 <ChevronRight className="h-3 w-3" />
-                    </Link>
-                  </div>
-                }
-              >
-                {loadedModules.tasks && <div className="dashboard-metric-row mb-3">
-                  {/* 文案直说含义：「1/1 今日完成」「1 连续天数」读不出分子分母各是什么 */}
-                  <span title="今天到期或计划在今天的任务中，已完成的数量">
-                    <strong>{todayCompletion.completed}</strong>
-                    今天已完成（共 {todayCompletion.planned} 项）
-                  </span>
-                  <span title="连续每天都至少完成一项任务的天数">
-                    <strong>{taskStreak}</strong>
-                    天连续完成
-                  </span>
-                </div>}
-                {!loadedModules.tasks ? (
-                  <p className="text-sm text-muted-foreground text-center py-6">待办数据暂时无法加载</p>
-                ) : actionableTasks.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-6">
-                    {search.trim()
-                      ? "没有匹配的待办"
-                      : "今天没有待办，享受轻松的一天吧"}
+        <DashboardSection
+          className="dashboard-notes-section"
+          title="最近笔记"
+          icon={NoteIcon}
+          actions={
+            <Link aria-label="全部笔记" href="/notes" className="dashboard-section-link">
+              全部 <ChevronRight className="h-3 w-3" />
+            </Link>
+          }
+        >
+          {!loadedModules.notes ? (
+            <p className="text-sm text-muted-foreground text-center py-6" role="status">{failed.notes ? "笔记数据暂时无法加载" : "正在加载…"}</p>
+          ) : visibleNotes.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-6">
+              {search.trim()
+                ? "没有匹配的笔记"
+                : "还没有笔记，开始记录你的想法"}
+            </p>
+          ) : (
+            <div className={cn("dashboard-recent-items", !search.trim() && "is-summary")}>
+              {visibleNotes.slice(0, 5).map((note) => (
+                <Link
+                  key={note.id}
+                  href={`/notes/${note.id}`}
+                  className="dashboard-note-row flex min-w-0 items-center justify-between gap-3 rounded-lg hover:bg-accent"
+                >
+                  <p className="text-sm font-medium line-clamp-1">
+                    {note.title || "无标题笔记"}
                   </p>
-                ) : (
-                  <div className="space-y-1">
-                    {actionableTasks.slice(0, 5).map((task) => {
-                      const overdue = isOverdue(task.due_date, task.status);
-                      return (
-                        <div
-                          key={task.id}
-                          className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-accent transition-colors duration-150"
-                        >
-                          <button
-                            type="button"
-                            aria-label="标记完成"
-                            onClick={() => handleToggleTaskStatus(task.id, "done")}
-                            disabled={taskBusyIds.has(task.id)}
-                            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] disabled:cursor-not-allowed disabled:opacity-50 md:h-8 md:w-8"
-                          >
-                            <span
-                              className={cn(
-                                "grid h-4 w-4 place-items-center rounded-full border transition-colors",
-                                task.status === "in_progress"
-                                  ? "bg-primary/20 border-primary"
-                                  : overdue
-                                    ? "border-destructive/50 hover:bg-destructive/20"
-                                    : "border-primary hover:bg-primary/20",
-                              )}
-                            >
-                              {task.status === "in_progress" && (
-                                <PlayCircle className="h-2.5 w-2.5 text-primary" />
-                              )}
-                            </span>
-                          </button>
-                          <Link
-                            href={`/tasks?scope=all&task=${task.id}`}
-                            aria-label={`打开任务：${task.title}`}
-                            className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] md:min-h-0"
-                          >
-                            <p className="text-sm font-medium line-clamp-1">
-                              {task.title}
-                            </p>
-                            <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
-                              <span>
-                                {TASK_CATEGORY_CONFIG[task.category].icon}
-                              </span>
-                              <span
-                                className={cn(overdue && "text-destructive")}
-                              >
-                                {task.status === "in_progress"
-                                  ? "进行中"
-                                  : formatDueTime(task)}
-                              </span>
-                            </div>
-                          </Link>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </DashboardSection>
-
-              <DashboardSection
-                title="继续阅读"
-                icon={BookOpen}
-                actions={
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 px-1.5 text-[11px] font-normal text-muted-foreground"
-                      onClick={handleRecommendNext}
-                      disabled={visibleArticles.length === 0}
-                    >
-                      <RefreshCw className="h-3 w-3 mr-1" />
-                      随机一篇
-                    </Button>
-                    <Link href="/library" className="dashboard-section-link">
-                      全部
-                      <ChevronRight className="h-3 w-3" />
-                    </Link>
-                  </div>
-                }
-              >
-                {!loadedModules.reading ? (
-                  <p className="text-sm text-muted-foreground text-center py-6">阅读数据暂时无法加载</p>
-                ) : visibleArticles.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-6">
-                    {search.trim()
-                      ? "没有匹配的文章"
-                      : "阅读清单已清空，去稍后读添加新文章"}
-                  </p>
-                ) : (
-                  <div className="space-y-1">
-                    {visibleArticles.slice(0, 4).map((article) => (
-                      <Link
-                        key={article.id}
-                        href={`/library/${article.id}`}
-                        className="block p-2 rounded-md hover:bg-accent transition-colors duration-150"
-                      >
-                        <p className="text-sm font-medium line-clamp-1">
-                          {article.title || "无标题"}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {article.reading_status === "reading" && <span>在读 · {Math.round((article.reading_progress || 0) * 100)}% · </span>}
-                          {article.excerpt
-                            ? article.excerpt.slice(0, 60)
-                            : "未读"}
-                        </p>
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </DashboardSection>
+                  <time className="shrink-0 text-xs tabular-nums text-muted-foreground" dateTime={note.updated_at}>
+                    {new Date(note.updated_at).toLocaleDateString("zh-CN")}
+                  </time>
+                </Link>
+              ))}
             </div>
+          )}
+        </DashboardSection>
 
-            {/* 辅列（约 1/3）：最近笔记 + 最近速记 */}
-            <div className="space-y-4">
-              <DashboardSection
-                title="最近笔记"
-                icon={NoteIcon}
-                actions={
-                  <Link href="/notes" className="dashboard-section-link">
-                    全部 <ChevronRight className="h-3 w-3" />
-                  </Link>
-                }
-              >
-                {!loadedModules.notes ? (
-                  <p className="text-sm text-muted-foreground text-center py-6">笔记数据暂时无法加载</p>
-                ) : visibleNotes.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-6">
-                    {search.trim()
-                      ? "没有匹配的笔记"
-                      : "还没有笔记，开始记录你的想法"}
-                  </p>
-                ) : (
-                  <div className="space-y-1">
-                    {visibleNotes.slice(0, 5).map((note) => (
-                      <Link
-                        key={note.id}
-                        href={`/notes/${note.id}`}
-                        className="block rounded-md px-2 py-1.5 hover:bg-accent transition-colors duration-150"
-                      >
-                        <p className="text-sm font-medium line-clamp-1">
-                          {note.title || "无标题笔记"}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {new Date(note.updated_at).toLocaleDateString(
-                            "zh-CN",
-                          )}
-                        </p>
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </DashboardSection>
-
-              <DashboardSection
-                title="最近速记"
-                icon={Feather}
-                actions={
-                  <Link
-                    href="/library?view=memos"
-                    className="dashboard-section-link"
+        <DashboardSection
+          className="dashboard-tasks-section"
+          title="继续处理"
+          icon={ListChecks}
+          actions={
+            <div className="flex items-center gap-3">
+              {overdueTasks.length > 0 && (
+                <span className="dashboard-metric-alert">
+                  逾期 {overdueTasks.length}
+                </span>
+              )}
+              <Link href="/tasks?scope=all" className="dashboard-section-link">
+                全部待办 <ChevronRight className="h-3 w-3" />
+              </Link>
+            </div>
+          }
+        >
+          {loadedModules.tasks && <div className="dashboard-metric-row mb-3">
+            {/* 文案直说含义：「1/1 今日完成」「1 连续天数」读不出分子分母各是什么 */}
+            <span title="今天到期或计划在今天的任务中，已完成的数量">
+              <strong>{todayCompletion.completed}</strong>
+              今天已完成（共 {todayCompletion.planned} 项）
+            </span>
+            <span title="连续每天都至少完成一项任务的天数">
+              <strong>{taskStreak}</strong>
+              天连续完成
+            </span>
+          </div>}
+          {!loadedModules.tasks ? (
+            <p className="text-sm text-muted-foreground text-center py-6" role="status">{failed.tasks ? "待办数据暂时无法加载" : "正在加载…"}</p>
+          ) : actionableTasks.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-6">
+              {search.trim()
+                ? "没有匹配的待办"
+                : "今天没有待办，享受轻松的一天吧"}
+            </p>
+          ) : (
+            <div className="space-y-1">
+              {actionableTasks.slice(0, 5).map((task) => {
+                const overdue = isOverdue(task.due_date, task.status);
+                return (
+                  <div
+                    key={task.id}
+                    className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-accent transition-colors duration-150"
                   >
-                    全部 <ChevronRight className="h-3 w-3" />
-                  </Link>
-                }
-              >
-                {!loadedModules.memos ? (
-                  <p className="text-sm text-muted-foreground text-center py-6">速记数据暂时无法加载</p>
-                ) : visibleMemos.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-6">
-                    {search.trim()
-                      ? "没有匹配的速记"
-                      : "上方输入框可快速记一条"}
-                  </p>
-                ) : (
-                  <div className="space-y-1">
-                    {visibleMemos.map((memo) => (
-                      <Link
-                        key={memo.id}
-                        // F05：沿用 ?memo= 深链合同（阶段 C 起指向资料库速记视图），搜索/工作台/外链定位同一目标
-                        href={`/library?view=memos&memo=${memo.id}`}
-                        className="block rounded-md px-2 py-1.5 hover:bg-accent transition-colors duration-150"
+                    <button
+                      type="button"
+                      aria-label="标记完成"
+                      onClick={() => handleToggleTaskStatus(task.id, "done")}
+                      disabled={taskBusyIds.has(task.id)}
+                      className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] disabled:cursor-not-allowed disabled:opacity-50 md:h-8 md:w-8"
+                    >
+                      <span
+                        className={cn(
+                          "grid h-4 w-4 place-items-center rounded-full border transition-colors",
+                          task.status === "in_progress"
+                            ? "bg-primary/20 border-primary"
+                            : overdue
+                              ? "border-destructive/50 hover:bg-destructive/20"
+                              : "border-primary hover:bg-primary/20",
+                        )}
                       >
-                        <p className="text-sm line-clamp-2">{memo.content}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {new Date(memo.created_at).toLocaleDateString(
-                            "zh-CN",
-                          )}
-                        </p>
-                      </Link>
-                    ))}
+                        {task.status === "in_progress" && (
+                          <PlayCircle className="h-2.5 w-2.5 text-primary" />
+                        )}
+                      </span>
+                    </button>
+                    <Link
+                      href={`/tasks?scope=all&task=${task.id}`}
+                      aria-label={`打开任务：${task.title}`}
+                      className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] md:min-h-0"
+                    >
+                      <p className="text-sm font-medium line-clamp-1">
+                        {task.title}
+                      </p>
+                      <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
+                        <span>
+                          {TASK_CATEGORY_CONFIG[task.category].icon}
+                        </span>
+                        <span
+                          className={cn(overdue && "text-destructive")}
+                        >
+                          {task.status === "in_progress"
+                            ? "进行中"
+                            : formatDueTime(task)}
+                        </span>
+                      </div>
+                    </Link>
                   </div>
-                )}
-              </DashboardSection>
+                );
+              })}
             </div>
-          </div>
-        </>
-      )}
+          )}
+        </DashboardSection>
+
+        <DashboardSection
+          className="dashboard-memos-section"
+          title="最近速记"
+          icon={Feather}
+          actions={
+            <Link
+              aria-label="全部速记" href="/library?view=memos"
+              className="dashboard-section-link"
+            >
+              全部 <ChevronRight className="h-3 w-3" />
+            </Link>
+          }
+        >
+          {!loadedModules.memos ? (
+            <p className="text-sm text-muted-foreground text-center py-6" role="status">{failed.memos ? "速记数据暂时无法加载" : "正在加载…"}</p>
+          ) : visibleMemos.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-6">
+              {search.trim()
+                ? "没有匹配的速记"
+                : "上方输入框可快速记一条"}
+            </p>
+          ) : (
+            <div className="space-y-1">
+              {visibleMemos.map((memo) => (
+                <Link
+                  key={memo.id}
+                  // F05：沿用 ?memo= 深链合同（阶段 C 起指向资料库速记视图），搜索/工作台/外链定位同一目标
+                  href={`/library?view=memos&memo=${memo.id}`}
+                  className="block rounded-md px-2 py-1.5 hover:bg-accent transition-colors duration-150"
+                >
+                  <p className="text-sm line-clamp-2">{memo.content}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {new Date(memo.created_at).toLocaleDateString(
+                      "zh-CN",
+                    )}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          )}
+        </DashboardSection>
+      </div>
     </div>
   );
 }

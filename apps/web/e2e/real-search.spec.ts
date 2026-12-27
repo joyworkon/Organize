@@ -279,3 +279,52 @@ test("日历标签失败不清筛选，任务搜索刷新失败保留结果和�
   await expect(main.getByRole("textbox", { name: "搜索任务" })).toHaveValue("亲子读物");
   await expect(match).toBeVisible();
 });
+
+test("打开第二批笔记再返回，保留分组、搜索、排序、视图、批次和滚动位置", async ({ page }) => {
+  const { client, user_id, tag } = await setup(page);
+  await page.setViewportSize({ width: 390, height: 750 });
+  const group_id = randomUUID();
+  const notes = Array.from({ length: 71 }, (_, index) => ({
+    id: randomUUID(), user_id, title: "山间手记 " + String(index + 1).padStart(2, "0"),
+    content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "一条弯曲的小路" }] }] },
+  }));
+  expect((await client.from("notes").insert(notes)).error).toBeNull();
+  expect((await client.from("note_groups").insert({ id: group_id, user_id, name: "走过的地方" })).error).toBeNull();
+  expect((await client.from("note_group_members")
+    .insert(notes.slice(0, 70).map(({ id }) => ({ group_id, user_id, note_id: id })))).error).toBeNull();
+  expect((await client.from("note_tags")
+    .insert(notes.slice(1).map(({ id }) => ({ tag_id: tag, note_id: id })))).error).toBeNull();
+
+  await page.goto("/notes");
+  const main = page.locator("main");
+  const search = main.getByRole("searchbox", { name: /搜索笔记/ });
+  const groups = main.getByRole("button", { name: /笔记分组：/ });
+  const display = main.getByRole("button", { name: /排序与视图/ });
+  await expect(groups).toContainText("72");
+  await groups.click();
+  await page.getByRole("menuitemradio", { name: /走过的地方/ }).click();
+  await main.getByRole("button", { name: "按标签筛选" }).click();
+  await page.getByRole("button", { name: "亲子读物", exact: true }).click();
+  await page.keyboard.press("Escape");
+  for (const option of ["卡片视图", "标题", "升序"]) {
+    await display.click();
+    await page.getByRole("menuitemradio", { name: option, exact: true }).click();
+  }
+  await search.fill("山间");
+  await main.getByRole("button", { name: /显示更多笔记.*60 \/ 69/ }).click();
+  const target = main.getByRole("heading", { name: "山间手记 65" });
+  await target.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await expect(target).toBeInViewport();
+  const before = await page.evaluate(() => scrollY);
+  expect(before).toBeGreaterThan(1000);
+  await target.click();
+  await expect(page).toHaveURL(new RegExp("/notes/" + notes[64].id));
+  await expect(main.locator(".tiptap").first()).toBeVisible();
+  await page.goBack();
+  await expect(search).toHaveValue("山间");
+  await expect(groups).toHaveAccessibleName(/走过的地方.*69/);
+  await expect(display).toHaveAccessibleName(/标题.*升序.*卡片视图/);
+  await expect(target).toBeInViewport();
+  await expect.poll(() => page.evaluate((y) => Math.abs(scrollY - y), before)).toBeLessThan(4);
+  await expect(main.getByRole("heading", { level: 3 })).toHaveCount(69);
+});

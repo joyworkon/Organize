@@ -17,6 +17,8 @@ interface TagFilterProps {
   onChange: (ids: string[]) => void;
   /** 最多显示多少个已选 chip 在外面；超出折叠 */
   maxVisibleSelected?: number;
+  /** 紧凑工具行只展示已选数量，完整的标签和清空操作仍在弹层里。 */
+  compact?: boolean;
   /** 供调用方把筛选器塞进自己的工具行（U-layout 第四步起不再单独占一条横带） */
   className?: string;
   /** 标签列表加载失败时的错误文案；有值时不算「还没有标签」 */
@@ -32,6 +34,7 @@ export function TagFilter({
   selectedIds,
   onChange,
   maxVisibleSelected = 5,
+  compact = false,
   className,
   loadError,
   onRetry,
@@ -59,10 +62,10 @@ export function TagFilter({
 
   return (
     <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
-      {visibleSelected.map((tag) => (
+      {!compact && visibleSelected.map((tag) => (
         <TagBadge key={tag.id} tag={tag} active onRemove={() => toggle(tag.id)} />
       ))}
-      {hiddenCount > 0 && (
+      {!compact && hiddenCount > 0 && (
         <span className="text-xs text-muted-foreground">+{hiddenCount}</span>
       )}
 
@@ -76,8 +79,17 @@ export function TagFilter({
             className={cn("gap-1.5", hasSelection ? "border-primary text-primary" : "organize-filter-idle")}
           >
             <TagIcon className="h-3.5 w-3.5" />
-            标签{hasSelection ? ` · ${selectedIds.length}` : ""}
-            <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+            {compact ? (
+              <>
+                <span className="hidden sm:inline">标签</span>
+                {hasSelection && <span className="text-xs tabular-nums">{selectedIds.length}</span>}
+              </>
+            ) : (
+              <>
+                标签{hasSelection ? ` · ${selectedIds.length}` : ""}
+                <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+              </>
+            )}
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 space-y-2 p-2">

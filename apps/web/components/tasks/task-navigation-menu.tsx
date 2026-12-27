@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -73,14 +73,10 @@ export function TaskNavigationMenu({
 }: TaskNavigationMenuProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { tasks, lists, loading, loadError, refetch, createList } = useTaskRepository();
   const [open, setOpen] = useState(false);
+  const { tasks, lists, loading, loadError, createList } = useTaskRepository({ enabled: open });
   const allCount = useMemo(() => activeTaskCount(tasks), [tasks]);
   const completedCount = useMemo(() => completedTaskCount(tasks), [tasks]);
-
-  useEffect(() => {
-    if (open) void refetch();
-  }, [open, refetch]);
 
   const select = (selection: SidebarSelection) => {
     setOpen(false);

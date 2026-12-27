@@ -154,21 +154,14 @@
   .dashboard-view-switcher { top: var(--mobile-header-height); padding: 8px 0; }
   .dashboard-view-switcher [role="tab"] { min-height: 40px; }
   .dashboard-today .dashboard-quick-links { display: none; }
-  .dashboard-capture { flex-wrap: wrap; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); padding: 12px; border-radius: 16px; }
-  .dashboard-capture > div:first-child { flex-basis: 100%; }
-  .dashboard-capture input { border: 0; box-shadow: none; background: transparent; height: 48px; }
-  .dashboard-capture > button { min-height: 44px; }
-  .dashboard-capture > button:last-child { margin-left: auto; min-width: 88px; }
+  .dashboard-today .dashboard-capture textarea { font-size: 16px; }
+  .dashboard-capture-actions button { min-height: 44px; }
   .reading-quick-add { display: none; }
   .memo-actions > button { min-height: 44px; min-width: 44px; }
   .memo-actions > button svg { width: 16px; height: 16px; }
-  .mobile-note-tools { display: flex; gap: 6px; flex-wrap: wrap; }
-  .mobile-note-tools button { min-height: 40px; }
-  .mobile-note-tools > button { padding-left: 10px; padding-right: 10px; }
-  .mobile-note-tools .mobile-tool-label { display: inline; }
-  .mobile-note-tools .mobile-note-view { display: flex; margin-left: auto; }
-  .mobile-note-tools .mobile-note-view button { min-width: 40px; }
-  .mobile-collection-toolbar { gap: 10px; }
+  .note-list-tools button { min-height: 44px; min-width: 44px; padding-inline: 10px; }
+  .note-list-controls button { touch-action: manipulation; }
+  .note-display-menu :is([role="menuitem"], [role="menuitemradio"]) { min-height: 44px; }
   /* 搜索框在移动端占满整行；改版后状态分段是工具行首个子节点，所以用语义类而不是 :first-child */
   .mobile-collection-search { max-width: none; width: 100%; }
 }
