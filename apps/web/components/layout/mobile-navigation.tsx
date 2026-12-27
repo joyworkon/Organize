@@ -8,12 +8,15 @@ import { Menu, Plus, Search } from "@/components/icons";
 import { MOBILE_DESTINATIONS, MOBILE_LOCATIONS_KEY, collectionLocation, mobileCreateAction, mobileKeyboardOpen, mobileRoute, readMobileLocations } from "@/lib/navigation/mobile";
 import type { MobileLocations, MobileSection } from "@/lib/navigation/mobile";
 
+import { TaskDetailPresence } from "./task-detail-presence";
+
 const MobileNavigationContext = createContext<MobileLocations>({});
 
 export function MobileNavigation({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const params = useSearchParams();
-  const route = mobileRoute(pathname, params);
+  const [mountedTask, setMountedTask] = useState<string | null>(null);
+  const route = mobileRoute(pathname, params, mountedTask);
   const [locations, setLocations] = useState<MobileLocations>({});
   const [editing, setEditing] = useState(false);
   const [navigationOpen, setNavigationOpen] = useState(false);
@@ -92,7 +95,7 @@ export function MobileNavigation({ children }: { children: ReactNode }) {
             )}
           </header>
         )}
-        {children}
+        <TaskDetailPresence.Provider value={setMountedTask}>{children}</TaskDetailPresence.Provider>
         {/* Detail pages retain their existing context tools; global navigation lives in the drawer. */}
       </div>
     </MobileNavigationContext.Provider>

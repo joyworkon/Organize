@@ -107,3 +107,93 @@ test("托盘拖入周视图时间格：排成 14:00 定时任务，撤销后恢�
   await expect(block).toHaveCount(0);
   await expect(tray.getByText(title, { exact: true })).toBeVisible();
 });
+
+test("托盘与详情按工作区让位，跨断点返回仍保留月份、查询和开关", async ({ page }) => {
+  await openCalendar(page);
+  const month = page.locator(".organize-task-month-view");
+  const detail = page.locator(".organize-task-detail");
+  const tray = await openTray(page);
+  await page.locator(".task-calendar-header").getByLabel("下一页", { exact: true }).click();
+  await expect(page.locator(".task-calendar-header h2")).toContainText("11月");
+  await tray.getByPlaceholder("搜索未排期任务").fill("排期验证");
+  await tray.getByRole("button", { name: "排期任务：托盘排期验证" }).press("Enter");
+  await expect(detail).toBeVisible();
+  for (const width of [1440, 1200, 1199, 1024, 768, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(async () => {
+      const body = await page.locator(".organize-calendar-screen").evaluate((el) => el.clientWidth);
+      const display = (await month.boundingBox())?.width ?? 0;
+      const pane = (await detail.boundingBox())?.width ?? 0;
+      const docked = await tray.isVisible();
+      if (body < 910) return !docked && !display && pane === body;
+      return display >= 490 && pane >= 420 && docked === (body >= 1198);
+    }).toBe(true);
+  }
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(month).toBeHidden();
+  // 旧三栏会在重排前短暂把日历挤成 0 宽，需要确认详情已真正用满工作区。
+  await expect.poll(() => detail.evaluate((el) => el.clientWidth === el.parentElement?.clientWidth)).toBe(true);
+  await page.keyboard.press("y");
+  await detail.getByRole("button", { name: "关闭任务详情" }).click();
+  await expect(page.locator(".task-calendar-header h2")).toContainText("11月");
+  await expect(page.getByRole("button", { name: "月", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "未排期任务", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "未排期任务" });
+  await expect(sheet.getByPlaceholder("搜索未排期任务")).toHaveValue("排期验证");
+  await sheet.getByText("托盘排期验证", { exact: true }).click();
+  await expect(detail).toBeVisible();
+  await expect(sheet).toBeHidden();
+  await detail.getByRole("button", { name: "关闭任务详情" }).click();
+  await expect(sheet.getByPlaceholder("搜索未排期任务")).toHaveValue("排期验证");
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(tray.getByPlaceholder("搜索未排期任务")).toHaveValue("排期验证");
+  await expect(page.locator(".task-calendar-header h2")).toContainText("11月");
+});
+
+test("手机失效链接可返回和重试，只有打开详情才隐藏导航", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem("organize:onboarded", "1"));
+  const nav = page.getByRole("button", { name: "打开导航", exact: true });
+  for (const [path, bad, label] of [
+    ["/tasks/calendar", "missing", "返回日历"],
+    ["/tasks/calendar", "task-deleted-1", "返回日历"],
+    ["/tasks", "missing", "返回任务列表"],
+  ]) {
+    const base = path + "?scope=all";
+    await page.goto(base + "&task=" + bad);
+    const warning = page.locator("main").getByRole("alert").filter({ hasText: label });
+    await expect(warning).toBeVisible();
+    await expect(nav).toBeVisible();
+    if (bad === "missing" && path === "/tasks/calendar") {
+      for (const width of [320, 360, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect.poll(() => page.locator(".task-calendar-header").evaluate((header) => {
+          const { left, right } = header.getBoundingClientRect();
+          return Array.from(header.querySelectorAll("button")).every((button) => {
+            const rect = button.getBoundingClientRect();
+            return rect.left >= left - 1 && rect.right <= right + 1 && rect.height >= 44;
+          });
+        })).toBe(true);
+      }
+    }
+    await warning.getByRole("button", { name: "重试" }).click();
+    await expect(warning).toBeVisible();
+    await warning.getByRole("button", { name: label }).click();
+    await expect(page).toHaveURL(base);
+    await expect(warning).toBeHidden();
+    await expect(nav).toBeVisible();
+  }
+  await page.goto("/tasks/calendar?scope=all&task=task-1");
+  await expect(page.locator(".organize-task-detail")).toBeVisible();
+  await expect(nav).toBeHidden();
+  await page.setViewportSize({ width: 320, height: 844 });
+  const close = page.getByRole("button", { name: "关闭任务详情" });
+  await expect.poll(() => close.evaluate((button) => {
+    const rect = button.getBoundingClientRect();
+    return rect.width >= 44 && rect.height >= 44 && rect.right <= innerWidth;
+  })).toBe(true);
+  await close.click();
+  await expect(nav).toBeVisible();
+  await expect(page.locator(".task-workspace-tabs")).toBeVisible();
+});

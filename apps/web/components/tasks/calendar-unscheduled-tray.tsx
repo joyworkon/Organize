@@ -192,6 +192,8 @@ function TrayTaskRow({
 }
 
 interface UnscheduledListProps {
+  query?: string;
+  onQueryChange?: (value: string) => void;
   tasks: TaskWithTags[];
   draggable: boolean;
   onOpenTask: (task: TaskWithTags) => void;
@@ -199,8 +201,9 @@ interface UnscheduledListProps {
   dragCallbacks?: TrayDragCallbacks;
 }
 
-function UnscheduledTaskList({ tasks, draggable, onOpenTask, onQuickSchedule, dragCallbacks }: UnscheduledListProps) {
-  const [query, setQuery] = useState("");
+function UnscheduledTaskList({ tasks, draggable, onOpenTask, onQuickSchedule, dragCallbacks, query: controlled, onQueryChange }: UnscheduledListProps) {
+  const [local, setLocal] = useState("");
+  const query = controlled ?? local;
   const filtered = useMemo(() => filterUnscheduledTasks(tasks, query), [tasks, query]);
   const searchId = useRef(`unscheduled-search-${draggable ? "tray" : "sheet"}`).current;
   return (
@@ -210,7 +213,7 @@ function UnscheduledTaskList({ tasks, draggable, onOpenTask, onQuickSchedule, dr
         <Input
           id={searchId}
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => (onQueryChange ?? setLocal)(event.target.value)}
           placeholder="搜索未排期任务"
           className="h-8 text-sm"
         />
@@ -256,12 +259,16 @@ export function CalendarUnscheduledTray(props: Omit<UnscheduledListProps, "dragg
 export function CalendarUnscheduledSheet({
   open,
   onOpenChange,
+  query,
+  onQueryChange,
   tasks,
   onOpenTask,
   onQuickSchedule,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  query?: string;
+  onQueryChange?: (value: string) => void;
   tasks: TaskWithTags[];
   onOpenTask: (task: TaskWithTags) => void;
   onQuickSchedule: (task: TaskWithTags, shortcut: UnscheduledQuickShortcut) => void;
@@ -274,9 +281,14 @@ export function CalendarUnscheduledSheet({
         className="rounded-b-none pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-none"
         style={{ left: 0, top: "auto", bottom: 0, transform: "none", width: "100%", maxWidth: "none" }}
       >
-        <DialogTitle className="pb-2 text-base font-semibold">未排期任务</DialogTitle>
+        <div className="flex items-center justify-between">
+          <DialogTitle className="text-base font-semibold">未排期任务</DialogTitle>
+          <Button variant="ghost" className="min-h-11" onClick={() => onOpenChange(false)}>完成</Button>
+        </div>
         <div className="flex max-h-[60vh] min-h-0 flex-col">
           <UnscheduledTaskList
+            query={query}
+            onQueryChange={onQueryChange}
             tasks={tasks}
             draggable={false}
             onOpenTask={onOpenTask}

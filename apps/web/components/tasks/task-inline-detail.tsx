@@ -61,7 +61,10 @@ import {
   validateTaskAttachment,
 } from "@/lib/tasks/attachments";
 
+import { useTaskDetailPresence } from "@/components/layout/task-detail-presence";
+
 interface TaskInlineDetailProps {
+  paneWidth?: number | "100%";
   task: TaskWithTags;
   lists: TaskList[];
   onUpdate: (taskId: string, patch: Partial<Task>) => Promise<void>;
@@ -115,7 +118,8 @@ function DetailSection({
   );
 }
 
-export function TaskInlineDetail({ task, lists, onUpdate, onDelete, onClose, onOpenTask, onOpenFullPage, blockingPrerequisites = [] }: TaskInlineDetailProps) {
+export function TaskInlineDetail({ task, lists, onUpdate, onDelete, onClose, onOpenTask, onOpenFullPage, paneWidth, blockingPrerequisites = [] }: TaskInlineDetailProps) {
+  useTaskDetailPresence(task.id);
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const uploadRef = useRef<HTMLInputElement>(null);
@@ -315,9 +319,17 @@ export function TaskInlineDetail({ task, lists, onUpdate, onDelete, onClose, onO
     timezone: task.timezone || null,
     recurrence_rule: task.recurrence_rule || null,
   };
+  const dateLabel = formatTaskDate(dateValue.schedule_start_at);
+  const yearEnd = dateLabel.indexOf("年") + 1;
 
   return (
-    <aside className="organize-task-detail flex min-w-0 flex-1 flex-col bg-background lg:w-[34.5vw] lg:min-w-[420px] lg:max-w-[640px] lg:flex-none">
+    <aside
+      className={cn("organize-task-detail flex min-w-0 flex-col bg-background",
+        paneWidth == null ? "flex-1 lg:w-[34.5vw] lg:min-w-[420px] lg:max-w-[640px] lg:flex-none" : "flex-none",
+        typeof paneWidth === "number" && "border-l"
+      )}
+      style={paneWidth == null ? undefined : { width: paneWidth }}
+    >
       <header className="flex h-16 shrink-0 items-center gap-3 border-b px-5">
         <button type="button" role="checkbox" aria-checked={task.status === "done"} aria-label={`完成任务：${task.title}`} onClick={() => {
           const toDone = task.status !== "done";
@@ -331,7 +343,15 @@ export function TaskInlineDetail({ task, lists, onUpdate, onDelete, onClose, onO
           value={dateValue}
           overdue={isTaskOverdue(task)}
           onChange={(value) => onUpdate(task.id, { schedule_start_at: value.schedule_start_at, schedule_end_at: value.schedule_end_at, due_date: value.schedule_end_at || value.schedule_start_at, all_day: value.all_day, timezone: value.timezone, recurrence_rule: value.recurrence_rule })}
-          trigger={<button type="button" className={cn("inline-flex min-h-11 md:min-h-8 items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] hover:bg-accent", isTaskOverdue(task) ? "text-destructive hover:bg-destructive/10 dark:hover:bg-destructive/20" : "text-muted-foreground hover:text-foreground")}><CalendarDays className="h-4 w-4" />{formatTaskDate(dateValue.schedule_start_at)}</button>}
+          trigger={
+            <button type="button" aria-label={dateLabel} className={cn(
+              "task-detail-date inline-flex min-h-11 md:min-h-8 items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] hover:bg-accent",
+              isTaskOverdue(task) ? "text-destructive hover:bg-destructive/10 dark:hover:bg-destructive/20" : "text-muted-foreground hover:text-foreground"
+            )}>
+              <CalendarDays className="h-4 w-4 shrink-0" />
+              <span>{yearEnd > 0 && <>{dateLabel.slice(0, yearEnd)}<wbr /></>}{dateLabel.slice(yearEnd)}</span>
+            </button>
+          }
           align="start"
         />
         <Select value={task.priority} onValueChange={(value: TaskPriority) => void onUpdate(task.id, { priority: value })}>

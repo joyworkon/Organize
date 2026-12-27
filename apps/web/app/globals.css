@@ -2614,6 +2614,7 @@
     margin-inline: auto;
   }
   /* 泳道分档：写在页面根节点上，覆盖上面的默认档 */
+  .organize-main-content > .task-workspace:has(.organize-calendar-screen),
   .organize-main-content > .organize-lane-wide {
     max-width: var(--organize-lane-wide);
   }
@@ -7349,12 +7350,26 @@ button.canvas-add-group-title:hover { color: hsl(var(--foreground)); }
 .dashboard-capture textarea:focus-visible { outline: none; }
 .dashboard-capture:has(textarea:focus-visible) { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
 @media (max-width: 767px) {
-  /* 两行顶栏（标题 + 导航组 / 全宽模式分段）的排布由 task-month-view.tsx 的 flex order 负责；横向留白由外壳 16px 承担 */
-  .task-calendar-header { gap: 8px 12px; padding: 12px 0; }
-  .task-calendar-header button { min-height: 44px; }
-  /* 标题「跳转到日期」触发器豁免：保持纯标题的 24px 行高，不把手机首行顶栏撑到 44px
-     （月议程列表行位置对顶栏高度敏感）；触区由整块标题宽度承担 */
-  .task-calendar-header [data-calendar-jump-trigger] { min-height: 0; }
+  .task-calendar-header { gap: 6px 8px; padding: 4px 0; }
+  .task-calendar-header button { min-height: 44px; min-width: 44px; }
+  .task-calendar-header [data-calendar-jump-trigger] { margin-inline: 0; padding-inline: 0; }
+  .task-calendar-header [data-calendar-tools] > button {
+    flex: 1 1 auto;
+    gap: 4px;
+    padding-inline: 4px;
+  }
+}
+
+/* 月历单日任务条变窄时给标题让出时间列，保留时间供辅助技术读取。 */
+.calendar-month-task { container: month-task / inline-size; }
+@container month-task (max-width: 100px) {
+  .calendar-month-time {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 /* Formal adoption: chrome dimensions are independent from canvas world geometry. */

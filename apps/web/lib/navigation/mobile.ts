@@ -13,7 +13,7 @@ export const MOBILE_DESTINATIONS = [
 const taskTools = new Set(["/tasks/calendar", "/tasks/countdown", "/tasks/lessons", "/tasks/search"]);
 
 /** Explicit route boundaries keep tools out of the task-detail layout. */
-export function mobileRoute(pathname: string, params = new URLSearchParams()) {
+export function mobileRoute(pathname: string, params = new URLSearchParams(), mountedTask: string | null = null) {
   let section: MobileSection | null = null;
   let title = "Cairn";
   let detail = false;
@@ -27,7 +27,9 @@ export function mobileRoute(pathname: string, params = new URLSearchParams()) {
     section = "notes"; title = "笔记"; detail = pathname !== "/notes";
   } else if (pathname === "/tasks" || pathname.startsWith("/tasks/")) {
     section = "tasks"; title = ({ "/tasks/calendar": "日历", "/tasks/countdown": "倒数日", "/tasks/lessons": "经验", "/tasks/search": "搜索待办" } as Record<string, string>)[pathname] || "待办";
-    detail = (pathname !== "/tasks" && !taskTools.has(pathname)) || Boolean(params.get("task"));
+    const inlineTask = (pathname === "/tasks" || pathname === "/tasks/calendar")
+      && !!mountedTask && mountedTask === params.get("task");
+    detail = (pathname !== "/tasks" && !taskTools.has(pathname)) || inlineTask;
   } else if (pathname === "/memos") { section = "memos"; title = "速记"; }
   else if (pathname === "/graph") { section = "notes"; title = "知识图谱"; }
   else if (pathname === "/canvas") { section = null; title = "构思画布"; }

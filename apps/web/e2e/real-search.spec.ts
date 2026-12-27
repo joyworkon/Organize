@@ -162,3 +162,41 @@ test("笔记列表加载失败与空结果区分，恢复后标签和正文可�
   await input.fill("毫无关联的词");
   await expect(main.getByText("没有找到匹配的笔记")).toBeVisible();
 });
+
+test("手机任务链接请求失败保留导航和唯一重试，恢复后能打开目标并返回", async ({ page }) => {
+  const { task } = await setup(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const root = page.locator("main");
+  const nav = page.getByRole("button", { name: "打开导航", exact: true });
+  const api = "**/rest/v1/tasks?*";
+  let failed = true;
+  await page.exposeFunction("allowTaskRetry", () => { failed = false; });
+  for (const [path, label] of [["/tasks/calendar", "返回日历"], ["/tasks", "返回任务列表"]]) {
+    // 挂载时可能有后台刷新。保持故障直到用户真的点击重试，不能在点击前就让刷新恢复详情。
+    failed = true;
+    await page.route(api, (route) => failed
+      ? route.fulfill({ status: 403, json: { message: "模拟任务读取失败" } })
+      : route.continue());
+    const base = path + "?scope=all";
+    await page.goto(base + "&task=" + task);
+    const alert = root.getByRole("alert").filter({ hasText: "任务加载失败" });
+    await expect(alert).toBeVisible();
+    await expect(alert.getByRole("button", { name: label })).toBeVisible();
+    await expect(nav).toBeVisible();
+    const retry = root.getByRole("button", { name: "重试", exact: true });
+    await expect(retry).toHaveCount(1);
+    await page.evaluate(() => document.addEventListener("click", (event) => {
+      if ((event.target as Element).closest("button")?.textContent === "重试") {
+        void (window as typeof window & { allowTaskRetry: () => Promise<void> }).allowTaskRetry();
+      }
+    }, { capture: true }));
+    await retry.click();
+    await expect(root.locator(".organize-task-detail")).toBeVisible();
+    await page.unroute(api);
+    await expect(alert).toHaveCount(0);
+    await expect(nav).toBeHidden();
+    await root.getByRole("button", { name: "关闭任务详情" }).click();
+    await expect(page).toHaveURL(base);
+    await expect(nav).toBeVisible();
+  }
+});

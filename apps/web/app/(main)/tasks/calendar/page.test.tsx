@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => {
         getSession: vi.fn().mockResolvedValue({ data: { session: { user: { id: "u" } } } }),
       },
     },
+    taskError: null as string | null,
     refetch: vi.fn(),
     setTasks: vi.fn(),
     params: new URLSearchParams(),
@@ -52,6 +53,7 @@ vi.mock("@/lib/tasks/workspace", async (original) => ({
     tags: [],
     dependencies: [],
     loading: false,
+    error: mocks.taskError,
     refetch: mocks.refetch,
     setTasks: mocks.setTasks,
     supabase: mocks.supabase,
@@ -242,6 +244,8 @@ describe("日历任务详情面板", () => {
     (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     mocks.params = new URLSearchParams();
     mocks.tasks = [];
+    mocks.taskError = null;
+    mocks.refetch.mockClear();
     mocks.push.mockClear();
     mocks.replace.mockClear();
     mocks.updateTask.mockClear();
@@ -264,6 +268,32 @@ describe("日历任务详情面板", () => {
   function replacedUrl() {
     return String(mocks.replace.mock.calls.at(-1)?.[0] ?? "");
   }
+
+  it.each([
+    ["missing", "未找到此任务"],
+    ["deleted", "已移入垃圾箱"],
+    ["failed", "任务加载失败"],
+  ])("%s 链接保留重试与返回，不改变筛选", async (reason, message) => {
+    mocks.params = new URLSearchParams("scope=list&list=l1&task=t1");
+    if (reason === "failed") mocks.taskError = "网络不可用";
+    if (reason === "deleted") mocks.tasks = [{ ...peekTask, deleted_at: new Date().toISOString() }];
+    await renderPage();
+    const alert = container.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain(message);
+    expect(container.querySelector('[aria-label="任务详情"]')).toBeNull();
+    const click = (label: string) => act(async () => {
+      Array.from(alert.querySelectorAll("button")).find((button) => button.textContent === label)!.click();
+    });
+    await click("重试");
+    expect(mocks.refetch).toHaveBeenCalledTimes(1);
+    await click("返回日历");
+    expect(replacedUrl()).toBe("/tasks/calendar?scope=list&list=l1");
+    mocks.taskError = null;
+    mocks.tasks = [peekTask];
+    await renderPage();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.querySelector('[aria-label="任务详情"]')).toBeTruthy();
+  });
 
   it("点任务写入 ?task= 并打开面板，不跳走", async () => {
     mocks.tasks = [peekTask];

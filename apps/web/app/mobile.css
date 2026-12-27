@@ -136,6 +136,18 @@
   [data-mobile-detail="true"] .task-workspace { gap: 0; }
   .organize-task-detail > header { padding: 0 4px; gap: 4px; }
   .organize-task-detail > header button { min-height: 44px; }
+  .organize-task-detail > header > button:not(.task-detail-date) { flex-shrink: 0; }
+  .organize-task-detail > header > .task-detail-date {
+    min-width: 0;
+    padding-inline: 4px;
+    word-break: keep-all;
+    line-height: 18px;
+  }
+  @media (max-width: 389px) {
+    .organize-task-detail > header { gap: 0; }
+    .organize-task-detail > header > span,
+    .organize-task-detail > header > .task-detail-date > svg { display: none; }
+  }
   .organize-task-detail > div { padding: 24px 4px; }
   .organize-task-detail > footer { padding-left: 4px; padding-right: 4px; }
   /* Home prioritizes capture, today's tasks and continuation. */

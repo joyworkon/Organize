@@ -57,6 +57,7 @@ import { TaskFilterMenu, countActiveTaskFilters, type TaskFilterState } from "@/
 import { PageSearch } from "@/components/layout/page-search";
 import { matchesPageSearch } from "@/lib/search/page-search";
 import { TaskNavigationMenu } from "@/components/tasks/task-navigation-menu";
+import { TaskLinkNotice } from "@/components/tasks/task-link-notice";
 import { TaskInlineDetail } from "@/components/tasks/task-inline-detail";
 import { TaskTemplatesDialog } from "@/components/tasks/task-templates-dialog";
 import { TaskAttachmentsDialog } from "@/components/tasks/task-attachments-dialog";
@@ -307,7 +308,9 @@ function TasksPageInner() {
   const sidebarListId = searchParams.get("list");
   const [search, setSearch] = useState("");
   const sidebarSelection = useMemo<SidebarSelection>(() => ({ scope: sidebarScope, listId: sidebarScope === "list" ? sidebarListId : null }), [sidebarListId, sidebarScope]);
-  const selectedTask = selectedTaskId ? tasks.find((task) => task.id === selectedTaskId) || null : null;
+  const linkedTask = selectedTaskId ? tasks.find((task) => task.id === selectedTaskId) : null;
+  const selectedTask = linkedTask && !linkedTask.deleted_at ? linkedTask : null;
+  const missingTask = !!selectedTaskId && !loading && !selectedTask;
 
   const updateUrl = useCallback((patch: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -849,6 +852,10 @@ function TasksPageInner() {
   return (
     <div className="organize-task-screen flex h-[calc(100vh-11rem)] min-h-0 w-full overflow-hidden rounded-lg border bg-background text-foreground md:h-[calc(100vh-6rem)]">
       <section className={cn("organize-task-list-pane flex min-w-0 flex-1 flex-col", selectedTask && "hidden lg:flex")}>
+        {missingTask && (
+          <TaskLinkNotice failed={!!loadError} stale={tasks.length > 0} deleted={!!linkedTask?.deleted_at} returnLabel="返回任务列表"
+            onClose={closeTask} onRetry={() => void fetchTasks()} />
+        )}
         {/* U03：移动端清单头压缩（h1 缩小），首屏让位给任务列表 */}
         {/* U-layout：清单头收纳筛选/视图开关/模板/附件；窄双栏时退成图标并允许横向滚动兜底 */}
         <header className="organize-task-header flex h-12 shrink-0 items-center gap-3 overflow-x-auto border-b px-4 md:h-16 md:gap-3 md:px-8">
@@ -1059,7 +1066,7 @@ function TasksPageInner() {
 
             {loading && tasks.length === 0 ? (
               <div className="grid place-items-center py-20 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" /></div>
-            ) : loadError && tasks.length === 0 ? (
+            ) : missingTask && loadError && tasks.length === 0 ? null : loadError && tasks.length === 0 ? (
               <div className="flex flex-col items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-sm font-medium text-destructive">任务数据加载失败</p>
@@ -1069,7 +1076,7 @@ function TasksPageInner() {
               </div>
             ) : (
               <>
-                {loadError && tasks.length > 0 && (
+                {!missingTask && loadError && tasks.length > 0 && (
                   <div className="mb-3 flex items-center justify-between rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2">
                     <span className="text-xs text-destructive">刷新失败，当前显示的是上次内容</span>
                     <Button size="sm" variant="ghost" onClick={() => void fetchTasks()}>重试</Button>
