@@ -1,14 +1,14 @@
-// B01 备份 v5 完整恢复演练（真实后端）
+// B01 备份恢复演练（真实后端）
 //
 // 用法（前置：本地 Supabase 运行中）：
-//   cd apps/web && npx tsx scripts/backup-restore-drill.ts
+//   cd apps/web && pnpm exec tsx scripts/backup-restore-drill.mts
 // 或 CI/显式注入：
 //   SUPABASE_URL=... SUPABASE_ANON_KEY=... SUPABASE_SERVICE_ROLE_KEY=... \
-//   npx tsx scripts/backup-restore-drill.ts
+//   pnpm exec tsx scripts/backup-restore-drill.mts
 //
 // 流程：
 //   1. admin API 建本轮专用 A/B 账号（每轮随机后缀，幂等免清理）
-//   2. service_role 给 A 播种全量数据（29 表覆盖 + 回收站行 + 回收站子行 +
+//   2. service_role 给 A 播种 v5 范围内的数据（29 表覆盖 + 回收站行 + 回收站子行 +
 //      指向回收站的内链 + 软删速记/列表 + list_id 归属）
 //   3. 以 A 的会话走生产导出代码（fetchBackupData + createBackupV2，RLS 真实可见性）
 //   4. 以 B 的会话走生产恢复代码（inspect → prepareRestorePayload → restore RPC）
@@ -74,14 +74,9 @@ const TS_FIELDS = new Set([
   "created_at", "updated_at", "started_reading_at", "completed_reading_at",
   "due_date", "completed_at", "notified_at", "resolved_at", "deleted_at",
 ]);
-// updated_at 在恢复插入时被触发器覆盖为恢复时刻（新鲜度元数据不回溯，
-// 067 blob 新鲜度规则依赖 notes.updated_at）——不参与逐行比对
-const SKIP_FIELDS = new Set(["updated_at"]);
-
 /** 恢复载荷行 vs DB 实际行：时间戳按时刻比较，其余按稳定 JSON 比较 */
 function rowMatches(expected: Record<string, unknown>, actual: Record<string, unknown>): boolean {
   for (const [key, value] of Object.entries(expected)) {
-    if (SKIP_FIELDS.has(key)) continue;
     if (TS_FIELDS.has(key)) {
       if (value == null) {
         if (actual[key] != null) return false;
@@ -320,11 +315,22 @@ if (restoreAsB.error || restoreAsB.data?.status !== "restored") process.exit(1);
 // ============ 5. 读回 B 并逐表逐行比对 ============
 const restoredB = await fetchBackupData(B.client, B.id);
 
+// 无 id 的纯关系表按元组集合比对
+const TUPLE_KEYS: Record<string, string[]> = {
+  item_tags: ["item_id", "tag_id"],
+  note_tags: ["note_id", "tag_id"],
+  task_tags: ["task_id", "tag_id"],
+  lesson_tags: ["lesson_id", "tag_id"],
+  task_dependencies: ["task_id", "depends_on_task_id"],
+};
 let comparedRows = 0;
 const tableMismatches: string[] = [];
 for (const table of BACKUP_TABLES) {
   const expectedRows = payload.data[table] as unknown as Array<Record<string, unknown>>;
   const actualRows = restoredB[table] as unknown as Array<Record<string, unknown>>;
+  check(`${table}: 回读、回执与载荷数量一致`,
+    actualRows.length === expectedRows.length && restoreAsB.data?.counts?.[table] === expectedRows.length);
+  if (table in TUPLE_KEYS) continue;
   const byId = new Map(actualRows.map((r) => [String(r.id), r]));
   for (const expected of expectedRows) {
     comparedRows++;
@@ -340,14 +346,6 @@ for (const table of BACKUP_TABLES) {
 }
 console.log(`compared ${comparedRows} rows across ${BACKUP_TABLES.length} tables`);
 
-// 无 id 的纯关系表按元组集合比对
-const TUPLE_KEYS: Record<string, string[]> = {
-  item_tags: ["item_id", "tag_id"],
-  note_tags: ["note_id", "tag_id"],
-  task_tags: ["task_id", "tag_id"],
-  lesson_tags: ["lesson_id", "tag_id"],
-  task_dependencies: ["task_id", "depends_on_task_id"],
-};
 for (const [table, keys] of Object.entries(TUPLE_KEYS)) {
   const project = (r: Record<string, unknown>) => j(Object.fromEntries(keys.map((k) => [k, r[k]])));
   const expectedSet = new Set((payload.data[table as keyof typeof payload.data] as unknown as Array<Record<string, unknown>>).map(project));

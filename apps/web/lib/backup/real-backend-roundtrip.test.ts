@@ -13,7 +13,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { fetchBackupData, pruneExportData } from "./export-data";
 import { scanAttachmentReferences, buildAttachmentPackage } from "./attachment-package";
 import { restoreAttachmentPackage } from "./attachment-restore";
-import { createBackupV2 } from "./schema";
+import { historyFile, historicalVersions } from "./history-fixture";
+import { BACKUP_TABLES, createBackupV2, inspectBackupV2 } from "./schema";
 import { prepareRestorePayload } from "./restore";
 
 const REAL_DB = process.env.REAL_DB_E2E === "1";
@@ -43,6 +44,27 @@ async function signUp(suffix: string): Promise<{ client: SupabaseClient; userId:
 }
 
 describe.skipIf(!REAL_DB)("真实后端备份往返", () => {
+  it.each(historicalVersions)("v$version 空文件和有数据文件依次恢复并回读", async (shape) => {
+    const { client, userId } = await signUp("history-" + shape.version);
+    for (const filled of [false, true]) {
+      const source = historyFile(shape, filled);
+      const result = inspectBackupV2(JSON.stringify(source));
+      if (!result.ok) throw new Error(JSON.stringify(result.issues));
+      const payload = prepareRestorePayload(result.backup);
+      const restored = await client.rpc("restore_backup_v2_full", { p_payload: payload });
+      expect(restored.error).toBeNull();
+      expect(restored.data).toMatchObject({ status: "restored", counts: result.backup.manifest.counts });
+      const again = await fetchBackupData(client, userId);
+      for (const table of BACKUP_TABLES) expect(again[table], table).toHaveLength(payload.data[table].length);
+      if (!filled) continue;
+      expect(again.notes[0].id).not.toEqual(source.data.notes[0].id);
+      expect(again.notes[0].content).toEqual(source.data.notes[0].content);
+      expect(again.notes[0].title).toBe("历史笔记");
+      expect(Date.parse(String(again.notes[0].updated_at))).toBe(Date.parse(source.exportedAt));
+      expect(again.note_tags).toEqual([{ note_id: again.notes[0].id, tag_id: again.tags[0].id }]);
+    }
+  }, 30_000);
+
   it("并发创建一篇默认读书笔记，恢复后默认与摘录都指向新 ID", { timeout: 30_000 }, async () => {
     const a = await signUp("default-from");
     const b = await signUp("default-to");
