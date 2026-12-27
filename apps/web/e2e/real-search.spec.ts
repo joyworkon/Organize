@@ -328,3 +328,76 @@ test("打开第二批笔记再返回，保留分组、搜索、排序、视图�
   await expect.poll(() => page.evaluate((y) => Math.abs(scrollY - y), before)).toBeLessThan(4);
   await expect(main.getByRole("heading", { level: 3 })).toHaveCount(69);
 });
+
+test("速记第 501 条能从标签、关键词或来源定位，同微秒的 1001 条不重不漏", async ({ page }) => {
+  const { client, user_id } = await setup(page);
+  const prefix = randomUUID().slice(0, 24);
+  const created_at = "2030-04-06T09:00:00.123456Z";
+  const rows = Array.from({ length: 1001 }, (_, n) => ({
+    id: prefix + String(n + 1).padStart(12, "0"), user_id, created_at,
+    content: n === 500 ? "第 501 条独有的 Read 50%_片段" : `批次记录 ${n + 1}`,
+    tags: n === 500 ? ["批次", "特选"] : ["批次"],
+  }));
+  expect((await client.from("memos").insert(rows)).error).toBeNull();
+  const id = rows[500].id;
+  const params = new URLSearchParams({ tag: "批次", limit: "500" });
+  const ids: string[] = [];
+  for (const expected of [500, 500, 1]) {
+    const response = await page.request.get(`/api/memos?${params}`);
+    expect(response.ok()).toBeTruthy();
+    expect(response.headers()["x-total-count"]).toBe("1001");
+    const list = await response.json() as { id: string; created_at: string }[];
+    expect(list).toHaveLength(expected);
+    ids.push(...list.map((row) => row.id));
+    const last = list.at(-1)!;
+    expect(last.created_at).toContain(".123456");
+    params.set("before", last.created_at);
+    params.set("before_id", last.id);
+  }
+  expect(ids).toEqual(rows.map((row) => row.id).reverse());
+  await expect((await page.request.get("/api/memos/tags")).json()).resolves.toContainEqual({ tag: "批次", count: 1001 });
+  expect((await page.request.get("/api/memos?before_id=bad")).status()).toBe(400);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/library?view=memos");
+  const target = page.locator(`#memo-${id}`);
+  const cards = page.locator('[data-library-card="memo"]');
+  const tags = page.getByRole("group", { name: "按速记标签筛选" });
+  await expect(cards).toHaveCount(50);
+  await expect(target).toHaveCount(0);
+  await tags.getByRole("button", { name: /#特选/ }).click();
+  await expect(target).toBeVisible();
+  await expect(cards).toHaveCount(1);
+  await tags.getByRole("button", { name: "全部" }).click();
+  await expect(cards).toHaveCount(50);
+  const search = page.getByPlaceholder("搜索速记（正文 / 标签）");
+  await search.fill("read　%_ 特选");
+  await expect(target).toBeVisible();
+  await expect(cards).toHaveCount(1);
+  await expect(tags.getByRole("button", { name: /#批次/ })).toHaveText("#批次1");
+  await page.goto(`/library?view=memos&memo=${id}`);
+  await expect(target).toBeInViewport();
+  await expect(cards).toHaveCount(51);
+  await page.getByRole("button", { name: "加载更早的速记" }).click();
+  await expect(cards).toHaveCount(101);
+  await expect(target).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  // 另一会话在首行之前新增一条。续页若只拼接旧快照，列表会一直漏掉它。
+  const newer = randomUUID();
+  expect((await client.from("memos").insert({
+    user_id, id: newer, created_at: "2030-04-06T09:00:00.123457Z", content: "另一端新增的速记",
+  })).error).toBeNull();
+  await page.getByRole("button", { name: "加载更早的速记" }).click();
+  await expect(cards).toHaveCount(151);
+  await expect(page.locator(`#memo-${newer}`)).toHaveCount(1);
+  // 同步事件刷新分页外目标，不能继续显示旧正文。
+  const edited = "另一端改写了原件";
+  expect((await client.from("memos").update({ content: edited }).eq("id", id)).error).toBeNull();
+  await page.evaluate(() => window.dispatchEvent(new Event("organize:memos-synced")));
+  await expect(target).toContainText(edited);
+  // 没有收到同步通知时，续页发现总数变化也要重新确认深链。
+  expect((await client.rpc("mutate_trash", { p_action: "soft_delete", p_resource_type: "memo", p_ids: [id] })).error).toBeNull();
+  await page.getByRole("button", { name: "加载更早的速记" }).click();
+  await expect(target).toHaveCount(0);
+  await expect(cards).toHaveCount(200);
+});

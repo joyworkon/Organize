@@ -6,6 +6,8 @@
 // 数据库块（/api/databases*）、未登录 cron 类接口。
 import { mutateTaskTrash } from "@/lib/supabase/mock-client";
 import { mockDb, MOCK_USER } from "@/lib/supabase/mock-data";
+import { compareMemos, memoPageCollector, memoResponse, parseMemoQuery } from "@/lib/memos/query";
+import { countMemoTagsLocally } from "@/lib/memos/tag-counts";
 import { parseMemoTags } from "@/lib/memos/tags";
 import { createCollectionRoutes } from "@/lib/mock/api-shim-collections";
 import { canvasListDto } from "@/lib/canvas/list-summary";
@@ -350,49 +352,21 @@ const moveBlock: MockHandler = ({ body, params }) => {
 // ---- 速记 memos ----
 
 const listMemos: MockHandler = ({ url }) => {
-  const tag = url.searchParams.get("tag");
-  // 与真实路由一致：?limit= 截断（1–500），非法值回落全量
-  const limitParam = Number(url.searchParams.get("limit"));
-  const limit =
-    Number.isInteger(limitParam) && limitParam >= 1 ? Math.min(limitParam, 500) : 500;
-  // F04：稳定排序（created_at 倒序 + id 倒序）+ ?before= 游标；X-Total-Count 全量计数
-  const before = url.searchParams.get("before");
-  const all = mockDb.memos
-    .filter((m) => !m.deleted_at && (!tag || (m.tags as string[]).includes(tag)))
-    .sort((a, b) => {
-      if (a.created_at !== b.created_at) return a.created_at < b.created_at ? 1 : -1;
-      return a.id < b.id ? 1 : -1;
-    });
-  const filtered = before
-    ? all.filter((m) => m.created_at < before)
-    : all;
-  const rows = filtered.slice(0, limit);
-  return {
-    status: 200,
-    body: rows,
-    headers: { "X-Total-Count": String(all.length), "Content-Type": "application/json" },
-  };
+  const query = parseMemoQuery(url.searchParams, true);
+  if (!query) return { status: 400, body: { error: "速记游标无效" } };
+  const page = memoPageCollector(query);
+  page.accept(mockDb.memos.filter((memo) => memo.user_id === MOCK_USER.id).sort(compareMemos));
+  return memoResponse(page.result(), url.searchParams.get("format"));
 };
 
-// F04：标签聚合（mock 与真实路由一致，基于全量未删速记）
 const listMemoTags: MockHandler = () => {
-  const counts = new Map<string, number>();
-  for (const m of mockDb.memos) {
-    if (m.deleted_at) continue;
-    for (const tag of m.tags as string[]) {
-      counts.set(tag, (counts.get(tag) || 0) + 1);
-    }
-  }
-  return {
-    body: Array.from(counts.entries())
-      .map(([tag, count]) => ({ tag, count }))
-      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)),
-  };
+  const rows = mockDb.memos.filter((memo) => memo.user_id === MOCK_USER.id && !memo.deleted_at);
+  return { body: countMemoTagsLocally(rows).map(([tag, count]) => ({ tag, count })) };
 };
 
 // F05：按 id 补取单条（深链定位）
 const getMemo: MockHandler = ({ params }) => {
-  const row = mockDb.memos.find((m) => m.id === params.id && !m.deleted_at);
+  const row = mockDb.memos.find((m) => m.user_id === MOCK_USER.id && m.id === params.id && !m.deleted_at);
   if (!row) return { status: 404, body: { error: "速记不存在或已删除" } };
   return { body: row };
 };
@@ -430,7 +404,7 @@ const patchMemo: MockHandler = ({ body, params }) => {
   if (!content || content.length > 5000) {
     return { status: 400, body: { error: "内容无效（1-5000 字）" } };
   }
-  const row = mockDb.memos.find((m) => m.id === params.id && !m.deleted_at);
+  const row = mockDb.memos.find((m) => m.user_id === MOCK_USER.id && m.id === params.id && !m.deleted_at);
   if (!row) return { status: 500, body: { error: "速记不存在" } };
   row.content = content;
   row.tags = parseMemoTags(content);
@@ -440,7 +414,7 @@ const patchMemo: MockHandler = ({ body, params }) => {
 
 // 与真实 DELETE 一致：未命中（已删/不存在）也返回 success
 const deleteMemo: MockHandler = ({ params }) => {
-  const row = mockDb.memos.find((m) => m.id === params.id && !m.deleted_at);
+  const row = mockDb.memos.find((m) => m.user_id === MOCK_USER.id && m.id === params.id && !m.deleted_at);
   if (row) row.deleted_at = nowIso();
   return { body: { success: true } };
 };

@@ -8,7 +8,8 @@ export const MEMO_TAG_COUNTS_FALLBACK_HINT = "标签统计暂不可用，以下�
 export function countMemoTagsLocally(memos: Array<{ tags?: string[] | null }>): Array<[string, number]> {
   const counts = new Map<string, number>();
   for (const memo of memos) {
-    for (const tag of memo.tags || []) {
+    for (const tag of new Set(memo.tags || [])) {
+      if (!tag) continue;
       counts.set(tag, (counts.get(tag) || 0) + 1);
     }
   }
