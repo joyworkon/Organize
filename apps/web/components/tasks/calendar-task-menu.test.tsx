@@ -177,6 +177,10 @@ describe("日历任务右键菜单", () => {
     pointer(bar, "pointerdown", 100, 200);
     act(() => vi.advanceTimersByTime(500));
     expect(menu()).not.toBeNull();
+    // 抬起时，兼容点击可能改投刚出现的菜单项。仅取消当前手势，下一次触摸要能正常点选。
+    const release = new Event("touchend", { bubbles: true, cancelable: true });
+    act(() => { bar.dispatchEvent(release); });
+    expect(release.defaultPrevented).toBe(true);
     // 长按后的 mousedown（Chromium 抬指时合成，落在源条目上）不把菜单当「点外」误关
     act(() => bar.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })));
     expect(menu()).not.toBeNull();
@@ -187,6 +191,9 @@ describe("日历任务右键菜单", () => {
     act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
     pointer(bar, "pointerdown", 100, 200);
     pointer(bar, "pointermove", 130, 220);
+    const nextRelease = new Event("touchend", { bubbles: true, cancelable: true });
+    act(() => { bar.dispatchEvent(nextRelease); });
+    expect(nextRelease.defaultPrevented).toBe(false);
     act(() => vi.advanceTimersByTime(600));
     expect(menu()).toBeNull();
   });

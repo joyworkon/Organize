@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { isInternalUrn } from "@/lib/reading/source";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,6 +27,7 @@ interface ReadingCardProps {
   selected?: boolean;
   onSelectChange?: (id: string, selected: boolean) => void;
   selectionMode?: boolean;
+  onRowSelect?: (event: MouseEvent) => void;
   onTogglePin?: (id: string, pinned: boolean) => void;
   onTagsApplied?: (id: string, tagNames: string[]) => void;
 }
@@ -37,6 +39,7 @@ export function ReadingCard({
   selected = false,
   onSelectChange,
   selectionMode = false,
+  onRowSelect,
   onTogglePin,
   onTagsApplied,
 }: ReadingCardProps) {
@@ -70,19 +73,21 @@ export function ReadingCard({
       onToggleStatus={onStatusChange ? handleToggleStatus : undefined}
     >
     <Card
+      onClick={onRowSelect}
       className={cn(
-        "group rounded-none border-0 border-b bg-transparent transition-colors duration-100 relative overflow-hidden",
-        showCheckbox ? "hover:bg-primary/5" : "hover:bg-accent",
+        "reading-list-row group isolate min-w-0 rounded-none border-0 border-b bg-transparent transition-colors duration-100 relative overflow-hidden",
+        showCheckbox ? "cursor-pointer hover:bg-primary/5" : "hover:bg-accent",
         selected && "ring-2 ring-primary",
         // 置顶态：不再用左缘色条，改为 meta 行的「置顶」chip + 极淡底色（见 globals.css）
         item.is_pinned && "organize-pinned-card"
       )}
     >
-      <CardContent className="px-1 py-3">
+      <CardContent className="reading-list-inner px-1 py-3">
         <div className="flex gap-3">
           {showCheckbox && (
-            <div className="flex items-start pt-1" onClick={stop}>
+            <div className="list-select-cell flex items-start pt-1" onClick={stop}>
               <Checkbox
+                aria-label={`选择文章 ${item.title || item.url}`}
                 checked={selected}
                 onCheckedChange={(checked) => onSelectChange!(item.id, checked === true)}
                 className={cn(!selectionMode && "opacity-0 group-hover:opacity-100 focus-within:opacity-100")}
@@ -90,37 +95,28 @@ export function ReadingCard({
             </div>
           )}
 
-          {item.cover_image && (
-            <div className="relative w-20 h-20 rounded-md overflow-hidden shrink-0 hidden sm:block">
-              <Image
-                src={item.cover_image}
-                alt=""
-                fill
-                sizes="80px"
-                className="object-cover"
-                loading="lazy"
-                referrerPolicy="no-referrer"
-              />
-            </div>
-          )}
-
-          <div className="flex-1 min-w-0">
-            <div className="flex items-start justify-between gap-2">
-              {/* h2：页面 h1（PageHeader）下的条目标题，避免 h1→h3 跳级（C02 标题层级类） */}
-              <h2 className="font-medium leading-tight line-clamp-2 flex-1 min-w-0">
-                {item.title || item.url}
-              </h2>
-              <div
-                className={cn(
-                  "hidden md:flex items-center gap-0.5 shrink-0 transition-opacity",
-                  selectionMode
-                    ? "opacity-100"
-                    : item.is_pinned
-                    ? "opacity-100"
-                    : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"
-                )}
-                onClick={stop}
-              >
+          <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-2">
+            {/* 标题本身是链接，伪元素扩至整行。独立按钮在其上方，避免交互嵌套。 */}
+            <h2 className="min-w-0 self-start font-medium leading-tight [overflow-wrap:anywhere]">
+              {showCheckbox ? <span className="line-clamp-2">{item.title || item.url}</span> : (
+                <Link
+                  href={`/library/${item.id}`}
+                  prefetch={false}
+                  className="line-clamp-2 after:absolute after:inset-0 after:z-[1] after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+                >
+                  {item.title || item.url}
+                </Link>
+              )}
+            </h2>
+            <div
+              className={cn(
+                "reading-row-tools relative z-[2] col-start-2 row-span-2 row-start-1 flex items-start gap-0.5 self-start transition-opacity",
+                !selectionMode && !item.is_pinned && "opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+              )}
+              onClick={stop}
+            >
+              <FavoriteButton targetType="reading" targetId={item.id} className="reading-favorite hidden h-7 w-7 md:inline-flex" />
+              <div className="reading-desktop-tools flex items-center gap-0.5">
                 {onTogglePin && (
                   <button
                     onClick={(e) => {
@@ -136,7 +132,6 @@ export function ReadingCard({
                     <Pin className={cn("h-3.5 w-3.5", item.is_pinned && "fill-primary")} />
                   </button>
                 )}
-                <FavoriteButton targetType="reading" targetId={item.id} className="h-7 w-7" />
                 {!isInternalUrn(item.url) && <button
                   type="button"
                   onClick={(e) => {
@@ -176,7 +171,7 @@ export function ReadingCard({
                   </button>
                 )}
               </div>
-              <div className="shrink-0 md:hidden" onClick={(event) => { event.preventDefault(); event.stopPropagation(); }}>
+              <div className="reading-mobile-tools hidden shrink-0" onClick={(event) => { event.preventDefault(); event.stopPropagation(); }}>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild><button type="button" className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-accent" aria-label={`文章操作：${item.title || "无标题"}`}><MoreHorizontal className="h-5 w-5" /></button></DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="mobile-reading-menu w-52" onClick={(event) => { event.preventDefault(); event.stopPropagation(); }}>
@@ -191,7 +186,7 @@ export function ReadingCard({
               </div>
             </div>
 
-            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+            <div className="col-start-1 mt-1 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
               {hostname && (
                 <span className="inline-flex items-center gap-1 min-w-0">
                   <Globe className="h-3 w-3 shrink-0" />
@@ -210,12 +205,12 @@ export function ReadingCard({
             </div>
 
             {item.excerpt && (
-              <p className="text-sm text-muted-foreground mt-1.5 line-clamp-2 leading-relaxed">
+              <p className="col-span-full mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
                 {item.excerpt}
               </p>
             )}
 
-            <div className="flex items-center gap-2 mt-2.5 flex-wrap text-xs text-muted-foreground">
+            <div className="reading-list-meta col-span-full mt-2.5 flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
               {item.is_pinned && (
                 <span className="organize-pinned-chip" title="已置顶">
                   <Pin className="h-2.5 w-2.5" />
@@ -223,6 +218,7 @@ export function ReadingCard({
                 </span>
               )}
               <StatusBadge
+                className="relative z-[2]"
                 status={item.reading_status}
                 onClick={
                   onStatusChange
@@ -246,7 +242,7 @@ export function ReadingCard({
               )}
 
               {tags.length > 0 && (
-                <div className="flex items-center gap-1 flex-wrap" onClick={stop}>
+                <div className="flex min-w-0 items-center gap-1 flex-wrap" onClick={stop}>
                   {tags.slice(0, 3).map((t) => (
                     <TagBadge key={t.id} tag={t} size="sm" />
                   ))}
@@ -257,6 +253,19 @@ export function ReadingCard({
               )}
             </div>
           </div>
+          {item.cover_image && (
+            <div className="reading-cover relative hidden h-20 w-20 shrink-0 overflow-hidden rounded-md sm:block">
+              <Image
+                src={item.cover_image}
+                alt=""
+                fill
+                sizes="80px"
+                className="object-cover"
+                loading="lazy"
+                referrerPolicy="no-referrer"
+              />
+            </div>
+          )}
         </div>
       </CardContent>
     </Card>

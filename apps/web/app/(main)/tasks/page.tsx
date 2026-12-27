@@ -49,6 +49,7 @@ import { useTaskMutations } from "@/lib/tasks/use-task-mutations";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
+import { TaskCompletionButton } from "@/components/tasks/task-completion-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { BatchActionsBar } from "@/components/batch-actions-bar";
 import { useSelection } from "@/hooks/use-selection";
@@ -170,11 +171,11 @@ function TaskRow({ task, selected, listColor, blocked, onOpen, onStatus, onDateC
       onDragOver={draggableRow ? (event) => { event.preventDefault(); onDragOverRow?.(event); } : undefined}
       onDrop={draggableRow ? (event) => { event.preventDefault(); event.stopPropagation(); onDropRow?.(); } : undefined}
       onDragEnd={draggableRow ? () => onDragEndRow?.() : undefined}
-      className={cn("group flex min-h-[74px] items-start gap-3 border-b px-5 py-3 text-left transition-colors", selectionMode ? "hover:bg-primary/5" : "hover:bg-accent", selected && "bg-muted", task.status === "done" && "text-muted-foreground", dropPosition === "before" && "border-t-2 border-t-primary", dropPosition === "after" && "border-b-2 border-b-primary", draggableRow && "cursor-grab active:cursor-grabbing")}
+      className={cn("task-list-row group flex min-h-[74px] items-start gap-3 border-b px-5 py-3 text-left transition-colors", selectionMode ? "hover:bg-primary/5" : "hover:bg-accent", selected && "bg-muted", task.status === "done" && "text-muted-foreground", dropPosition === "before" && "border-t-2 border-t-primary", dropPosition === "after" && "border-b-2 border-b-primary", draggableRow && "cursor-grab active:cursor-grabbing")}
       style={{ borderLeft: `3px solid ${listColor || "transparent"}` }}
     >
       {selectionMode && (
-        <span onClick={(event) => event.stopPropagation()} className="mt-0.5 shrink-0">
+        <span onClick={(event) => event.stopPropagation()} className="list-select-cell mt-0.5 shrink-0">
           <Checkbox
             aria-label={`选择任务 ${task.title}`}
             checked={checked}
@@ -182,80 +183,80 @@ function TaskRow({ task, selected, listColor, blocked, onOpen, onStatus, onDateC
           />
         </span>
       )}
-      {onStatus && (
-        <button type="button" role="checkbox" aria-checked={task.status === "done"} aria-label={`完成任务：${task.title}`} onClick={(event) => { event.stopPropagation(); onStatus(); }} className={cn("mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-md border", task.status === "done" ? "border-muted bg-muted" : "border-muted-foreground/30 hover:border-primary")}>
-          {task.status === "done" && <Check className="h-3.5 w-3.5" />}
-        </button>
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          {/* 优先级旗标（medium 为默认不显示，减少视觉噪声） */}
-          {task.priority && task.priority !== "medium" && (
-            <Flag
-              aria-label={`优先级：${TASK_PRIORITY_CONFIG[task.priority].label}`}
-              className={cn("h-3.5 w-3.5 shrink-0", task.priority === "high" ? "fill-destructive text-destructive" : "text-muted-foreground")}
-            />
-          )}
-          {/* 标题即打开详情的键盘入口：原生按钮点击冒泡到行 onClick，无需单独处理 */}
-          <button
-            type="button"
-            className={cn("min-w-0 truncate rounded-xs text-left text-[15px] font-medium", task.status === "done" && "line-through")}
-          >
-            {task.title}
-          </button>
-          {blocked && (
-            <span
-              aria-label="任务被未完成的前置任务阻塞"
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/10 px-1.5 py-0.5 text-[11px] font-medium text-warning"
+      {onStatus && <TaskCompletionButton className="mt-1" task={task} onToggle={onStatus} />}
+      <div className="task-row-body contents">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            {/* 优先级旗标（medium 为默认不显示，减少视觉噪声） */}
+            {task.priority && task.priority !== "medium" && (
+              <Flag
+                aria-label={`优先级：${TASK_PRIORITY_CONFIG[task.priority].label}`}
+                className={cn("h-3.5 w-3.5 shrink-0", task.priority === "high" ? "fill-destructive text-destructive" : "text-muted-foreground")}
+              />
+            )}
+            {/* 标题即打开详情的键盘入口：原生按钮点击冒泡到行 onClick，无需单独处理 */}
+            <button
+              type="button"
+              className={cn("task-row-title min-w-0 truncate rounded-xs text-left text-[15px] font-medium", task.status === "done" && "line-through")}
             >
-              <LockKeyhole className="h-3 w-3" />
-              阻塞
-            </span>
+              {task.title}
+            </button>
+            {blocked && (
+              <span
+                aria-label="任务被未完成的前置任务阻塞"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/10 px-1.5 py-0.5 text-[11px] font-medium text-warning"
+              >
+                <LockKeyhole className="h-3 w-3" />
+                阻塞
+              </span>
+            )}
+          </div>
+          {task.description && <div className="mt-1 truncate text-sm text-muted-foreground">- {task.description}</div>}
+          {task.tags && task.tags.length > 0 && <div className="mt-1 flex gap-1 overflow-hidden text-xs text-muted-foreground">{task.tags.slice(0, 3).map((tag) => <span className="truncate" key={tag.id}>#{tag.name}</span>)}</div>}
+        </div>
+        <div className="task-row-tools contents">
+          {onOpenNote && (
+            <button
+              type="button"
+              aria-label="打开关联便签"
+              title="打开关联便签"
+              onClick={(event) => { event.stopPropagation(); onOpenNote(); }}
+              className="task-row-note mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity duration-150 hover:bg-background hover:text-primary group-hover:opacity-100 focus-visible:opacity-100"
+            >
+              <FileText className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onDateChange ? (
+            <TaskDatePopover
+              value={schedule}
+              onChange={onDateChange}
+              align="end"
+              trigger={<button type="button" onClick={(event) => event.stopPropagation()} className={cn("shrink-0 rounded px-1.5 py-1 text-xs text-muted-foreground hover:bg-background hover:text-foreground", isTaskOverdue(task) && "font-medium text-destructive")}>{formatTaskDate(taskDate(task))}</button>}
+            />
+          ) : (
+            <span className={cn("shrink-0 px-1.5 py-1 text-xs text-muted-foreground", isTaskOverdue(task) && "font-medium text-destructive")}>{formatTaskDate(taskDate(task))}</span>
+          )}
+          {onMoveRow && (
+            <DropdownMenu open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+              <DropdownMenuTrigger asChild>
+                <button type="button" aria-label="移动任务" onClick={(event) => event.stopPropagation()} className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted md:hidden">
+                  <MoreHorizontal className="h-4 w-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" onClick={(event) => event.stopPropagation()}>
+                <DropdownMenuItem disabled={!canMoveUp} onSelect={() => onMoveRow(-1)}>
+                  <ArrowUp className="mr-2 h-4 w-4" />
+                  上移一项
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={!canMoveDown} onSelect={() => onMoveRow(1)}>
+                  <ArrowDown className="mr-2 h-4 w-4" />
+                  下移一项
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </div>
-        {task.description && <div className="mt-1 truncate text-sm text-muted-foreground">- {task.description}</div>}
-        {task.tags && task.tags.length > 0 && <div className="mt-1 flex gap-1 text-[11px] text-muted-foreground">{task.tags.slice(0, 3).map((tag) => <span key={tag.id}>#{tag.name}</span>)}</div>}
       </div>
-      {onOpenNote && (
-        <button
-          type="button"
-          aria-label="打开关联便签"
-          title="打开关联便签"
-          onClick={(event) => { event.stopPropagation(); onOpenNote(); }}
-          className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity duration-150 hover:bg-background hover:text-primary group-hover:opacity-100 focus-visible:opacity-100"
-        >
-          <FileText className="h-3.5 w-3.5" />
-        </button>
-      )}
-      {onDateChange ? (
-        <TaskDatePopover
-          value={schedule}
-          onChange={onDateChange}
-          align="end"
-          trigger={<button type="button" onClick={(event) => event.stopPropagation()} className={cn("shrink-0 rounded px-1.5 py-1 text-xs text-muted-foreground hover:bg-background hover:text-foreground", isTaskOverdue(task) && "font-medium text-destructive")}>{formatTaskDate(taskDate(task))}</button>}
-        />
-      ) : (
-        <span className={cn("shrink-0 px-1.5 py-1 text-xs text-muted-foreground", isTaskOverdue(task) && "font-medium text-destructive")}>{formatTaskDate(taskDate(task))}</span>
-      )}
-      {onMoveRow && (
-        <DropdownMenu open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-          <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="移动任务" onClick={(event) => event.stopPropagation()} className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted md:hidden">
-              <MoreHorizontal className="h-4 w-4" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" onClick={(event) => event.stopPropagation()}>
-            <DropdownMenuItem disabled={!canMoveUp} onSelect={() => onMoveRow(-1)}>
-              <ArrowUp className="mr-2 h-4 w-4" />
-              上移一项
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled={!canMoveDown} onSelect={() => onMoveRow(1)}>
-              <ArrowDown className="mr-2 h-4 w-4" />
-              下移一项
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
     </div>
   );
 }

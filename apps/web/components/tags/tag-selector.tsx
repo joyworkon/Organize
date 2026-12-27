@@ -80,14 +80,14 @@ export function TagSelector({
         {children ?? (
           <button
             type="button"
-            className="inline-flex items-center gap-1 rounded-md border border-input bg-background px-2.5 py-1 text-xs font-medium hover:bg-accent"
+            className="tag-select-trigger inline-flex items-center gap-1 rounded-md border border-input bg-background px-2.5 py-1 text-xs font-medium hover:bg-accent"
           >
             <TagIcon className="h-3 w-3" />
             {triggerLabel}
           </button>
         )}
       </PopoverTrigger>
-      <PopoverContent align={align} className="w-64 p-0">
+      <PopoverContent align={align} className="tag-selector-popover w-64 p-0">
         <Command shouldFilter={false}>
           <CommandInput placeholder="搜索或输入新标签..." value={query} onValueChange={setQuery} />
           <CommandList>
@@ -108,7 +108,7 @@ export function TagSelector({
                       <span
                         className={cn(
                           "flex h-4 w-4 items-center justify-center rounded-sm border",
-                          isSelected ? "border-primary bg-primary text-primary-foreground" : "border-muted"
+                          isSelected ? "border-primary bg-primary text-primary-foreground" : "border-control-border"
                         )}
                       >
                         {isSelected && <Check className="h-3 w-3" />}

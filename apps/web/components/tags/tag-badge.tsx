@@ -59,12 +59,13 @@ export function TagBadge({ tag, onClick, onRemove, size = "md", active, classNam
           : undefined
       }
       className={cn(
-        "inline-flex items-center gap-1 rounded-full font-medium transition-colors",
+        "inline-flex max-w-full items-center gap-1 rounded-full font-medium transition-colors",
         SIZE_STYLES[size],
         active
           ? "border-primary bg-primary text-primary-foreground ring-1 ring-primary"
           : colorClass,
-        interactive && "cursor-pointer hover:opacity-80",
+        interactive && "tag-option cursor-pointer hover:underline",
+        onRemove && "tag-removable",
         className
       )}
     >
@@ -76,10 +77,10 @@ export function TagBadge({ tag, onClick, onRemove, size = "md", active, classNam
             e.stopPropagation();
             onRemove();
           }}
-          className="ml-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10 w-3 h-3 flex items-center justify-center"
+          className="ml-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/10"
           aria-label={`移除标签 ${tag.name}`}
         >
-          <X className="h-2.5 w-2.5" />
+          <X className="h-3 w-3" />
         </button>
       )}
     </span>

@@ -383,3 +383,40 @@ test("重开 70% 的文章不把文末推荐算成阅读进度", async ({ page }
     .select("reading_progress,reading_status").eq("id", id).single();
   expect(data).toEqual({ reading_progress: 0.7, reading_status: "reading" });
 });
+
+test("第二页文章可按标题和标签自然增高，无重叠或重复", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { client, userId } = await setup(page);
+  const rows = Array.from({ length: 55 }, (_, i) => ({
+    id: randomUUID(), user_id: userId, url: "https://example.com/articles/" + i,
+    title: "在山谷里记录一周的晨间散步与阅读，在下一次翻阅时找回原来的那一句 · " + i,
+    excerpt: "远处正起雾。书里有一段话，我想和几天前在山上写下的笔记一起读。".repeat(3),
+    reading_status: "reading", reading_progress: 0.25,
+  }));
+  expect((await client.from("reading_items").insert(rows)).error).toBeNull();
+  const tag = randomUUID();
+  expect((await client.from("tags").insert({ id: tag, user_id: userId, name: "手记与旅行" })).error).toBeNull();
+  expect((await client.from("item_tags").insert(rows.map((row) => ({ item_id: row.id, tag_id: tag })))).error).toBeNull();
+  await page.goto("/library?view=reading");
+  const panel = page.locator("#library-panel");
+  const articles = panel.locator('a[href^="/library/"]');
+  await expect(articles).toHaveCount(30);
+  await panel.getByRole("button", { name: /加载更多/ }).click();
+  await expect(panel.getByRole("button", { name: /加载更多|加载中/ })).toHaveCount(0);
+  const cards = panel.locator(".reading-list-row");
+  const gaps = () => cards.evaluateAll((nodes) => {
+    const boxes = nodes.map((e) => e.getBoundingClientRect());
+    return boxes.slice(1).map((box, i) => box.top - boxes[i].bottom);
+  });
+  for (const width of [390, 320, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    const spacing = await gaps();
+    expect(spacing.length).toBeGreaterThan(1);
+    expect(Math.min(...spacing)).toBeGreaterThanOrEqual(-0.5);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await expect(articles).toHaveCount(56);
+  expect(new Set(await articles.evaluateAll((nodes) => nodes.map((e) => e.getAttribute("href")))).size).toBe(56);
+  await cards.last().scrollIntoViewIfNeeded();
+  await expect(cards.last()).toBeInViewport({ ratio: 1 });
+});

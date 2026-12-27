@@ -1,5 +1,6 @@
 "use client";
 
+import { TaskCompletionButton } from "./task-completion-button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -12,7 +13,6 @@ import {
   Calendar,
   Trash2,
   Pencil,
-  Check,
   CheckSquare,
   GripVertical,
   Ban,
@@ -98,9 +98,7 @@ export function TaskCard({
   const isOverdue =
     task.due_date && task.status !== "done" && task.status !== "cancelled" && new Date(task.due_date) < new Date();
 
-  const handleToggleComplete = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const handleToggleComplete = () => {
     if (task.status === "done") {
       onToggleStatus?.(task.id, "todo");
     } else if (onComplete) {
@@ -184,8 +182,9 @@ export function TaskCard({
             </div>
           )}
           {showCheckbox && (
-            <div className="flex items-start pt-1" onClick={stop}>
+            <div className="list-select-cell flex items-start pt-1" onClick={stop}>
               <Checkbox
+                aria-label={`选择任务 ${task.title}`}
                 checked={selected}
                 onCheckedChange={(checked) => onSelectChange!(task.id, checked === true)}
                 className={cn(!selectionMode && "opacity-0 group-hover:opacity-100")}
@@ -193,21 +192,7 @@ export function TaskCard({
             </div>
           )}
           {!showCheckbox && (
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={task.status === "done"}
-              onClick={handleToggleComplete}
-              aria-label={`完成任务：${task.title}`}
-              className={cn(
-                "organize-touch-target relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-                task.status === "done"
-                  ? "border-success bg-success text-success-foreground"
-                  : "border-muted-foreground/30 hover:border-primary"
-              )}
-            >
-              {task.status === "done" && <Check className="h-3 w-3" />}
-            </button>
+            <TaskCompletionButton task={task} round className="mt-0.5" onToggle={handleToggleComplete} />
           )}
 
           <div className="min-w-0 flex-1">
