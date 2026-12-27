@@ -4,27 +4,30 @@
 // 按日分组时间流、#标签 筛选、
 // 编辑/删除/转笔记、?memo= 深链定位、organize:memos-synced 事件契约。
 // compose=1 / organize:memo-compose 由页级统一输入框接管（资料库统一入口语义）。
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { parseMemoTags } from "@/lib/memos/tags";
-import { countMemoTagsLocally, MEMO_TAG_COUNTS_FALLBACK_HINT } from "@/lib/memos/tag-counts";
+import { MEMO_TAG_COUNTS_FALLBACK_HINT } from "@/lib/memos/tag-counts";
 import { AddToCanvasButton } from "./add-to-canvas-dialog";
 import { AddToCollectionsButton } from "@/components/collections/add-to-collections-button";
 import type { LibraryItem } from "@organize/shared";
-import { filterByPageSearch } from "@/lib/search/page-search";
+import { normalizeSearchText } from "@/lib/search/page-search";
+import { memoDisplay } from "@/lib/memos/display";
+import { useMemoFeed } from "./use-memo-feed";
+import { useMemoTarget } from "./use-memo-target";
 import {
   MEMO_CONVERSIONS_ERROR_HINT,
-  resolveMemoConversionsLoad,
+  buildMemoConversions,
   type MemoConversion,
 } from "@/lib/memos/conversions";
 import { browserMemoStorage } from "@/lib/memos/draft";
 import { readMemoCreates, type PendingMemoCreate } from "@/lib/offline/memo-queue";
 import { isImeComposing } from "@/lib/input/submit-guard";
-import { emitDataChanged, subscribeDataChanged } from "@/lib/desktop/notch";
+import { emitDataChanged } from "@/lib/desktop/notch";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import type { Memo } from "@organize/shared";
@@ -77,7 +80,7 @@ function memoAsLibraryItem(memo: Memo): LibraryItem {
 
 export interface MemosViewProps {
   userId: string;
-  /** 页头 PageSearch 的输入（本视图按客户端口径过滤已加载列表） */
+  /** 页头 PageSearch 的输入（已同步速记查全库，本机队列按相同规则过滤） */
   search: string;
 }
 
@@ -85,203 +88,78 @@ export function MemosView({ search, userId }: MemosViewProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const supabase = useMemo(() => createClient(), []);
-  const [memos, setMemos] = useState<Memo[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  // F04：服务端全量总数与游标加载
-  const [total, setTotal] = useState<number | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [filterTag, setFilterTag] = useState<string | null>(null);
+  const filterTag = searchParams.get("tag") || null;
+  const memoParam = searchParams.get("memo");
+  const filters = useMemo(() => ({ q: normalizeSearchText(search), tag: filterTag }), [search, filterTag]);
+  const feed = useMemoFeed(userId, filters);
+  const loading = feed.phase === "loading";
+  const loadError = feed.phase === "failed";
+  const { items: visible, highlightId, setExtra } = useMemoTarget(
+    userId, memoParam, feed.items, filters, loading, feed.fullCount,
+  );
+
+  function setFilterTag(tag: string | null) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("memo");
+    if (tag) params.set("tag", tag);
+    else params.delete("tag");
+    router.replace(`/library?${params}`, { scroll: false });
+  }
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
   const [editSaving, setEditSaving] = useState(false);
   const [convertingId, setConvertingId] = useState<string | null>(null);
   // 离线入队后立即显示，直到服务端确认。不要对尚未入库的记录执行编辑或删除。
-  const [pending, setPending] = useState<PendingMemoCreate[]>([]);
+  const [queue, setPending] = useState<PendingMemoCreate[]>([]);
   useEffect(() => {
     const refresh = () => setPending(readMemoCreates(browserMemoStorage, userId));
     refresh();
+    window.addEventListener("storage", refresh);
     window.addEventListener("organize:memo-queued", refresh);
     window.addEventListener("organize:memos-synced", refresh);
     return () => {
+      window.removeEventListener("storage", refresh);
       window.removeEventListener("organize:memo-queued", refresh);
       window.removeEventListener("organize:memos-synced", refresh);
     };
   }, [userId]);
 
-  // R11：速记 → 关联笔记状态（memo_notes join notes 含软删，用于状态展示）
+  // 只查询当前速记对应的笔记。限定每批 ID 数，避免单次行数截断与过长 URL。
   const [conversions, setConversions] = useState<Map<string, MemoConversion>>(new Map());
-  // 关联状态读取失败：保留上次结果（不清空），列表上方提示 + 重试
   const [conversionsError, setConversionsError] = useState(false);
-  const lastConversionsRef = useRef(new Map<string, MemoConversion>());
-  lastConversionsRef.current = conversions;
-
-  const loadConversions = useCallback(async () => {
-    try {
-      // 两次普通查询（不依赖关联嵌入 select；mock 与真实后端行为一致）
-      const { data: links, error: linksError } = await supabase
-        .from("memo_notes")
-        .select("memo_id, note_id");
-      let notes: Array<{ id: string; title: string | null; deleted_at: string | null }> | null = null;
-      let notesError: unknown = null;
-      if (!linksError) {
-        const noteIds = ((links || []) as Array<{ note_id: string }>).map((l) => l.note_id);
-        if (noteIds.length > 0) {
-          const { data: linkedNotes, error: notesQueryError } = await supabase
-            .from("notes")
-            .select("id, title, deleted_at")
-            .in("id", noteIds);
-          notes = (linkedNotes || []) as Array<{ id: string; title: string | null; deleted_at: string | null }>;
-          notesError = notesQueryError;
-        }
-      }
-      const result = resolveMemoConversionsLoad({
-        links: (links || []) as Array<{ memo_id: string; note_id: string }>,
-        notes,
-        linksError,
-        notesError,
-        previous: lastConversionsRef.current,
-      });
-      setConversions(result.conversions);
-      setConversionsError(!result.ok);
-    } catch (e) {
-      console.error("[loadConversions]", e);
-      setConversionsError(true);
-    }
-  }, [supabase]);
-
-  const fetchMemos = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/memos", { cache: "no-store" });
-      if (!res.ok) throw new Error(String(res.status));
-      setMemos((await res.json()) as Memo[]);
-      setTotal(Number(res.headers.get("X-Total-Count") || "0"));
-      setLoadError(false);
-    } catch {
-      // F03：失败保留旧列表并显式报错，不把失败渲染成「还没有速记」
-      setLoadError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  /** F04：游标分页加载更早一页（不重复不遗漏：created_at+id 稳定排序） */
-  const loadMore = useCallback(async () => {
-    if (loadingMore) return;
-    const last = memos[memos.length - 1];
-    if (!last) return;
-    setLoadingMore(true);
-    try {
-      const res = await fetch(`/api/memos?before=${encodeURIComponent(last.created_at)}`, { cache: "no-store" });
-      if (!res.ok) throw new Error(String(res.status));
-      const older = (await res.json()) as Memo[];
-      const seen = new Set(memos.map((m) => m.id));
-      setMemos((prev) => [...prev, ...older.filter((m) => !seen.has(m.id))]);
-    } catch {
-      toast({ title: "加载更多失败", variant: "destructive" });
-    } finally {
-      setLoadingMore(false);
-    }
-  }, [memos, loadingMore]);
-
-  const fetchMemosRef = useRef<(() => void) | null>(null);
-  fetchMemosRef.current = fetchMemos;
-
+  const [conversionTick, setConversionTick] = useState(0);
+  const loadConversions = () => setConversionTick((value) => value + 1);
   useEffect(() => {
-    const synced = () => void fetchMemosRef.current?.();
-    window.addEventListener("organize:memos-synced", synced);
-    return () => window.removeEventListener("organize:memos-synced", synced);
-  }, []);
-
-  // K03：刘海面板新增/编辑速记后，主窗口列表即时跟随（忽略自己发的广播）
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    void subscribeDataChanged((payload) => {
-      if (payload.origin !== "notch-panel") return;
-      if (payload.topic === "memos") void fetchMemosRef.current?.();
-    }).then((off) => { unlisten = off; });
-    return () => unlisten?.();
-  }, []);
-
-  useEffect(() => {
-    fetchMemos();
-    void loadConversions();
-  }, [fetchMemos, loadConversions]);
-
-  // F05：?memo=<id> 深链定位——列表内滚动高亮；不在列表（分页外/已删）时按 ID 补取
-  const [highlightId, setHighlightId] = useState<string | null>(null);
-  useEffect(() => {
-    const memoParam = searchParams.get("memo");
-    if (!memoParam || loading) return;
-    const inList = memos.some((m) => m.id === memoParam);
-    if (inList) {
-      setHighlightId(memoParam);
-      document.getElementById(`memo-${memoParam}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-      const timer = setTimeout(() => setHighlightId(null), 3000);
-      return () => clearTimeout(timer);
-    }
+    let cancelled = false;
     void (async () => {
+      const result = new Map<string, MemoConversion>();
       try {
-        const res = await fetch(`/api/memos/${memoParam}`, { cache: "no-store" });
-        if (res.status === 404) {
-          toast({ title: "该速记已删除或不存在", description: "可从列表继续浏览其他速记" });
-          return;
+        for (let i = 0; i < visible.length; i += 50) {
+          const ids = visible.slice(i, i + 50).map((memo) => memo.id);
+          const { data: links, error } = await supabase.from("memo_notes")
+            .select("memo_id, note_id").eq("user_id", userId).in("memo_id", ids);
+          if (cancelled) return;
+          if (error) throw error;
+          if (!links?.length) continue;
+          const { data: notes, error: notesError } = await supabase.from("notes")
+            .select("id, title, deleted_at").in("id", links.map((link) => link.note_id));
+          if (cancelled) return;
+          if (notesError) throw notesError;
+          for (const [id, link] of buildMemoConversions(links, notes || [])) result.set(id, link);
         }
-        if (!res.ok) {
-          toast({ title: "无法定位该速记", description: "加载失败，请稍后重试", variant: "destructive" });
-          return;
-        }
-        const memo = (await res.json()) as Memo;
-        setMemos((prev) => (prev.some((m) => m.id === memo.id) ? prev : [memo, ...prev]));
-        setHighlightId(memoParam);
-        requestAnimationFrame(() =>
-          document.getElementById(`memo-${memoParam}`)?.scrollIntoView({ behavior: "smooth", block: "center" })
-        );
-        setTimeout(() => setHighlightId(null), 3000);
+        setConversions(result);
+        setConversionsError(false);
       } catch {
-        // 网络失败时列表仍可用，但深链无反馈会让用户以为没生效，显式提示
-        toast({ title: "无法定位该速记", description: "加载失败，请稍后重试", variant: "destructive" });
+        if (!cancelled) setConversionsError(true);
       }
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams, memos, loading]);
+    return () => { cancelled = true; };
+  }, [supabase, userId, visible, conversionTick]);
 
-  // F04：标签计数来自服务端全量聚合（此前由前 500 条本地统计，大数量下失真）；
-  // 聚合失败（非 2xx / 网络异常）时降级为按当前已加载速记本地计数，配提示，不整条消失
-  const [serverTagCounts, setServerTagCounts] = useState<Array<[string, number]>>([]);
-  const [tagCountsFallback, setTagCountsFallback] = useState(false);
-  useEffect(() => {
-    void (async () => {
-      try {
-        const res = await fetch("/api/memos/tags", { cache: "no-store" });
-        if (!res.ok) {
-          setTagCountsFallback(true);
-          return;
-        }
-        const rows = (await res.json()) as Array<{ tag: string; count: number }>;
-        setServerTagCounts(rows.map((r) => [r.tag, r.count]));
-        setTagCountsFallback(false);
-      } catch {
-        setTagCountsFallback(true);
-      }
-    })();
-  }, []);
-
-  // 降级时基于当前 memos 计算（依赖 memos 的 useMemo，不闭包挂载时的初始 []）
-  const tagCounts = useMemo(
-    () => (tagCountsFallback ? countMemoTagsLocally(memos) : serverTagCounts),
-    [tagCountsFallback, memos, serverTagCounts]
+  const { pending, tags: tagCounts, waitingTags } = useMemo(
+    () => memoDisplay(visible, queue, filters, feed.tags), [visible, queue, filters, feed.tags],
   );
-
-  const visible = useMemo(() => {
-    const byTag = filterTag ? memos.filter((m) => m.tags?.includes(filterTag)) : memos;
-    // 速记没有标题，正文首行即标题；页内搜索口径 = 正文 + #标签
-    return filterByPageSearch(byTag, search, (memo) => ({
-      title: memo.content,
-      tags: memo.tags,
-    }));
-  }, [memos, filterTag, search]);
 
   const grouped = useMemo(() => {
     const groups: { label: string; items: Memo[] }[] = [];
@@ -306,7 +184,8 @@ export function MemosView({ search, userId }: MemosViewProps) {
       });
       if (res.ok) {
         const updated = (await res.json()) as Memo;
-        setMemos((prev) => prev.map((m) => (m.id === id ? updated : m)));
+        feed.updateRow(id, updated);
+        if (memoParam === id) setExtra(updated);
         setEditingId(null);
         void emitDataChanged({ topic: "memos", origin: "main" });
       } else {
@@ -329,7 +208,8 @@ export function MemosView({ search, userId }: MemosViewProps) {
     try {
       const res = await fetch(`/api/memos/${id}`, { method: "DELETE" });
       if (res.ok) {
-        setMemos((prev) => prev.filter((m) => m.id !== id));
+        feed.updateRow(id);
+        if (memoParam === id) { setExtra(null); setFilterTag(filterTag); }
         void emitDataChanged({ topic: "memos", origin: "main" });
         toast({ title: "已删除" });
       } else {
@@ -389,87 +269,64 @@ export function MemosView({ search, userId }: MemosViewProps) {
         </section>
       )}
 
-      {/* 标签筛选（降级时按已加载速记本地计数，提示行说明口径） */}
+      {loadError && (
+        <div role="alert" className="flex items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2">
+          <span className="text-xs text-destructive">
+            {visible.length ? `全库查询失败。${MEMO_TAG_COUNTS_FALLBACK_HINT}` : "速记加载失败，暂时无法确认全库结果。"}
+          </span>
+          <Button size="sm" variant="ghost" onClick={feed.refresh}>重试</Button>
+        </div>
+      )}
       {tagCounts.length > 0 && (
-        <div className="mobile-filter-strip flex flex-nowrap items-center gap-1.5 md:flex-wrap">
-          {tagCountsFallback && (
-            <span className="w-full text-xs text-muted-foreground">{MEMO_TAG_COUNTS_FALLBACK_HINT}</span>
-          )}
+        <div className="mobile-filter-strip flex flex-nowrap items-center gap-1.5 md:max-h-20 md:flex-wrap md:overflow-y-auto" role="group" aria-label="按速记标签筛选">
           <button
             type="button"
             onClick={() => setFilterTag(null)}
+            aria-pressed={!filterTag}
             className={cn(
-              "rounded-full px-2.5 py-1 text-xs transition-colors",
-              !filterTag
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"
+              "min-h-11 shrink-0 rounded-full px-3 text-xs transition-colors md:min-h-8",
+              !filterTag ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"
             )}
           >
             全部
           </button>
-          {tagCounts.map(([tag, count]) => (
+          {tagCounts.map(({ tag, count }) => (
             <button
               key={tag}
               type="button"
+              title={`#${tag}`}
+              aria-pressed={filterTag === tag}
               onClick={() => setFilterTag(filterTag === tag ? null : tag)}
               className={cn(
-                "rounded-full px-2.5 py-1 text-xs transition-colors",
-                filterTag === tag
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"
+                "inline-flex min-h-11 max-w-full shrink-0 items-center rounded-full px-3 text-xs transition-colors md:min-h-8",
+                filterTag === tag ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"
               )}
             >
-              #{tag}
-              <span className="ml-1 opacity-70">{count}</span>
+              <span className="truncate">#{tag}</span>
+              <span className="ml-1 shrink-0 tabular-nums">{count || (waitingTags.has(tag) ? "待同步" : 0)}</span>
             </button>
           ))}
         </div>
       )}
-
-      {/* F04：游标分页加载更早的速记（列表底部分批追加，不再一次拉全量） */}
-      {total !== null && memos.length < total && !loading && (
-        <div className="flex justify-center">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void loadMore()}
-            disabled={loadingMore}
-          >
-            {loadingMore ? <Loader2 className="h-4 w-4 animate-spin" /> : "加载更早的速记"}
-          </Button>
-        </div>
+      {feed.fullCount !== null && !loading && (filters.q || filterTag || feed.hasMore || pending.length > 0) && (
+        <p role="status" className="text-xs text-muted-foreground">
+          已同步 {feed.fullCount} 条{feed.hasMore && `，已显示 ${visible.length} 条`}{pending.length > 0 && `，另有 ${pending.length} 条待同步`}
+        </p>
       )}
 
-      {loadError && memos.length > 0 && (
-        <div className="flex items-center justify-between rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2">
-          <span className="text-xs text-destructive">刷新失败，当前显示的是上次内容</span>
-          <Button size="sm" variant="ghost" onClick={() => void fetchMemos()}>重试</Button>
-        </div>
-      )}
-      {conversionsError && memos.length > 0 && (
+      {conversionsError && visible.length > 0 && (
         <div className="flex items-center justify-between rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2">
           <span className="text-xs text-destructive">{MEMO_CONVERSIONS_ERROR_HINT}</span>
           <Button size="sm" variant="ghost" onClick={() => void loadConversions()}>重试</Button>
         </div>
       )}
-      {loading && memos.length === 0 ? (
+      {loading && visible.length === 0 && pending.length === 0 ? (
         <div className="space-y-2" aria-busy="true" aria-label="速记加载中">
           {Array.from({ length: 3 }).map((_, index) => (
             <div key={index} className="h-16 animate-pulse rounded-lg bg-muted/60" />
           ))}
         </div>
-      ) : loadError && memos.length === 0 ? (
-        <EmptyState
-          icon={Feather}
-          title="速记加载失败"
-          description="网络或服务暂时不可用，之前的列表不会因此清空"
-          action={
-            <button type="button" className={cn(buttonVariants({ variant: "outline" }))} onClick={() => void fetchMemos()}>
-              重试
-            </button>
-          }
-        />
-      ) : !visible.length && pending.length > 0 && !filterTag && !search.trim() ? null : visible.length === 0 ? (
+      ) : !visible.length && (pending.length > 0 || loadError) ? null : visible.length === 0 ? (
         <EmptyState
           icon={Feather}
           title={
@@ -495,7 +352,7 @@ export function MemosView({ search, userId }: MemosViewProps) {
       ) : (
         <div className="space-y-5">
           {grouped.map((group) => (
-            <div key={group.label}>
+            <div key={group.items[0].id}>
               <div className="mb-1.5 text-xs font-medium text-muted-foreground">{group.label}</div>
               <div className="space-y-2">
                 {group.items.map((memo) => (
@@ -637,6 +494,15 @@ export function MemosView({ search, userId }: MemosViewProps) {
               </div>
             </div>
           ))}
+        </div>
+      )}
+      {feed.hasMore && !loading && (
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {feed.phase === "moreFailed" && <span className="text-xs text-destructive" role="alert">加载更早的速记失败，已保留当前列表。</span>}
+          <Button variant="outline" size="sm" onClick={feed.loadMore} disabled={feed.phase === "more"}>
+            {feed.phase === "more" ? <><Loader2 className="mr-1 h-4 w-4 animate-spin" />正在加载</> :
+              feed.phase === "moreFailed" ? "重试加载" : "加载更早的速记"}
+          </Button>
         </div>
       )}
     </div>
