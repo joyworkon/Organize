@@ -187,6 +187,21 @@ describe("月视图当天弹层、日期钻取与格子键盘", () => {
     expect(document.querySelector("[role='dialog']")).toBeNull();
   });
 
+  it("从 +N 添加后，旧弹层卸载时不能把焦点从标题抢回去", async () => {
+    render([], [countdown("c1", "生日", 19), countdown("c2", "纪念日", 19)]);
+    const more = moreButton()!;
+    act(() => { more.focus(); more.click(); });
+    const dialog = document.querySelector("[role='dialog']")!;
+    const add = Array.from(dialog.querySelectorAll("button")).find((button) => button.textContent?.includes("添加"))!;
+    act(() => { add.click(); });
+    expect(onDateClick).toHaveBeenCalledTimes(1);
+    const title = document.createElement("input");
+    document.body.appendChild(title);
+    title.focus();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(document.activeElement === title).toBe(true);
+  });
+
   it("日期数字进入日视图，格子空白仍添加", () => {
     render([taskAt("t1", "一条", 20, 9)]);
     expect(moreButton()).toBeNull();

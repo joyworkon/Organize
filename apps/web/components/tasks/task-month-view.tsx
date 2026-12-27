@@ -1596,6 +1596,7 @@ function MonthDayPopover({
 }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const openingCreate = useRef(false);
   const titleId = useId();
   const label = `${date.getMonth() + 1}月${date.getDate()}日`;
   const weekday = WEEKDAYS[(date.getDay() + 6) % 7];
@@ -1630,8 +1631,12 @@ function MonthDayPopover({
         onClick={(event) => event.stopPropagation()}
         onPointerDown={(event) => event.stopPropagation()}
         onCloseAutoFocus={(event) => {
-          // 非模态弹层在点外面关闭时不会自己把焦点交回触发器。Esc 和点外面都回到「+N」。
           event.preventDefault();
+          // Radix 在卸载后异步还焦。新建卡已接管焦点时，回到 +N 会被它当成点外关闭。
+          if (openingCreate.current) {
+            openingCreate.current = false;
+            return;
+          }
           triggerRef.current?.focus();
         }}
       >
@@ -1680,7 +1685,11 @@ function MonthDayPopover({
         </div>
         {onAdd && (
           <div className="border-t p-2">
-            <Button type="button" variant="ghost" size="sm" className="w-full" onClick={() => { setOpen(false); onAdd(); }}>
+            <Button type="button" variant="ghost" size="sm" className="w-full" onClick={() => {
+              openingCreate.current = true;
+              setOpen(false);
+              onAdd();
+            }}>
               <Plus className="h-4 w-4" />
               添加
             </Button>
