@@ -30,6 +30,7 @@ export function AddToCollectionsButton({
         variant="ghost"
         size="sm"
         className="h-7 px-2 text-muted-foreground hover:text-foreground"
+        title={label}
         aria-label={`${label}（${sourceType}）`}
         onClick={() =>
           setTarget({
@@ -41,7 +42,7 @@ export function AddToCollectionsButton({
         }
       >
         <Folder className="h-3.5 w-3.5" />
-        {label}
+        <span className={sourceType === "memo" ? "hidden md:inline" : undefined}>{label}</span>
       </Button>
       <AddToCollectionDialog target={target} onClose={() => setTarget(null)} />
     </>

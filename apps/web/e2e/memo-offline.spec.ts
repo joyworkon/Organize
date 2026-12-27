@@ -16,7 +16,7 @@ for (const entry of ["main", "library"] as const) {
       };
     }, { key: draftKey, text: original });
     await page.goto("/library?view=memos");
-    const editor = page.getByLabel(entry === "main" ? "速记内容" : "资料库统一输入", { exact: true });
+    const editor = page.getByLabel("资料库统一输入", { exact: true });
     const cards = page.locator('[data-library-card="memo"]').filter({ hasText: original });
     await expect(editor).toHaveValue(original);
     await context.setOffline(true);
@@ -78,4 +78,25 @@ test("速记已入库但响应丢失且队列写满，原文重试沿用客户�
     return rows.filter((row: { content: string }) => row.content === text).length;
   }, original);
   expect(count).toBe(1);
+});
+
+test("纯链接选了仅存速记，离线失败后回车重试仍为速记", async ({ page, context }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("organize:onboarded", "1");
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith("organize:offline:memo-creates:")) throw new DOMException("quota", "QuotaExceededError");
+      write.call(this, key, value);
+    };
+  });
+  await page.goto("/library?view=memos");
+  const input = page.getByLabel("资料库统一输入", { exact: true });
+  const url = "https://example.com/memo-retry";
+  await input.fill(url);
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "仅存为速记" }).click();
+  await expect(page.getByRole("button", { name: "重试", exact: true })).toBeVisible();
+  await context.setOffline(false);
+  await input.press("Enter");
+  await expect(page.locator('[data-library-card="memo"]').filter({ hasText: url })).toHaveCount(1);
 });

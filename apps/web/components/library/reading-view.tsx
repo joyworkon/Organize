@@ -23,6 +23,7 @@ import {
   BookOpen,
   Clock,
   CheckCircle2,
+  Filter,
   ListChecks,
   Trash2,
   Pin,
@@ -30,7 +31,8 @@ import {
 } from "@/components/icons";
 import Link from "next/link";
 import { filterByPageSearch } from "@/lib/search/page-search";
-import { EmptyState } from "@/components/ui/empty-state";import {
+import { EmptyState } from "@/components/ui/empty-state";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -146,6 +148,7 @@ export function ReadingView({ search, refreshTick, registerEscape }: ReadingView
   const searchParams = useSearchParams();
   const requestedStatus = searchParams.get("status");
   const filter: FilterStatus = requestedStatus === "unread" || requestedStatus === "reading" || requestedStatus === "read" ? requestedStatus : "all";
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [smartSort, setSmartSort] = useState<SmartSortOption>("smart");
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -661,42 +664,52 @@ export function ReadingView({ search, refreshTick, registerEscape }: ReadingView
   });
 
   return (
-    <div className="space-y-4">
-      {/* U-layout：状态分段（主筛选）与搜索/排序/多选合成一条工具行 */}
-      <div className="mobile-toolbar mobile-collection-toolbar flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="reading-status-tabs flex gap-1 rounded-lg bg-muted p-1 w-fit">
-          {filterTabs.map((tab) => (
-            <button
-              key={tab.value}
-              onClick={() => setFilter(tab.value)}
-              aria-pressed={filter === tab.value}
-              className={cn(
-                "px-3 py-1.5 rounded-md text-sm font-medium transition-colors",
-                filter === tab.value
-                  ? "bg-background shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {tab.label}
-              <span
-                className="ml-1.5 text-xs text-muted-foreground"
-                title={statsError ?? undefined}
-              >
-                {stats === null
-                  ? "—"
-                  : tab.value === "all"
-                    ? stats.total
-                    : tab.value === "unread"
-                      ? stats.unread
-                      : tab.value === "reading"
-                        ? stats.reading
-                        : stats.read}
-              </span>
-            </button>
-          ))}
+    <div className="space-y-2 md:space-y-4">
+      <div className="mobile-toolbar flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1 md:flex-none">
+          <div role="group" aria-label="阅读状态" className="flex min-w-0 flex-1 items-center overflow-x-auto rounded-lg bg-muted p-0.5 md:flex-none md:gap-1 md:p-1">
+            {filterTabs.map((tab) => {
+              const count = stats === null ? "—" : tab.value === "all" ? stats.total : stats[tab.value];
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => setFilter(tab.value)}
+                  aria-pressed={filter === tab.value}
+                  className={cn(
+                    "inline-flex min-h-11 min-w-11 flex-1 flex-wrap items-center justify-center gap-x-1 whitespace-nowrap rounded-md px-1 text-sm font-medium transition-colors md:min-h-8 md:flex-none md:flex-nowrap md:px-3",
+                    filter === tab.value
+                      ? "bg-background shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {tab.label}
+                  <span className="text-xs tabular-nums text-muted-foreground" title={statsError ?? undefined}>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            aria-label={`筛选、排序与多选${selectedTagIds.length ? `，已选 ${selectedTagIds.length} 个标签` : ""}`}
+            aria-expanded={toolsOpen}
+            aria-controls="library-reading-tools"
+            onClick={() => setToolsOpen((open) => !open)}
+            className={cn("relative grid h-11 w-11 shrink-0 place-items-center rounded-lg md:hidden",
+              toolsOpen || showCheckbox || selectedTagIds.length > 0 ? "bg-muted text-foreground" : "text-muted-foreground")}
+          >
+            <Filter className="h-4 w-4" />
+            {(selectedTagIds.length > 0 || smartSort !== "smart") && (
+              <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-foreground" />
+            )}
+          </button>
         </div>
-        <div className="mobile-toolbar-actions flex w-full items-center justify-between gap-2 sm:w-auto">
-          {/* U-layout 第四步：标签筛选并入工具行，页头到首条内容之间只剩 2 条横带 */}
+        <div id="library-reading-tools" className={cn(
+          "mobile-toolbar-actions w-full flex-wrap items-center justify-between gap-2 md:flex md:w-auto",
+          toolsOpen ? "flex" : "hidden",
+        )}>
           {allTags.length > 0 && (
             <TagFilter
               options={allTags}
@@ -722,7 +735,7 @@ export function ReadingView({ search, refreshTick, registerEscape }: ReadingView
             size="sm"
             className="gap-1.5"
             onClick={() => {
-              if (selectionMode) {
+              if (showCheckbox) {
                 exitSelection();
               } else {
                 setSelectionMode(true);
@@ -730,7 +743,7 @@ export function ReadingView({ search, refreshTick, registerEscape }: ReadingView
             }}
           >
             <ListChecks className="h-3.5 w-3.5" />
-            <span>多选</span>
+            <span>{showCheckbox ? "退出多选" : "多选"}</span>
           </Button>
         </div>
       </div>

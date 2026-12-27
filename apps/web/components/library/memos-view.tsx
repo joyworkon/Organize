@@ -1,7 +1,7 @@
 "use client";
 
 // 资料库「速记」视图（阶段 C）：原 /memos 页能力整体搬入——
-// 输入框（与页级统一输入框并存、同一条提交链路）、按日分组时间流、#标签 筛选、
+// 按日分组时间流、#标签 筛选、
 // 编辑/删除/转笔记、?memo= 深链定位、organize:memos-synced 事件契约。
 // compose=1 / organize:memo-compose 由页级统一输入框接管（资料库统一入口语义）。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -21,8 +21,8 @@ import {
   resolveMemoConversionsLoad,
   type MemoConversion,
 } from "@/lib/memos/conversions";
-import { useMemoComposer, MemoSaveActions } from "./memo-submission";
-import { MEMO_MAX_LENGTH } from "@/lib/memos/save-memo";
+import { browserMemoStorage } from "@/lib/memos/draft";
+import { readMemoCreates, type PendingMemoCreate } from "@/lib/offline/memo-queue";
 import { isImeComposing } from "@/lib/input/submit-guard";
 import { emitDataChanged, subscribeDataChanged } from "@/lib/desktop/notch";
 import { toast } from "@/hooks/use-toast";
@@ -76,11 +76,12 @@ function memoAsLibraryItem(memo: Memo): LibraryItem {
 }
 
 export interface MemosViewProps {
+  userId: string;
   /** 页头 PageSearch 的输入（本视图按客户端口径过滤已加载列表） */
   search: string;
 }
 
-export function MemosView({ search }: MemosViewProps) {
+export function MemosView({ search, userId }: MemosViewProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const supabase = useMemo(() => createClient(), []);
@@ -90,25 +91,23 @@ export function MemosView({ search }: MemosViewProps) {
   // F04：服务端全量总数与游标加载
   const [total, setTotal] = useState<number | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [filterTag, setFilterTag] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
   const [editSaving, setEditSaving] = useState(false);
   const [convertingId, setConvertingId] = useState<string | null>(null);
-  // F02：草稿按 用户+入口 隔离；userId 到位后恢复一次
-  const [userId, setUserId] = useState<string | null>(null);
-  const [coarsePointer, setCoarsePointer] = useState(false);
-  const { input, updateInput, clearInputIfSame, saveMemo, retry, draftFailed } =
-    useMemoComposer(userId, "main");
-
+  // 离线入队后立即显示，直到服务端确认。不要对尚未入库的记录执行编辑或删除。
+  const [pending, setPending] = useState<PendingMemoCreate[]>([]);
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUserId(session?.user?.id ?? null);
-    });
-    // F01：触屏设备 Enter 用于换行（保存按钮始终可见）；桌面 Enter 保存
-    setCoarsePointer(window.matchMedia("(pointer: coarse)").matches);
-  }, [supabase]);
+    const refresh = () => setPending(readMemoCreates(browserMemoStorage, userId));
+    refresh();
+    window.addEventListener("organize:memo-queued", refresh);
+    window.addEventListener("organize:memos-synced", refresh);
+    return () => {
+      window.removeEventListener("organize:memo-queued", refresh);
+      window.removeEventListener("organize:memos-synced", refresh);
+    };
+  }, [userId]);
 
   // R11：速记 → 关联笔记状态（memo_notes join notes 含软删，用于状态展示）
   const [conversions, setConversions] = useState<Map<string, MemoConversion>>(new Map());
@@ -295,39 +294,6 @@ export function MemosView({ search }: MemosViewProps) {
     return groups;
   }, [visible]);
 
-  const inputTags = parseMemoTags(input);
-
-  /** F01/F02：统一提交入口（lib/memos/save-memo.ts，与页级统一输入框同一链路） */
-  const handleSave = async () => {
-    const rawInput = input;
-    if (!rawInput.trim() || saving) return;
-    if (rawInput.trim().length > MEMO_MAX_LENGTH) {
-      toast({
-        title: "内容超出长度限制",
-        description: `速记最多 ${MEMO_MAX_LENGTH} 字，当前 ${rawInput.trim().length} 字`,
-        variant: "destructive",
-      });
-      return;
-    }
-    setSaving(true);
-    try {
-      const result = await saveMemo(rawInput);
-      if (result.status === "error") {
-        toast({ title: "保存失败", description: result.message, variant: "destructive" });
-        return;
-      }
-      setMemos((prev) => [result.memo, ...prev.filter((m) => m.id !== result.clientId)]);
-      clearInputIfSame(rawInput);
-      if (result.status === "queued") {
-        toast({ title: "当前离线，已本地保存，联网后自动同步" });
-        return;
-      }
-      void emitDataChanged({ topic: "memos", origin: "main" });
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const handleEditSave = async (id: string) => {
     const content = editContent.trim();
     if (!content || editSaving) return;
@@ -411,62 +377,21 @@ export function MemosView({ search }: MemosViewProps) {
 
   return (
     <div className="w-full space-y-5">
-      {/* 输入区：与页级统一输入框并存，同一提交链路（#标签/草稿/离线/幂等）。
-          桌面 Enter / Cmd+Ctrl+Enter 保存，Shift+Enter 与触屏 Enter 换行 */}
-      <div className="memo-composer rounded-lg border bg-card p-3 shadow-sm focus-within:ring-1 focus-within:ring-primary">
-        <textarea
-          value={input}
-          onChange={(e) => updateInput(e.target.value)}
-          onKeyDown={(e) => {
-            // F01：输入法组合态（中文选字）的 Enter 不作提交
-            if (isImeComposing(e)) return;
-            if (e.key === "Enter") {
-              const submit = !e.shiftKey && (e.metaKey || e.ctrlKey || !coarsePointer);
-              if (!submit) return; // Shift+Enter / 触屏 Enter：换行
-              e.preventDefault();
-              void handleSave();
-            }
-          }}
-          placeholder="此刻有什么想法？用 #标签 标记主题"
-          aria-label="速记内容"
-          rows={3}
-          className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground/60"
-        />
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1">
-            {inputTags.map((tag) => (
-              <span key={tag} className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
-                #{tag}
-              </span>
-            ))}
-          </div>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            {/* F03：服务端 5,000 字限制的前端计数提示 */}
-            {input.length > MEMO_MAX_LENGTH * 0.9 && (
-              <span
-                className={cn(
-                  "text-[11px]",
-                  input.length > MEMO_MAX_LENGTH ? "text-destructive" : "text-muted-foreground"
-                )}
-              >
-                {input.length}/{MEMO_MAX_LENGTH}
-              </span>
-            )}
-            <MemoSaveActions
-              input={input}
-              retry={retry}
-              draftFailed={draftFailed}
-              saving={saving}
-              disabled={input.trim().length > MEMO_MAX_LENGTH}
-              onSave={handleSave}
-            />
-          </div>
-        </div>
-      </div>
+      {pending.length > 0 && (
+        <section aria-label="待同步速记" className="space-y-2">
+          <h2 className="text-xs font-medium text-muted-foreground">已存本机 · 待同步</h2>
+          {pending.map(({ memo, error }) => (
+            <div key={memo.id} data-library-card="memo" className="rounded-lg border border-dashed p-3 text-sm">
+              <p className="whitespace-pre-wrap break-words">{memo.content}</p>
+              {error && <p className="text-xs text-destructive">{error}</p>}
+            </div>
+          ))}
+        </section>
+      )}
 
       {/* 标签筛选（降级时按已加载速记本地计数，提示行说明口径） */}
       {tagCounts.length > 0 && (
-        <div className="mobile-filter-strip flex flex-wrap items-center gap-1.5">
+        <div className="mobile-filter-strip flex flex-nowrap items-center gap-1.5 md:flex-wrap">
           {tagCountsFallback && (
             <span className="w-full text-xs text-muted-foreground">{MEMO_TAG_COUNTS_FALLBACK_HINT}</span>
           )}
@@ -544,7 +469,7 @@ export function MemosView({ search }: MemosViewProps) {
             </button>
           }
         />
-      ) : visible.length === 0 ? (
+      ) : !visible.length && pending.length > 0 && !filterTag && !search.trim() ? null : visible.length === 0 ? (
         <EmptyState
           icon={Feather}
           title={
@@ -618,14 +543,14 @@ export function MemosView({ search }: MemosViewProps) {
                         <div className="whitespace-pre-wrap break-words text-sm leading-relaxed">
                           {renderContent(memo.content, setFilterTag)}
                         </div>
-                        <div className="mt-1.5 flex items-center justify-between">
-                          <span className="text-[11px] text-muted-foreground">
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1">
+                          <span className="text-xs tabular-nums text-muted-foreground">
                             {new Date(memo.created_at).toLocaleTimeString("zh-CN", {
                               hour: "2-digit",
                               minute: "2-digit",
                             })}
                           </span>
-                          <div className="organize-touch-visible flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                          <div className="memo-actions organize-touch-visible ml-auto flex max-w-full flex-wrap items-center justify-end gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                             {(() => {
                               const conversion = conversions.get(memo.id);
                               // R11：已关联笔记软删除 → 显示状态（恢复走垃圾箱；不默默当没转换过）
@@ -645,7 +570,7 @@ export function MemosView({ search }: MemosViewProps) {
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="h-7 gap-1 px-2 text-xs"
+                                    className="h-7 gap-1 px-1 text-xs md:px-2"
                                     onClick={() => router.push(`/notes/${conversion.noteId}`)}
                                     title="打开关联笔记"
                                   >
@@ -658,7 +583,7 @@ export function MemosView({ search }: MemosViewProps) {
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  className="h-7 gap-1 px-2 text-xs"
+                                  className="h-7 gap-1 px-1 text-xs md:px-2"
                                   onClick={() => void handleConvert(memo)}
                                   disabled={convertingId === memo.id}
                                   title="转为笔记"

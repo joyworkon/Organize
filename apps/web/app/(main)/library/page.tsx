@@ -1,8 +1,8 @@
 "use client";
 
-// 资料库（阶段 C）：稍后读 + 速记融合后的统一入口。三视图：
+// 资料库（阶段 C）：稍后读 + 速记融合后的统一入口。五个视图：
 //   全部（统一游标列表，双源卡片）/ 稍后读（原阅读库能力）/ 速记（原速记页能力）。
-// 统一输入框在页顶三视图共用；旧 /memos、/inbox 重定向兼容（query 透传）。
+// 统一输入框在页顶各视图共用；旧 /memos、/inbox 重定向兼容（query 透传）。
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRouter } from "next/navigation";
@@ -70,6 +70,7 @@ function LibraryPageInner({ userId }: { userId: string }) {
     [searchParams, router, pathname],
   );
 
+  const [importsOpen, setImportsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const unifiedRef = useRef<UnifiedCaptureHandle>(null);
@@ -144,7 +145,7 @@ function LibraryPageInner({ userId }: { userId: string }) {
             : "搜索资料库（标题 / 正文 / 标签）";
 
   return (
-    <div className="space-y-3 sm:space-y-4">
+    <div className="space-y-2 md:space-y-4">
       <PageHeader
         icon={Library}
         title="资料库"
@@ -158,14 +159,22 @@ function LibraryPageInner({ userId }: { userId: string }) {
         }
       />
 
-      <UnifiedCapture ref={unifiedRef} userId={userId} onCaptured={bumpRefresh} />
+      <UnifiedCapture
+        ref={unifiedRef}
+        userId={userId}
+        onCaptured={bumpRefresh}
+        importsOpen={importsOpen}
+        onToggleImports={() => setImportsOpen((open) => !open)}
+      />
+      {/* 折叠不卸载，拖入文件时仍能接收事件，收起再展开也保留进度与失败重试。 */}
+      <div id="library-imports" hidden={!importsOpen}>
+        <div className="grid min-w-0 gap-2 xl:grid-cols-2">
+          <FileImport onImported={bumpRefresh} onBegin={() => setImportsOpen(true)} compact={view !== "files"} />
+          <MaterialImport onAdded={bumpRefresh} />
+        </div>
+      </div>
 
-      {/* 文件导入面板（阶段 D）：三视图共用；统一输入框拖入的文件也交给它
-          （organize:import-files 事件） */}
-      <FileImport onImported={bumpRefresh} compact={view !== "files"} />
-
-      {/* 视图分段：全部 / 稍后读 / 速记（?view= 双向同步，默认 all） */}
-      <div className="reading-status-tabs flex gap-1 rounded-lg bg-muted p-1 w-fit" role="tablist" aria-label="资料库视图">
+      <div className="flex items-center gap-1 overflow-x-auto border-b md:gap-4" role="tablist" aria-label="资料库视图">
         {viewTabs.map((tab) => (
           <button
             key={tab.value}
@@ -198,10 +207,10 @@ function LibraryPageInner({ userId }: { userId: string }) {
               document.getElementById(`library-tab-${nextView}`)?.focus();
             }}
             className={cn(
-              "min-h-11 px-3 py-1.5 rounded-md text-sm font-medium transition-colors md:min-h-8",
+              "min-h-11 min-w-11 flex-1 whitespace-nowrap border-b-2 px-1 text-sm font-medium transition-colors focus-visible:outline-offset-[-3px] md:min-h-9 md:flex-none",
               view === tab.value
-                ? "bg-background shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
+                ? "border-foreground text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
             {tab.label}
@@ -213,17 +222,13 @@ function LibraryPageInner({ userId }: { userId: string }) {
         {view === "all" ? (
           <UnifiedView search={search} refreshTick={refreshTick} />
         ) : view === "reading" ? (
-          <>
-            {/* AI 物料整理（可选）：不保存原件，生成派生整理稿；文件导入走上方导入面板 */}
-            <MaterialImport onAdded={bumpRefresh} />
-            <ReadingView search={search} refreshTick={refreshTick} registerEscape={registerEscape} />
-          </>
+          <ReadingView search={search} refreshTick={refreshTick} registerEscape={registerEscape} />
         ) : view === "files" ? (
           <FilesView search={search} refreshTick={refreshTick} onImported={bumpRefresh} />
         ) : view === "collections" ? (
           <CollectionsView search={search} collectionId={collectionId} onCollectionIdChange={setCollectionId} />
         ) : (
-          <MemosView search={search} />
+          <MemosView userId={userId} search={search} />
         )}
       </div>
     </div>

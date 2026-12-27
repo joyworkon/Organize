@@ -37,7 +37,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Check, ChevronDown, Loader2 } from "@/components/icons";
+import { Check, ChevronDown, LayoutGrid, Loader2 } from "@/components/icons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -452,7 +452,8 @@ export function AddToCanvasButton({ item }: { item: LibraryItem }) {
     <>
       <button
         type="button"
-        className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
+        className="inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        title="添加到画布"
         aria-label={`把「${item.source_type === "memo" ? (item.excerpt || "").split("\n")[0].trim() || "速记" : item.title || "资料"}」添加到画布`}
         onClick={(e) => {
           e.preventDefault();
@@ -460,7 +461,8 @@ export function AddToCanvasButton({ item }: { item: LibraryItem }) {
           setOpen(true);
         }}
       >
-        添加到画布
+        <LayoutGrid className="h-4 w-4 md:hidden" />
+        <span className="hidden md:inline">添加到画布</span>
       </button>
       <AddToCanvasDialog item={item} open={open} onOpenChange={setOpen} />
     </>

@@ -33,13 +33,14 @@ export function useMemoComposer(userId: string | null, entry: "library" | "main"
 
   // 保存期间可能已续写，另一标签页也可能更新同一份草稿。
   const clearInputIfSame = (submitted: string) => {
-    if (inputRef.current !== submitted) return;
+    if (inputRef.current !== submitted) return false;
     inputRef.current = "";
     setInput("");
     setDraftFailed(false);
     if (userId && loadMemoDraft(browserMemoStorage, userId, entry) === submitted) {
       clearMemoDraft(browserMemoStorage, userId, entry);
     }
+    return true;
   };
 
   const [failed, setFailed] = useState<Attempt | null>(null);
