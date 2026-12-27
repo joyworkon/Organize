@@ -21,15 +21,15 @@ export function nextReadingProgress(
 }
 
 /**
- * ?hl= 深链只在正文容器已挂载（不在 loading）且高亮已加载时才消费；
+ * ?hl= 深链等待正文容器挂载和高亮加载。确认没有正文时，仍可打开摘录清单。
  * 过早消费会导致正文挂载后永远不再定位。返回要定位的高亮 id，或 null（暂不消费）。
  */
 export function readyHighlightDeepLink(
   pendingId: string | null,
-  state: { loading: boolean; hasContainer: boolean; highlightCount: number },
+  state: { loading: boolean; hasContainer: boolean; bodyUnavailable?: boolean; highlightCount: number },
 ): string | null {
   if (!pendingId) return null;
-  if (state.loading || !state.hasContainer || state.highlightCount === 0) return null;
+  if (state.loading || (!state.hasContainer && !state.bodyUnavailable) || state.highlightCount === 0) return null;
   return pendingId;
 }
 

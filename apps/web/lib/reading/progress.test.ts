@@ -31,6 +31,8 @@ describe("readyHighlightDeepLink", () => {
   it("waits until the body is mounted and highlights are loaded", () => {
     expect(readyHighlightDeepLink("h1", { loading: true, hasContainer: false, highlightCount: 1 })).toBeNull();
     expect(readyHighlightDeepLink("h1", { loading: false, hasContainer: false, highlightCount: 1 })).toBeNull();
+    expect(readyHighlightDeepLink("h1", { loading: true, hasContainer: false, bodyUnavailable: true, highlightCount: 1 })).toBeNull();
+    expect(readyHighlightDeepLink("h1", { loading: false, hasContainer: false, bodyUnavailable: true, highlightCount: 1 })).toBe("h1");
     expect(readyHighlightDeepLink("h1", { loading: false, hasContainer: true, highlightCount: 0 })).toBeNull();
     expect(readyHighlightDeepLink("h1", { loading: false, hasContainer: true, highlightCount: 1 })).toBe("h1");
     expect(readyHighlightDeepLink(null, { loading: false, hasContainer: true, highlightCount: 1 })).toBeNull();

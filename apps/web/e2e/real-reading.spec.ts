@@ -78,6 +78,13 @@ test("刷新与笔记回跳保留第二处高亮，重抓删除该段不误标�
   expect(rows).toHaveLength(1);
   expect(rows![0]).toMatchObject({ content: quote, note_id: noteId, id: saved.id });
   expect(rows![0].anchor_offset).toBeLessThan(saved.anchor_offset);
+
+  // 历史摘录回跳到只有链接的条目时，不会再挂载正文，但仍能找回摘录。
+  expect((await client.from("reading_items").update({ content: null }).eq("id", article)).error).toBeNull();
+  await page.goto("/library/" + article + "?hl=" + saved.id);
+  await expect(page.getByText("原文位置待确认").filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(quote, { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "重新定位" })).toHaveCount(0);
 });
 
 test("历史笔记不猜默认，改选与丢入垃圾箱后不覆盖原件", async ({ page }) => {

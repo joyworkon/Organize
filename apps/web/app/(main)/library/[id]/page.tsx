@@ -577,12 +577,13 @@ export default function ReadingDetailPage() {
     const id = readyHighlightDeepLink(deepLinkId, {
       loading,
       hasContainer: !!contentRef.current,
+      bodyUnavailable: bodyKind === "empty" && !editingDigest,
       highlightCount: highlights.length,
     });
     if (!id || item?.id !== itemId || consumedLink.current === id || !highlights.some((h) => h.id === id)) return;
     consumedLink.current = id;
     locateHighlight(id);
-  }, [deepLinkId, highlights, loading, item?.id, itemId, locateHighlight]);
+  }, [bodyKind, deepLinkId, editingDigest, highlights, loading, item?.id, itemId, locateHighlight]);
 
   useEffect(() => {
     setBionicMode(false);
@@ -890,10 +891,10 @@ export default function ReadingDetailPage() {
         highlights={highlights}
         unresolved={unresolved}
         onLocate={locateHighlight}
-        onReanchor={(id) => {
+        onReanchor={canWriteState && bodyKind === "text" && !editingDigest ? (id) => {
           setShowHighlightsPanel(false);
           setReanchorId(id);
-        }}
+        } : undefined}
         references={highlightReferences}
         loadError={highlightsLoadError}
         onRetry={retryLoadHighlights}
