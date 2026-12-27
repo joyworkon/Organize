@@ -33,7 +33,7 @@ export const BACKUP_TABLE_QUERIES: readonly TableQueryConfig[] = [
   {
     table: "notes",
     columns:
-      "id, title, content, reading_item_id, icon, cover_url, cover_position, parent_note_id, full_width, font_family, small_font, page_template, is_pinned, last_edit_by, created_at, updated_at",
+      "id, title, content, reading_item_id, icon, cover_url, cover_position, parent_note_id, full_width, font_family, small_font, page_template, is_pinned, last_edit_by, created_at, updated_at, reading_note_defaults(note_id)",
     userOwned: true,
     order: ["id"],
   },
@@ -274,7 +274,15 @@ export async function fetchBackupData(
           throw new Error(`${config.table} 导出失败: ${result.error.message}`);
         }
         const page = (result.data ?? []) as unknown as BackupRow[];
-        rows.push(...page);
+        if (config.table === "notes") {
+          for (const { reading_note_defaults: relation, ...note } of page) {
+            const entry = Array.isArray(relation) ? relation[0] : relation;
+            const selected = entry && typeof entry === "object" && "note_id" in entry && entry.note_id === note.id;
+            rows.push(selected ? { ...note, is_reading_default: true } : note);
+          }
+        } else {
+          rows.push(...page);
+        }
         if (rows.length > BACKUP_MAX_ROWS_PER_TABLE) {
           throw new Error(
             `${config.table} 超过 ${BACKUP_MAX_ROWS_PER_TABLE} 条，无法生成安全备份`
@@ -333,6 +341,7 @@ export function pruneExportData(data: BackupData): BackupData {
   // 1) 行级悬空可选引用 → null
   kept.notes = data.notes.map((row) => ({
     ...row,
+    ...(row.is_reading_default && !readingIds.has(String(row.reading_item_id)) ? { is_reading_default: false } : {}),
     reading_item_id:
       row.reading_item_id == null || readingIds.has(String(row.reading_item_id))
         ? row.reading_item_id

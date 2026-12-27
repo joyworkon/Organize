@@ -122,7 +122,7 @@ export function prepareRestorePayload(
     // 066 归属列：restore 刻意不搬运（协作上下文状态，跨账号/跨时间恢复后无意义），
     // 置空而不是透传，防止悬空 uuid 流进恢复载荷；下次保存由 RPC 重新落值
     last_edit_by: null,
-    content: rewriteInternalLinks(row.content, maps.notes, maps.reading_items, maps.synced_blocks, maps.db_databases, maps.tasks),
+    content: rewriteInternalLinks(row.content, maps.notes, maps.reading_items, maps.synced_blocks, maps.db_databases, maps.tasks, maps.highlights),
   }));
   data.tags = backup.data.tags.map((row) => withId(row, maps.tags));
   data.item_tags = backup.data.item_tags.map((row) => ({
@@ -166,7 +166,7 @@ export function prepareRestorePayload(
     task_id: remapOptional(row.task_id, maps.tasks),
     reading_item_id: remapOptional(row.reading_item_id, maps.reading_items),
     note_id: remapOptional(row.note_id, maps.notes),
-    content: rewriteInternalLinks(row.content, maps.notes, maps.reading_items, maps.synced_blocks, maps.db_databases, maps.tasks),
+    content: rewriteInternalLinks(row.content, maps.notes, maps.reading_items, maps.synced_blocks, maps.db_databases, maps.tasks, maps.highlights),
   }));
   data.lesson_tags = backup.data.lesson_tags.map((row) => ({
     lesson_id: remap(row.lesson_id, maps.lessons),
@@ -190,7 +190,7 @@ export function prepareRestorePayload(
   data.note_versions = backup.data.note_versions.map((row) => ({
     ...withId(row, maps.note_versions),
     note_id: remap(row.note_id, maps.notes),
-    content: rewriteInternalLinks(row.content, maps.notes, maps.reading_items, maps.synced_blocks, maps.db_databases, maps.tasks),
+    content: rewriteInternalLinks(row.content, maps.notes, maps.reading_items, maps.synced_blocks, maps.db_databases, maps.tasks, maps.highlights),
   }));
   data.note_comment_threads = backup.data.note_comment_threads.map((row) => ({
     ...withId(row, maps.note_comment_threads),
@@ -209,7 +209,8 @@ export function prepareRestorePayload(
       maps.reading_items,
       maps.synced_blocks,
       maps.db_databases,
-      maps.tasks
+      maps.tasks,
+      maps.highlights
     ),
     proposed_block: rewriteInternalLinks(
       row.proposed_block,
@@ -217,7 +218,8 @@ export function prepareRestorePayload(
       maps.reading_items,
       maps.synced_blocks,
       maps.db_databases,
-      maps.tasks
+      maps.tasks,
+      maps.highlights
     ),
   }));
   data.synced_blocks = backup.data.synced_blocks.map((row) => ({
@@ -228,7 +230,8 @@ export function prepareRestorePayload(
       maps.reading_items,
       maps.synced_blocks,
       maps.db_databases,
-      maps.tasks
+      maps.tasks,
+      maps.highlights
     ),
   }));
   data.db_databases = backup.data.db_databases.map((row) => ({
@@ -249,7 +252,8 @@ export function prepareRestorePayload(
       maps.reading_items,
       maps.synced_blocks,
       maps.db_databases,
-      maps.tasks
+      maps.tasks,
+      maps.highlights
     ),
   }));
 
@@ -395,17 +399,23 @@ function rewriteInternalLinks(
   readingIds: Map<string, string>,
   syncedBlockIds?: Map<string, string>,
   databaseIds?: Map<string, string>,
-  taskIds?: Map<string, string>
+  taskIds?: Map<string, string>,
+  highlightIds?: Map<string, string>
 ): unknown {
   if (Array.isArray(value)) {
-    return value.map((entry) => rewriteInternalLinks(entry, noteIds, readingIds, syncedBlockIds, databaseIds, taskIds));
+    return value.map((entry) => rewriteInternalLinks(entry, noteIds, readingIds, syncedBlockIds, databaseIds, taskIds, highlightIds));
   }
   if (!isRecord(value)) return value;
 
   const rewritten: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value)) {
     if (key === "href" && typeof entry === "string") {
-      rewritten[key] = entry.replace(
+      // 读书笔记的摘录链接同时引用文章与高亮，恢复时两端一起重映射。
+      const link = highlightIds && /^\/library\/[0-9a-f-]{36}\?/i.test(entry)
+        ? entry.replace(/([?&]hl=)([0-9a-f-]{36})(?=[&#]|$)/gi, (match, prefix, id) =>
+            highlightIds.has(id) ? prefix + highlightIds.get(id) : match)
+        : entry;
+      rewritten[key] = link.replace(
         /\/(notes|library)\/([0-9a-f-]{36})(?=[/?#]|$)/gi,
         (match, kind: "notes" | "library", oldId: string) => {
           const mapped =
@@ -434,10 +444,10 @@ function rewriteInternalLinks(
         const mapped = taskIds.get(entry);
         rewritten[key] = mapped ?? entry;
       } else {
-        rewritten[key] = rewriteInternalLinks(entry, noteIds, readingIds, syncedBlockIds, databaseIds, taskIds);
+        rewritten[key] = rewriteInternalLinks(entry, noteIds, readingIds, syncedBlockIds, databaseIds, taskIds, highlightIds);
       }
     } else {
-      rewritten[key] = rewriteInternalLinks(entry, noteIds, readingIds, syncedBlockIds, databaseIds, taskIds);
+      rewritten[key] = rewriteInternalLinks(entry, noteIds, readingIds, syncedBlockIds, databaseIds, taskIds, highlightIds);
     }
   }
   return rewritten;

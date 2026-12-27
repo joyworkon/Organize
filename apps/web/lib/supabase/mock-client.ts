@@ -53,6 +53,7 @@ class MockQuery implements PromiseLike<{ data: any; count: number | null; error:
   private orderBy: OrderBy | null = null;
   private payload: any = null;
   private wantCount = false;
+  private withReadingDefault = false;
   private rangeFrom: number | null = null;
   private rangeTo: number | null = null;
   private returnSingle = false;
@@ -109,6 +110,7 @@ class MockQuery implements PromiseLike<{ data: any; count: number | null; error:
     } else {
       this.selectAfterMutate = true;
     }
+    this.withReadingDefault = this.table === "notes" && !!_cols?.includes("reading_note_defaults(");
     if (opts?.count) this.wantCount = true;
     return this;
   }
@@ -230,6 +232,11 @@ class MockQuery implements PromiseLike<{ data: any; count: number | null; error:
     if (this.op === "update") {
       const targets = this.applyFilters(rows);
       targets.forEach((row) => Object.assign(row, this.payload, { updated_at: new Date().toISOString() }));
+      if (this.table === "notes") {
+        const changed = new Set(targets.filter((n) => n.deleted_at || !n.reading_item_id || n.user_id !== MOCK_USER.id).map((n) => n.id));
+        mockDb.reading_note_defaults = (mockDb.reading_note_defaults || []).filter((d) => !changed.has(d.note_id)
+          && !targets.some((n) => n.id === d.note_id && n.reading_item_id !== d.reading_item_id));
+      }
       const data = this.returnSingle ? targets[0] ?? null : targets;
       return { data: this.selectAfterMutate || this.returnSingle ? data : null, count: null, error: null };
     }
@@ -237,6 +244,11 @@ class MockQuery implements PromiseLike<{ data: any; count: number | null; error:
     if (this.op === "delete") {
       const targets = new Set(this.applyFilters(rows));
       mockDb[this.table] = rows.filter((r) => !targets.has(r));
+      if (this.table === "notes" || this.table === "reading_items") {
+        const column = this.table === "notes" ? "note_id" : "reading_item_id";
+        const removed = new Set([...targets].map((r) => r.id));
+        mockDb.reading_note_defaults = (mockDb.reading_note_defaults || []).filter((d) => !removed.has(d[column]));
+      }
       return { data: null, count: null, error: null };
     }
 
@@ -255,6 +267,10 @@ class MockQuery implements PromiseLike<{ data: any; count: number | null; error:
     const count = result.length;
     if (this.rangeFrom !== null && this.rangeTo !== null) {
       result = result.slice(this.rangeFrom, this.rangeTo + 1);
+    }
+    if (this.withReadingDefault) {
+      const defaults = new Set((mockDb.reading_note_defaults || []).filter((d) => d.user_id === MOCK_USER.id).map((d) => d.note_id));
+      result = result.map((row) => ({ ...row, reading_note_defaults: defaults.has(row.id) ? { note_id: row.id } : null }));
     }
     if (this.returnSingle) {
       return { data: result[0] ?? null, count: null, error: null };
@@ -680,6 +696,39 @@ function convertMemoToNote(args: Record<string, any>) {
   return { data: { status: "created", note_id: noteId }, error: null };
 }
 
+function chooseReadingNote(args: Record<string, any>) {
+  const me = MOCK_USER.id;
+  const article = args.p_reading_item_id;
+  const fail = (message: string) => ({ data: null, error: { message } });
+  if (!mockDb.reading_items.some((row) => row.id === article && row.user_id === me && !row.deleted_at)) {
+    return fail("文章已删除或不可访问");
+  }
+  const defaults = mockDb.reading_note_defaults ??= [];
+  const existing = defaults.find((d) => d.user_id === me && d.reading_item_id === article);
+  const current = existing?.note_id ?? null;
+  let target = args.p_note_id;
+  if (current && (!target || current === target)) return { data: current, error: null };
+  if (current !== (args.p_previous_note_id ?? null)) return fail("默认笔记已变化，请重新选择");
+  if (target) {
+    if (!mockDb.notes.some((n) => n.id === target && n.user_id === me && n.reading_item_id === article && !n.deleted_at)) {
+      return fail("请选择自己在本文下的有效笔记");
+    }
+  } else {
+    if (!args.p_title?.trim() || args.p_content?.type !== "doc" || !Array.isArray(args.p_content.content)) {
+      return fail("缺少读书笔记初稿");
+    }
+    target = genId("notes");
+    const now = new Date().toISOString();
+    mockDb.notes.push({
+      id: target, reading_item_id: article, title: args.p_title, user_id: me, content: args.p_content,
+      created_at: now, updated_at: now, content_revision: 0, deleted_at: null,
+    });
+  }
+  if (existing) existing.note_id = target;
+  else defaults.push({ user_id: me, reading_item_id: article, note_id: target });
+  return { data: target, error: null };
+}
+
 function convertHighlightReference(args: Record<string, any>) {
   const highlight = (mockDb.highlights || []).find(
     (row) => row.id === args.p_highlight_id && row.user_id === MOCK_USER.id
@@ -902,6 +951,7 @@ export function createMockClient(): any {
       if (name === "mutate_trash" && args?.p_resource_type === "task") return mutateTaskTrash(args);
       if (name === "add_task_dependency") return addTaskDependency(args);
       if (name === "remove_task_dependency") return removeTaskDependency(args);
+      if (name === "choose_reading_note") return chooseReadingNote(args);
       if (name === "convert_highlight_reference") return convertHighlightReference(args);
       if (name === "convert_memo_to_note") return convertMemoToNote(args);
       if (name === "get_highlight_reference_states") return getHighlightReferenceStates(args);

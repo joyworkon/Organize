@@ -18,15 +18,16 @@ const HIGHLIGHT_COLORS: { color: HighlightColor; bg: string }[] = [
 
 interface HighlightMenuProps {
   children: React.ReactNode;
+  allowHighlight: boolean;
   onCreateHighlight: (
     selection: HighlightSelection,
     color: HighlightColor,
-    targetType?: "note" | "task"
+    targetType?: "note" | "task" | "summary"
   ) => Promise<void>;
   onReanchor?: (selection: HighlightSelection) => Promise<void>;
 }
 
-export function HighlightMenu({ children, onCreateHighlight, onReanchor }: HighlightMenuProps) {
+export function HighlightMenu({ children, allowHighlight, onCreateHighlight, onReanchor }: HighlightMenuProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [snapshot, setSnapshot] = useState<{ text: string; range: Range } | null>(null);
@@ -101,7 +102,7 @@ export function HighlightMenu({ children, onCreateHighlight, onReanchor }: Highl
     };
   }, [updateMenuPosition]);
 
-  const applyHighlight = (color: HighlightColor, targetType?: "note" | "task") => {
+  const applyHighlight = (color: HighlightColor, targetType?: "note" | "task" | "summary") => {
     if (!snapshot) return;
     const root = containerRef.current?.querySelector<HTMLElement>(".reader-content");
     const selection = root && captureHighlight(root, snapshot.range, snapshot.text);
@@ -137,7 +138,9 @@ export function HighlightMenu({ children, onCreateHighlight, onReanchor }: Highl
           onMouseDown={(e) => e.preventDefault()}
           className="fixed z-[60] flex flex-col items-center rounded-xl border bg-popover p-1 shadow-lg sm:flex-row"
         >
-          {onReanchor ? (
+          {!allowHighlight ? (
+            <button type="button" className="min-h-11 px-3 text-sm" onClick={handleCopy}>复制</button>
+          ) : onReanchor ? (
             <button type="button" className="min-h-11 px-3 text-sm hover:bg-accent" onClick={() => applyHighlight("yellow")}>
               确认新位置
             </button>
@@ -151,7 +154,15 @@ export function HighlightMenu({ children, onCreateHighlight, onReanchor }: Highl
                 ))}
               </div>
               <div className="flex border-t sm:border-l sm:border-t-0">
-                <button type="button" onClick={() => applyHighlight("yellow", "note")} className={button} title="转为笔记">
+                <button
+                  type="button"
+                  onClick={() => applyHighlight("yellow", "summary")}
+                  className="min-h-11 rounded-md px-2 text-sm hover:bg-accent sm:min-h-8"
+                  title="加入读书笔记"
+                >
+                  读书笔记
+                </button>
+                <button type="button" onClick={() => applyHighlight("yellow", "note")} className={button} title="另建独立笔记">
                   <StickyNote className="h-4 w-4" />
                 </button>
                 <button type="button" onClick={() => applyHighlight("yellow", "task")} className={button} title="转为任务">

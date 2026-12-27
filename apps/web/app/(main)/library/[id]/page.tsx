@@ -11,7 +11,8 @@ import { appEvents } from "@/lib/plugin/events";
 import { setCurrentReadingItem } from "@/lib/plugin/current-context";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { buildReadingNoteContent, readingNoteTitle } from "@/lib/reading/reading-note";
+import { useReadingNotes } from "@/components/reading/reading-note-actions";
+import { fetchArticleHighlights } from "@/lib/reading/reading-note-choices";
 import { StatusBadge } from "@/components/reading/status-badge";
 import { TocMinimap } from "@/components/toc/toc-minimap";
 import { HighlightMenu } from "@/components/reading/highlight-menu";
@@ -46,11 +47,11 @@ import { resolveResourceRole } from "@/lib/share/resource-role-load";
 import { prepareReadingContent } from "@/lib/reading-images";
 import type { HighlightReferenceState } from "@/lib/reading/highlight-references";
 import { renderHighlights, samePassage, type HighlightSelection } from "@/lib/reading/highlight-anchor";
+import { restoreReadingScroll } from "@/lib/reading/restore-scroll";
 import { focusHighlight } from "@/lib/reading/highlight-locate";
 import { nextHighlightsAfterLoad } from "@/lib/reading/highlights-load";
 import { nextHighlightReferencesAfterLoad } from "@/lib/reading/highlight-references-load";
 import { nextOtherItemsAfterLoad } from "@/lib/reading/other-items-load";
-import { nextReadingNoteIdAfterLookup } from "@/lib/reading/reading-note-lookup-load";
 import { canWriteReadingState, findHighlightMarks, nextReadingProgress, readyHighlightDeepLink } from "@/lib/reading/progress";
 
 interface RecommendedItem {
@@ -141,16 +142,11 @@ export default function ReadingDetailPage() {
   const consumedLink = useRef<string | null>(null);
   const locatedHighlight = useRef(false);
   const [isConvertingToNote, setIsConvertingToNote] = useState(false);
-  // 「读 → 记 → 复盘」闭环：本文关联的读书笔记（有则直接打开，无则一键创建）
-  const [readingNoteId, setReadingNoteId] = useState<string | null>(null);
-  const readingNoteIdRef = useRef<string | null>(null);
-  const [readingNoteLookupLoadError, setReadingNoteLookupLoadError] = useState<string | null>(null);
-  const [readingNoteLookupAttempt, setReadingNoteLookupAttempt] = useState(0);
-  const [isCreatingReadingNote, setIsCreatingReadingNote] = useState(false);
   const [isRefetching, setIsRefetching] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
 
   const [item, setItem] = useState<ReadingItem | null>(null);
+  const readingNotes = useReadingNotes(supabase, item, itemId);
   const isDigest = Boolean(item?.url && isDigestUrl(item.url));
   const [loading, setLoading] = useState(true);
   const [bionicMode, setBionicMode] = useState(false);
@@ -261,6 +257,7 @@ export default function ReadingDetailPage() {
   const [canWriteState, setCanWriteState] = useState(false);
   useEffect(() => {
     let active = true;
+    let cancelRestore: (() => void) | undefined;
     // 切换到另一篇（如「下一篇推荐」）时先清空旧条目，避免旧正文/进度串到新条目
     setLoading(true);
     setLoadError(false);
@@ -309,28 +306,9 @@ export default function ReadingDetailPage() {
           if (active && !statusError) setItem((prev) => prev ? { ...prev, reading_status: "reading" } : null);
         }
 
-        if (data.reading_progress && data.reading_progress > 0.01
+        if (active && data.reading_progress && data.reading_progress > 0.01
           && !new URLSearchParams(window.location.search).get("hl")) {
-          const restoreScroll = () => {
-            if (!active || locatedHighlight.current) return;
-            const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-            if (docHeight > 0) {
-              const targetY = docHeight * data.reading_progress;
-              window.scrollTo({ top: targetY, behavior: "auto" });
-            }
-          };
-          requestAnimationFrame(() => requestAnimationFrame(restoreScroll));
-          const earlyTimer = setTimeout(restoreScroll, 600);
-          const cleanup = () => {
-            clearTimeout(earlyTimer);
-            window.removeEventListener("load", onLoad);
-          };
-          const onLoad = () => {
-            restoreScroll();
-            cleanup();
-          };
-          window.addEventListener("load", onLoad);
-          setTimeout(cleanup, 5000);
+          cancelRestore = restoreReadingScroll(data.reading_progress, () => locatedHighlight.current);
         }
       }
       if (active) setLoading(false);
@@ -338,6 +316,7 @@ export default function ReadingDetailPage() {
     void loadItem();
     return () => {
       active = false;
+      cancelRestore?.();
       invalidateHighlightRequests();
     };
   }, [itemId, supabase, loadAttempt, invalidateHighlightRequests]);
@@ -392,22 +371,16 @@ export default function ReadingDetailPage() {
     let active = true;
     async function loadHighlights() {
       const previous = highlightsRef.current;
-      const { data, error } = await supabase
-        .from("highlights")
-        .select("*")
-        .eq("reading_item_id", itemId)
-        .order("created_at", { ascending: false });
+      const plan = await fetchArticleHighlights(supabase, itemId).then(
+        (rows) => nextHighlightsAfterLoad<Highlight>({ previous, ok: true, highlights: rows }),
+        () => nextHighlightsAfterLoad<Highlight>({ previous, ok: false }),
+      );
       if (!active) return;
       // 加载期间写入了新高亮，再读一次，不能用较旧的列表覆盖写入结果。
       if (previous !== highlightsRef.current) {
         retryLoadHighlights();
         return;
       }
-      const plan = nextHighlightsAfterLoad<Highlight>(
-        error || !data
-          ? { previous: highlightsRef.current, ok: false, error }
-          : { previous: highlightsRef.current, ok: true, highlights: data as Highlight[] }
-      );
       setHighlights(plan.highlights);
       setHighlightsLoadError(plan.loadError);
       if (plan.loadError === null) {
@@ -753,24 +726,8 @@ export default function ReadingDetailPage() {
     }
   }, [fullWidth, itemId, supabase]);
 
-  /** 两个笔记入口共用的互斥锁：防止同时点两个入口各建一篇 */
+  // 全文始终单独创建，不查找或覆盖读书笔记及摘录副本。
   const noteLockRef = useRef(false);
-  const findExistingReadingNote = useCallback(async (): Promise<
-    | { ok: true; noteId: string | null }
-    | { ok: false; error?: { message?: string } | null }
-  > => {
-    const { data, error } = await supabase
-      .from("notes")
-      .select("id")
-      .eq("reading_item_id", itemId)
-      .is("deleted_at", null)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-    if (error) return { ok: false, error };
-    return { ok: true, noteId: data?.id ?? null };
-  }, [itemId, supabase]);
-
   const handleConvertToNote = useCallback(async () => {
     if (!item || isConvertingToNote || noteLockRef.current) return;
     noteLockRef.current = true;
@@ -781,31 +738,14 @@ export default function ReadingDetailPage() {
         toast({ title: "请先登录", variant: "destructive" });
         return;
       }
-      // 同一篇文章只关联一篇笔记：「转为笔记」与「读书笔记」共用，已有则直接打开
-      const existing = await findExistingReadingNote();
-      if (!existing.ok) {
-        const plan = nextReadingNoteIdAfterLookup({
-          previous: readingNoteIdRef.current,
-          ok: false,
-          error: existing.error,
-        });
-        setReadingNoteLookupLoadError(plan.loadError);
-        toast({ title: plan.loadError, variant: "destructive" });
-        return;
-      }
-      readingNoteIdRef.current = existing.noteId;
-      setReadingNoteId(existing.noteId);
-      setReadingNoteLookupLoadError(null);
-      if (existing.noteId) {
-        toast({ title: "这篇文章已有关联笔记，已为你打开" });
-        router.push(`/notes/${existing.noteId}`);
-        return;
-      }
       toast({ title: "正在创建笔记..." });
 
       const title = item.title || "无标题笔记";
       const paragraphs = htmlToTextParagraphs(item.content || "");
-      const limitedParagraphs = paragraphs.slice(0, 50);
+      if (paragraphs.length > 50 || !paragraphs.length) {
+        toast({ title: paragraphs.length ? "正文超出当前导入范围，未创建笔记" : "暂无可导入正文", variant: "destructive" });
+        return;
+      }
 
       const content: JSONContent = {
         type: "doc",
@@ -827,7 +767,7 @@ export default function ReadingDetailPage() {
             ]
           },
           { type: "paragraph" },
-          ...limitedParagraphs.map(p => ({
+          ...paragraphs.map(p => ({
             type: "paragraph" as const,
             content: p.trim() ? [{ type: "text" as const, text: p.trim() }] : undefined
           })).filter(n => n.content),
@@ -883,8 +823,6 @@ export default function ReadingDetailPage() {
         return;
       }
 
-      readingNoteIdRef.current = data.id;
-      setReadingNoteId(data.id);
       toast({ title: "笔记创建成功" });
       router.push(`/notes/${data.id}`);
     } catch {
@@ -893,100 +831,7 @@ export default function ReadingDetailPage() {
       noteLockRef.current = false;
       setIsConvertingToNote(false);
     }
-  }, [highlights, item, itemId, supabase, router, isConvertingToNote, findExistingReadingNote]);
-
-  useEffect(() => {
-    readingNoteIdRef.current = null;
-    setReadingNoteId(null);
-    setReadingNoteLookupLoadError(null);
-  }, [itemId]);
-
-  const retryReadingNoteLookup = useCallback(() => {
-    setReadingNoteLookupAttempt((attempt) => attempt + 1);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    void supabase
-      .from("notes")
-      .select("id")
-      .eq("reading_item_id", itemId)
-      .is("deleted_at", null)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (!active) return;
-        const plan = nextReadingNoteIdAfterLookup(
-          error
-            ? { previous: readingNoteIdRef.current, ok: false, error }
-            : { previous: readingNoteIdRef.current, ok: true, noteId: data?.id ?? null }
-        );
-        if (plan.loadError === null) {
-          readingNoteIdRef.current = plan.noteId;
-        }
-        setReadingNoteId(plan.noteId);
-        setReadingNoteLookupLoadError(plan.loadError);
-      });
-    return () => {
-      active = false;
-    };
-  }, [itemId, supabase, readingNoteLookupAttempt]);
-
-  const handleReadingNote = useCallback(async () => {
-    if (!item || isCreatingReadingNote || noteLockRef.current) return;
-    if (readingNoteId) {
-      router.push(`/notes/${readingNoteId}`);
-      return;
-    }
-    noteLockRef.current = true;
-    setIsCreatingReadingNote(true);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.user) {
-        toast({ title: "请先登录", variant: "destructive" });
-        return;
-      }
-      // 初次查询可能还没回来，或另一入口刚建过：落库前再查一次
-      const existing = await findExistingReadingNote();
-      if (!existing.ok) {
-        const plan = nextReadingNoteIdAfterLookup({
-          previous: readingNoteIdRef.current,
-          ok: false,
-          error: existing.error,
-        });
-        setReadingNoteLookupLoadError(plan.loadError);
-        toast({ title: plan.loadError, variant: "destructive" });
-        return;
-      }
-      readingNoteIdRef.current = existing.noteId;
-      setReadingNoteId(existing.noteId);
-      setReadingNoteLookupLoadError(null);
-      if (existing.noteId) {
-        router.push(`/notes/${existing.noteId}`);
-        return;
-      }
-      const content = buildReadingNoteContent(
-        { id: item.id, title: item.title, url: item.url, isInternal: isInternalUrn(item.url) },
-        [...highlights].reverse().map((h) => ({ content: h.content, note: h.note }))
-      );
-      const { data, error } = await supabase
-        .from("notes")
-        .insert({ title: readingNoteTitle(item), content, user_id: session.user.id, reading_item_id: itemId })
-        .select("id")
-        .single();
-      if (error || !data) {
-        toast({ title: "创建读书笔记失败，请重试", variant: "destructive" });
-        return;
-      }
-      readingNoteIdRef.current = data.id;
-      setReadingNoteId(data.id);
-      router.push(`/notes/${data.id}`);
-    } finally {
-      noteLockRef.current = false;
-      setIsCreatingReadingNote(false);
-    }
-  }, [highlights, isCreatingReadingNote, item, itemId, readingNoteId, router, supabase, findExistingReadingNote]);
+  }, [highlights, item, itemId, supabase, router, isConvertingToNote]);
 
   // 抓取失败（只存了链接）的条目：在阅读页直接重新抓取，而不是只显示「无法提取正文内容」
   const handleRefetch = useCallback(async () => {
@@ -1066,7 +911,7 @@ export default function ReadingDetailPage() {
   const handleCreateHighlight = useCallback(async (
     selection: HighlightSelection,
     color: HighlightColor,
-    targetType?: "note" | "task"
+    targetType?: "note" | "task" | "summary"
   ) => {
     const generation = articleGeneration.current;
     let created: Highlight;
@@ -1090,9 +935,10 @@ export default function ReadingDetailPage() {
       return;
     }
     changeHighlights((prev) => [created, ...prev.filter((h) => h.id !== created.id)]);
-    if (targetType) await handleConvertHighlight(created.id, targetType, true);
+    if (targetType === "summary") await readingNotes.open();
+    else if (targetType) await handleConvertHighlight(created.id, targetType, true);
     else toast({ title: "高亮已添加" });
-  }, [changeHighlights, handleConvertHighlight, itemId, supabase]);
+  }, [changeHighlights, handleConvertHighlight, itemId, supabase, readingNotes]);
 
   const handleReanchor = useCallback(async (selection: HighlightSelection) => {
     if (!reanchor) return;
@@ -1231,6 +1077,10 @@ export default function ReadingDetailPage() {
         onRetry={retryLoadHighlights}
         referencesLoadError={highlightReferencesLoadError}
         onRetryReferences={retryLoadHighlightReferences}
+        onReadNote={() => {
+          setShowHighlightsPanel(false);
+          void readingNotes.open();
+        }}
         onDelete={handleDeleteHighlight}
         onConvert={(id, targetType) => handleConvertHighlight(id, targetType)}
         onOpenReference={(targetType, id) =>
@@ -1277,7 +1127,8 @@ export default function ReadingDetailPage() {
               size="sm"
               className={`gap-1 sm:gap-1.5 ${showHighlightsPanel ? "bg-card text-primary shadow-xs hover:bg-card dark:bg-accent dark:hover:bg-accent" : ""}`}
               onClick={() => setShowHighlightsPanel(!showHighlightsPanel)}
-              title="高亮"
+              disabled={!canWriteState}
+              title={canWriteState ? "高亮" : "只读来源不支持划线"}
             >
               <Highlighter className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">高亮</span>
@@ -1315,6 +1166,9 @@ export default function ReadingDetailPage() {
                   {fullWidth ? "恢复默认宽度" : "全宽阅读"}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => void readingNotes.manage()}>
+                  <PenLine className="mr-2 h-4 w-4" />本文的笔记
+                </DropdownMenuItem>
                 <DropdownMenuItem disabled={isConvertingToNote} onSelect={() => void handleConvertToNote()}>
                   {isConvertingToNote ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -1341,7 +1195,10 @@ export default function ReadingDetailPage() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="阅读工具"><MoreHorizontal className="h-5 w-5" /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="mobile-reading-menu w-60">
-                <DropdownMenuItem onSelect={() => setShowHighlightsPanel(true)}><Highlighter className="mr-2 h-4 w-4" />高亮与摘记{highlights.length ? ` · ${highlights.length}` : ""}</DropdownMenuItem>
+                <DropdownMenuItem disabled={!canWriteState} onSelect={() => setShowHighlightsPanel(true)}><Highlighter className="mr-2 h-4 w-4" />{canWriteState ? "高亮与摘记" : "只读来源不支持划线"}{highlights.length ? ` · ${highlights.length}` : ""}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void readingNotes.manage()}>
+                  <PenLine className="mr-2 h-4 w-4" />本文的笔记
+                </DropdownMenuItem>
                 <DropdownMenuItem disabled={isConvertingToNote} onSelect={() => void handleConvertToNote()}><FileText className="mr-2 h-4 w-4" />全文转为笔记</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setShareDialogOpen(true)}><Share2 className="mr-2 h-4 w-4" />分享文章</DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -1467,7 +1324,7 @@ export default function ReadingDetailPage() {
                 </span>
               </div>
             )}
-            <HighlightMenu onCreateHighlight={handleCreateHighlight} onReanchor={reanchor ? handleReanchor : undefined}>
+            <HighlightMenu allowHighlight={canWriteState && Boolean(renderedContent)} onCreateHighlight={handleCreateHighlight} onReanchor={reanchor ? handleReanchor : undefined}>
               <div
                 ref={attachContent}
                 className="reader-content"
@@ -1568,30 +1425,7 @@ export default function ReadingDetailPage() {
                 标记已读
               </Button>
             )}
-            {readingNoteLookupLoadError && (
-              <div role="alert" className="flex items-center gap-1 text-xs text-destructive">
-                <span>{readingNoteLookupLoadError}</span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="px-2 text-destructive hover:text-destructive"
-                  onClick={retryReadingNoteLookup}
-                >
-                  重试
-                </Button>
-              </div>
-            )}
-            {(!readingNoteLookupLoadError || readingNoteId) && (
-              <Button size="sm" disabled={isCreatingReadingNote} onClick={() => void handleReadingNote()}>
-                {isCreatingReadingNote ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <PenLine className="mr-1.5 h-3.5 w-3.5" />
-                )}
-                {readingNoteId ? "打开读书笔记" : "写读书笔记"}
-              </Button>
-            )}
+            {readingNotes.actions}
           </div>
         </div>
       </div>
@@ -1639,7 +1473,7 @@ export default function ReadingDetailPage() {
                 )}
               </div>
             </header>
-            <HighlightMenu onCreateHighlight={handleCreateHighlight} onReanchor={reanchor ? handleReanchor : undefined}>
+            <HighlightMenu allowHighlight={canWriteState && Boolean(renderedContent)} onCreateHighlight={handleCreateHighlight} onReanchor={reanchor ? handleReanchor : undefined}>
               <div
                 ref={focusContentRef}
                 className="reader-content"
