@@ -1,4 +1,4 @@
-import { JSONContent } from "@tiptap/core";
+import type { JSONContent } from "@tiptap/core";
 
 export function textToTiptap(paragraphs: string[]): JSONContent {
   return {
@@ -13,31 +13,36 @@ export function textToTiptap(paragraphs: string[]): JSONContent {
   };
 }
 
+/** 只在浏览器展开正文。template 保持导入片段惰性，按文本节点遍历一次，避免嵌套块重复。 */
 export function htmlToTextParagraphs(html: string): string[] {
-  if (typeof window === 'undefined') {
-    return html
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<\/(p|div|h[1-6]|li|blockquote)>/gi, '\n')
-      .replace(/<[^>]+>/g, '')
-      .replace(/&nbsp;/g, ' ')
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .split(/\n{2,}|\n/)
-      .map(s => s.trim())
-      .filter(Boolean);
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const rows: string[] = [];
+  let text = "";
+  let preDepth = 0;
+  function flush() {
+    for (const line of preDepth ? [text] : text.split(/\r?\n/)) {
+      // 只跳过纯占位段。正文中的连接符、预格式化文本中的空行和缩进原样保留。
+      if (/[^\s\u200b-\u200f\u2060]/.test(line)) rows.push(preDepth ? line : line.trim());
+    }
+    text = "";
   }
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  const paragraphs: string[] = [];
-  const blocks = doc.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote, div');
-  blocks.forEach(el => {
-    const text = el.textContent?.trim();
-    if (text) paragraphs.push(text);
-  });
-  if (paragraphs.length === 0) {
-    const allText = doc.body.textContent?.trim() || '';
-    return allText.split(/\n+/).map(s => s.trim()).filter(Boolean);
+  function visit(node: Node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      text += node.textContent;
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const name = node.nodeName;
+    if (/^(HEAD|TITLE|STYLE|SCRIPT|NOSCRIPT|TEMPLATE)$/.test(name)) return;
+    const boundary = /^(P|BR|DIV|SECTION|ARTICLE|ADDRESS|MAIN|HEADER|FOOTER|ASIDE|HR|H[1-6]|LI|UL|OL|BLOCKQUOTE|FIGURE|FIGCAPTION|PRE|DT|DD|TR|TD|TH|CAPTION)$/.test(name);
+    if (boundary) flush();
+    if (name === "PRE") preDepth++;
+    node.childNodes.forEach(visit);
+    if (boundary) flush();
+    if (name === "PRE") preDepth--;
   }
-  return paragraphs;
+  template.content.childNodes.forEach(visit);
+  flush();
+  return rows;
 }

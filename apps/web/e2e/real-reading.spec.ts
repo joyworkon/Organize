@@ -184,3 +184,93 @@ test("先摘录再建汇总，新增同句仅追加一次，保存和刷新保�
   await expect(original).toHaveAttribute("data-highlight-id", new URL(page.url()).searchParams.get("hl")!);
   await expect(original).toBeInViewport();
 });
+
+test("导入 60 段保留全文，分篇写入失败可重试，丢回执后只生成一组", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 920 });
+  const { client, article } = await setup(page);
+  async function openImport() {
+    await page.getByRole("button", { name: "更多阅读工具" }).click();
+    await page.getByRole("menuitem", { name: "导入全文" }).click();
+  }
+  const dialog = page.getByRole("dialog");
+  await openImport();
+  await expect(dialog).toContainText("example.com · 正文 60 段");
+  await dialog.getByRole("button", { name: "确认导入" }).click();
+  await page.waitForURL(/\/notes\/[^/?#]+/);
+  const first = new URL(page.url()).pathname.split("/").pop()!;
+  const editor = page.locator(".tiptap.organize-editor");
+  for (const index of [0, 50, 59]) await expect(editor).toContainText(lines[index], { timeout: 30_000 });
+
+  const longer = [...lines, ...Array.from({ length: 951 }, (_, i) => "补充段落" + (i + 1))];
+  const content = "<div>" + longer.map((text) => "<p>" + text + "</p>").join("") + "</div>";
+  expect((await client.from("reading_items").update({ content }).eq("id", article)).error).toBeNull();
+  await page.goto("/library/" + article);
+  await openImport();
+  await expect(dialog).toContainText("正文 1011 段");
+  await expect(dialog).toContainText("分为 2 篇笔记");
+  const attempts: string[][] = [];
+  await page.route("**/rest/v1/notes?*", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    attempts.push(route.request().postDataJSON().map((row: { id: string }) => row.id));
+    if (attempts.length === 1) return route.fulfill({ status: 503, json: { message: "模拟离线" } });
+    await route.fetch();
+    await route.abort("failed");
+  });
+  await dialog.getByRole("button", { name: "分篇导入" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("无法确认");
+  const notes = () => client.from("notes").select("id,content").eq("reading_item_id", article);
+  expect((await notes()).data).toHaveLength(1);
+  await dialog.getByRole("button", { name: "重试导入" }).click();
+  await page.waitForURL(/\/notes\/[^/?#]+/);
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0]).toHaveLength(2);
+  expect(attempts[0]).toEqual(attempts[1]);
+  const rows = (await notes()).data!;
+  expect(rows).toHaveLength(3);
+  function read(id: string) {
+    return rows.find((row) => row.id === id)!.content.content.slice(1)
+      .map((block: { content: { text: string }[] }) => block.content[0].text);
+  }
+  expect(read(first)).toEqual(lines);
+  expect(attempts[0].flatMap(read)).toEqual(longer);
+  expect((await client.from("reading_items").select("content").eq("id", article).single()).data?.content).toBe(content);
+  expect((await client.from("reading_note_defaults").select("note_id")).data).toEqual([]);
+  const next = editor.getByRole("link", { name: "下一篇" });
+  await expect(next).toHaveAttribute("href", "/notes/" + attempts[0][1], { timeout: 30_000 });
+  await next.click({ modifiers: ["ControlOrMeta"] });
+  await page.waitForURL("**/notes/" + attempts[0][1]);
+  await expect(editor).toContainText(longer.at(-1)!, { timeout: 30_000 });
+});
+
+test("附带批注的全文副本保留原句链接，不替换默认读书笔记", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { client, article, userId } = await setup(page);
+  const original = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "个人想法" }] }] };
+  const chosen = await client.rpc("choose_reading_note", {
+    p_reading_item_id: article, p_title: "我的读书笔记", p_content: original,
+  });
+  expect(chosen.error).toBeNull();
+  const highlight = randomUUID();
+  expect((await client.from("highlights").insert({
+    user_id: userId, id: highlight, reading_item_id: article, content: "第51段", color: "yellow", note: "标记位置",
+  })).error).toBeNull();
+  await page.reload();
+  await expect(page.locator(".reader-content mark")).toHaveCount(1);
+  await page.getByRole("button", { name: "阅读工具", exact: true }).click();
+  await page.getByRole("menuitem", { name: "导入全文" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "确认导入" }).evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
+  await page.waitForURL(/\/notes\/[^/?#]+/);
+  const editor = page.locator(".tiptap.organize-editor");
+  await expect(editor).toContainText("批注：标记位置", { timeout: 30_000 });
+  await expect(editor.getByRole("link", { name: "回到原句" })).toHaveAttribute("href", "/library/" + article + "?hl=" + highlight);
+  const rows = (await client.from("notes").select("id,content").eq("reading_item_id", article)).data!;
+  expect(rows).toHaveLength(2);
+  expect(rows.find((row) => row.id === chosen.data)?.content).toEqual(original);
+  expect((await client.from("reading_note_defaults").select("note_id")).data).toEqual([{ note_id: chosen.data }]);
+});

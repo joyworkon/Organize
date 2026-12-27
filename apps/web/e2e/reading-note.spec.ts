@@ -42,3 +42,31 @@ test("手机先写读书笔记，再建独立摘录，改选入口保留原笔�
   await page.getByRole("button", { name: "打开读书笔记" }).click();
   await page.waitForURL("**" + standalone);
 });
+
+test("手机导入全文保留第 51 段和末段，取消时不建笔记", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem("organize:onboarded", "1"));
+  await page.goto("/library");
+  const input = page.getByLabel("资料库统一输入");
+  await input.fill([title, ...lines].join("\n\n"));
+  await input.press("Enter");
+  await page.getByRole("heading", { name: title, exact: true }).first().click();
+  await expect(page.locator(".reader-content p").filter({ hasText: quote })).toHaveCount(2);
+  const article = new URL(page.url()).pathname;
+  async function openImport() {
+    await page.getByRole("button", { name: "阅读工具", exact: true }).click();
+    await page.getByRole("menuitem", { name: "导入全文" }).click();
+  }
+  const dialog = page.getByRole("dialog");
+  await openImport();
+  await expect(dialog).toContainText("将生成 1 篇笔记");
+  await dialog.getByRole("button", { name: "取消" }).click();
+  await expect(page.getByRole("button", { name: "写读书笔记" })).toBeVisible();
+  await openImport();
+  await dialog.getByRole("button", { name: "确认导入" }).click();
+  await page.waitForURL(/\/notes\/[^/?#]+/);
+  const editor = page.locator(".tiptap.organize-editor");
+  await expect(editor.locator('a[href="' + article + '"]')).toBeVisible();
+  for (const index of [0, 50, 59]) await expect(editor).toContainText(lines[index]);
+  await expect(editor).not.toContainText("urn:organize");
+});
