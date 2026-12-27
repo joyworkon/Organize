@@ -11,7 +11,7 @@ import { createNewNote, describeCreateNoteResult } from "@/lib/notes/create-note
 import { createQuickTask } from "@/lib/tasks/quick-create";
 import { quickAddDueDate } from "@/lib/tasks/workspace";
 import { enqueueMemoCreate, makeMemoCreateOp } from "@/lib/offline/memo-queue";
-import { loadMemoDraft, saveMemoDraft, clearMemoDraft } from "@/lib/memos/draft";
+import { browserMemoStorage, loadMemoDraft, saveMemoDraft, clearMemoDraft } from "@/lib/memos/draft";
 import { emitDataChanged } from "@/lib/desktop/notch";
 import { collectReadingItem, collectResultToast } from "@/lib/reading/collect";
 import { isImeComposing } from "@/lib/input/submit-guard";
@@ -50,7 +50,7 @@ export function QuickAdd() {
     void supabase.auth.getSession().then(({ data: { session } }) => {
       if (!active || !session?.user) return;
       userIdRef.current = session.user.id;
-      setDrafts((current) => Object.fromEntries(Object.entries(current).map(([key, value]) => [key, value || loadMemoDraft(localStorage, session.user.id, `quick-add:${key}`)])) as typeof emptyDrafts);
+      setDrafts((current) => Object.fromEntries(Object.entries(current).map(([key, value]) => [key, value || loadMemoDraft(browserMemoStorage, session.user.id, `quick-add:${key}`)])) as typeof emptyDrafts);
     });
     return () => { active = false; };
   }, [supabase]);
@@ -131,7 +131,7 @@ export function QuickAdd() {
   const updateDraft = (value: string) => {
     const key = mode === "menu" ? "auto" : mode;
     setDrafts((previous) => ({ ...previous, [key]: value }));
-    if (userIdRef.current) saveMemoDraft(localStorage, userIdRef.current, `quick-add:${key}`, value);
+    if (userIdRef.current) saveMemoDraft(browserMemoStorage, userIdRef.current, `quick-add:${key}`, value);
   };
   const currentMode = mode;
   const autoDetected = detectCapture(drafts.auto);
@@ -168,7 +168,11 @@ export function QuickAdd() {
         let queued = !isOnline();
         if (!queued) {
           try {
-            const response = await fetch("/api/memos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(op.memo) });
+            const response = await fetch("/api/memos", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ...op.memo, expected_user_id: session.user.id }),
+            });
             if (!response.ok) {
               if (response.status >= 500) queued = true;
               else throw new Error("保存失败，请重试");
@@ -178,18 +182,20 @@ export function QuickAdd() {
             else throw error;
           }
         }
-        if (queued && !enqueueMemoCreate(localStorage, session.user.id, op).persisted) {
+        if (queued && !enqueueMemoCreate(browserMemoStorage, session.user.id, op).persisted) {
           toast({ title: "本地存储不可用，请保留输入并重试", variant: "destructive" });
           return;
         }
         toast({ title: queued ? "已离线保存，联网后自动同步" : "速记已保存" });
-        window.dispatchEvent(new CustomEvent("organize:memos-synced"));
-        void emitDataChanged({ topic: "memos", origin: "main" });
+        if (!queued) {
+          window.dispatchEvent(new CustomEvent("organize:memos-synced"));
+          void emitDataChanged({ topic: "memos", origin: "main" });
+        }
       }
       setDrafts((previous) => ({ ...previous, [mode]: "", ...(override ? { auto: "" } : {}) }));
       if (userIdRef.current) {
-        clearMemoDraft(localStorage, userIdRef.current, `quick-add:${mode}`);
-        if (override) clearMemoDraft(localStorage, userIdRef.current, "quick-add:auto");
+        clearMemoDraft(browserMemoStorage, userIdRef.current, `quick-add:${mode}`);
+        if (override) clearMemoDraft(browserMemoStorage, userIdRef.current, "quick-add:auto");
       }
       setOpen(false);
     } catch (error) {

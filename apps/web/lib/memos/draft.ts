@@ -18,6 +18,14 @@ export function memoDraftKey(userId: string, entry: string): string {
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
+// 某些隐私设置下，读取 window.localStorage 本身就会抛错。
+// 在草稿及离线队列已有的 try/catch 内再取 Storage，失败时仍可在页面编辑和复制。
+export const browserMemoStorage: StorageLike = {
+  getItem: (key) => window.localStorage.getItem(key),
+  setItem: (key, value) => window.localStorage.setItem(key, value),
+  removeItem: (key) => window.localStorage.removeItem(key),
+};
+
 export function loadMemoDraft(storage: StorageLike, userId: string, entry: string): string {
   try {
     return storage.getItem(memoDraftKey(userId, entry)) ?? "";

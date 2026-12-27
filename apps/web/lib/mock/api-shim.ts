@@ -397,6 +397,9 @@ const getMemo: MockHandler = ({ params }) => {
 };
 
 const createMemo: MockHandler = ({ body }) => {
+  if (body?.expected_user_id && body.expected_user_id !== MOCK_USER.id) {
+    return { status: 409, body: { error: "登录账号已变化，草稿未提交" } };
+  }
   const content = String(body?.content || "").trim();
   if (!content || content.length > 5000) {
     return { status: 400, body: { error: "内容无效（1-5000 字）" } };

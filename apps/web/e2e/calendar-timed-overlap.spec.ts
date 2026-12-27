@@ -5,12 +5,16 @@ async function createTimedTask(page: Page, title: string) {
   const card = page.locator("[data-calendar-quick-create]");
   await card.getByRole("textbox", { name: "标题" }).fill(title);
   await card.getByRole("checkbox", { name: "全天", exact: true }).uncheck();
-  await card.getByRole("button", { name: "修改日期和时间" }).click();
+  const dateTrigger = card.getByRole("button", { name: "修改日期和时间" });
+  await dateTrigger.click();
   const editor = page.getByRole("dialog").filter({ has: page.getByLabel("开始日期", { exact: true }) });
   await editor.getByRole("button", { name: "时间段", exact: true }).click();
   await editor.getByLabel("开始时间", { exact: true }).fill("09:00");
   await editor.getByLabel("结束时间", { exact: true }).fill("10:00");
   await editor.getByRole("button", { name: "确定", exact: true }).click();
+  // 等 Radix 卸载日期层并交还焦点，避免 Enter 被刚关闭的弹层截走。
+  await expect(editor).toHaveCount(0);
+  await expect(dateTrigger).toBeFocused();
   await card.getByRole("textbox", { name: "标题" }).press("Enter");
   await expect(card).toHaveCount(0);
   const id = await page.locator('[data-calendar-surface="month"] [data-calendar-created="true"]').getAttribute("data-calendar-task-id");
@@ -30,6 +34,7 @@ for (const theme of ["light", "dark"]) {
       localStorage.setItem("organize-theme", mode);
     }, theme);
     await page.goto("/tasks/calendar");
+    await expect(page.getByRole("gridcell", { name: "10月21日", exact: true })).toBeVisible();
     await expect(page.locator(".organize-calendar-screen .animate-spin")).toHaveCount(0);
     const createdIds: string[] = [];
     for (let i = 1; i <= 4; i++) createdIds.push(await createTimedTask(page, `重叠会议${i}`));
@@ -47,6 +52,15 @@ for (const theme of ["light", "dark"]) {
       expect(hiddenId).toBeTruthy();
       await more.click();
       const popover = page.getByRole("dialog").filter({ hasText: "09:00 – 10:00" });
+      const detail = page.locator(".organize-task-detail");
+      async function closeDetail() {
+        // URL 先更新。Esc 优先由浮层处理，需等重叠列表移除后再从详情按键。
+        await expect(detail).toBeVisible();
+        await expect(popover).toHaveCount(0);
+        await detail.getByRole("button", { name: "关闭任务详情" }).press("Escape");
+        await expect(page).not.toHaveURL(/task=/);
+        await expect(detail).toHaveCount(0);
+      }
       await expect(popover.locator("[data-calendar-task-id]")).toHaveCount(4);
       for (let i = 1; i <= 4; i++) await expect(popover).toContainText(`重叠会议${i}`);
       await expect(popover).toHaveCSS("opacity", "1");
@@ -61,16 +75,13 @@ for (const theme of ["light", "dark"]) {
       await expect(page.getByTestId("calendar-task-menu-open")).toBeVisible();
       // 通过任务菜单打开隐藏项：popover 保持交互，复用原 peek。
       await page.getByTestId("calendar-task-menu-open").click();
+      await expect(page.getByTestId("calendar-task-menu")).toHaveCount(0);
       await expect(page).toHaveURL(new RegExp(`task=${hiddenId}`));
-      await expect(page.locator(".organize-task-detail")).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(page).not.toHaveURL(/task=/);
-      if (await popover.count()) await page.keyboard.press("Escape");
+      await closeDetail();
       await more.click();
       await popover.locator(`[data-calendar-task-id="${createdIds[3]}"]`).click();
       await expect(page).toHaveURL(new RegExp(`task=${createdIds[3]}`));
-      await page.keyboard.press("Escape");
-      await expect(page).not.toHaveURL(/task=/);
+      await closeDetail();
     }
   });
 }

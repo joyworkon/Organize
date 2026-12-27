@@ -89,6 +89,80 @@ describe("UnifiedCapture save failures keep the draft", () => {
     expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
   });
 
+  it("写入本地队列后可清空，等实际回放成功再通知列表刷新", async () => {
+    const synced = vi.fn();
+    const onCaptured = vi.fn();
+    window.addEventListener("organize:memos-synced", synced);
+    try {
+      await act(async () => root.render(createElement(UnifiedCapture, { onCaptured })));
+      mocks.submitMemo.mockResolvedValueOnce({ status: "queued", persisted: true });
+      const textarea = await type("本机待同步");
+      await submit(textarea);
+      expect(textarea.value).toBe("");
+      expect(onCaptured).not.toHaveBeenCalled();
+      expect(synced).not.toHaveBeenCalled();
+      mocks.submitMemo.mockResolvedValueOnce({ status: "saved" });
+      await submit(await type("在线保存"));
+      expect(synced).toHaveBeenCalledTimes(1);
+      expect(onCaptured).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener("organize:memos-synced", synced);
+    }
+  });
+
+  it("重试不复用其他内容或已成功提交的 ID，迟到的确认不会清空续写", async () => {
+    let finish!: (result: unknown) => void;
+    mocks.submitMemo
+      .mockResolvedValueOnce({ status: "queued", persisted: false })
+      .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce({ status: "saved" })
+      .mockResolvedValueOnce({ status: "saved" });
+    const textarea = await type("原文");
+    await submit(textarea);
+    await submit(textarea);
+    await type("原文与续写");
+    await act(async () => finish({ status: "saved" }));
+    expect(textarea.value).toBe("原文与续写");
+    expect(localStorage.getItem("organize:memo-draft:v1:user-a:library")).toBe("原文与续写");
+    await submit(textarea);
+    await type("原文与续写");
+    await submit(textarea);
+    const ids = mocks.submitMemo.mock.calls.map(([attempt]) => attempt.memoId);
+    expect(ids[0]).toBeTruthy();
+    expect(ids[0]).toBe(ids[1]);
+    expect(ids[2]).not.toBe(ids[1]);
+    expect(ids[3]).not.toBe(ids[2]);
+  });
+
+  it("草稿落盘失败时立即提示可复制，保留本机上一份草稿", async () => {
+    const key = "organize:memo-draft:v1:user-a:library";
+    localStorage.setItem(key, "上一版");
+    const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("quota", "QuotaExceededError");
+    });
+    try {
+      const textarea = await type("继续书写但本机写满了");
+      expect(container.textContent).toContain("草稿未能写入本机");
+      expect(container.textContent).toContain("复制原文");
+      mocks.submitMemo.mockResolvedValueOnce({ status: "queued", persisted: false });
+      await submit(textarea);
+      expect(textarea.value).toBe("继续书写但本机写满了");
+      expect(localStorage.getItem(key)).toBe("上一版");
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it("本页保存成功也不删除另一标签页的更新", async () => {
+    const key = "organize:memo-draft:v1:user-a:library";
+    const textarea = await type("本页内容");
+    localStorage.setItem(key, "别的标签页刚写的内容");
+    mocks.submitMemo.mockResolvedValueOnce({ status: "saved" });
+    await submit(textarea);
+    expect(textarea.value).toBe("");
+    expect(localStorage.getItem(key)).toBe("别的标签页刚写的内容");
+  });
+
   it("passes the boundary userId to collect without reading the session itself", async () => {
     act(() => root.unmount());
     root = createRoot(container);

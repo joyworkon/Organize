@@ -7,6 +7,7 @@
  * - 业务错误（超长等）→ error，调用方保留输入现场
  */
 import type { Memo } from "@organize/shared";
+import { browserMemoStorage } from "./draft";
 import { parseMemoTags } from "./tags";
 import { enqueueMemoCreate } from "@/lib/offline/memo-queue";
 import { isNetworkSaveError } from "@/lib/offline/note-sync";
@@ -44,11 +45,13 @@ export async function submitMemo(input: SubmitMemoInput): Promise<SubmitMemoResu
   if (content.length > MEMO_MAX_LENGTH) {
     return { status: "error", message: `速记最多 ${MEMO_MAX_LENGTH} 字，当前 ${content.length} 字` };
   }
+  const userId = input.userId;
+  if (!userId) return { status: "error", message: "尚未确认当前账户，请稍后重试" };
   const memoId = input.memoId ?? crypto.randomUUID();
   const optimistic = buildOptimisticMemo(content, input.userId, memoId);
 
   const queueOffline = (): SubmitMemoResult => {
-    const { persisted } = enqueueMemoCreate(localStorage, input.userId ?? "", {
+    const { persisted } = enqueueMemoCreate(browserMemoStorage, userId, {
       op_id: crypto.randomUUID(),
       memo: { id: memoId, content },
       created_at: Date.now(),
@@ -62,7 +65,7 @@ export async function submitMemo(input: SubmitMemoInput): Promise<SubmitMemoResu
     const res = await fetch("/api/memos", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content, id: memoId }),
+      body: JSON.stringify({ content, id: memoId, expected_user_id: userId }),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => null);
@@ -72,6 +75,10 @@ export async function submitMemo(input: SubmitMemoInput): Promise<SubmitMemoResu
       return { status: "error", message: error.message };
     }
     const memo = (await res.json()) as Memo;
+    // 幂等请求可能取回一条已在别处改动的记录。不能据此清空当前草稿。
+    if (memo.id !== memoId || memo.user_id !== userId || memo.content !== content) {
+      return { status: "error", message: "服务端内容已变化，请保留原文并核对速记" };
+    }
     return { status: "saved", memo, clientId: memoId };
   } catch (error) {
     if (isNetworkSaveError(error)) return queueOffline();
