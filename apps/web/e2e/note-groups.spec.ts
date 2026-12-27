@@ -46,8 +46,11 @@ test("note groups: auto-group shows an editable preview and applies only on conf
     await expect(preview).toContainText("没有找到足够明显的共同主题");
     return;
   }
-  await sections.first().getByLabel("分组名称").fill("自动分组测试");
+  const name = "自动分组测试" + "书".repeat(33) + "📖";
+  const input = sections.first().getByLabel("分组名称");
+  await input.fill(name + "续");
+  await expect(input).toHaveValue(name);
   await dialog.getByRole("button", { name: /应用 \d+ 个分组/ }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator('[data-group-chip]').filter({ hasText: "自动分组测试" })).toBeVisible();
+  await expect(page.locator('[data-group-chip]').filter({ hasText: name })).toBeVisible();
 });

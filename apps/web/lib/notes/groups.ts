@@ -15,8 +15,13 @@ export function notifyNoteGroupsChanged() {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(NOTE_GROUPS_CHANGED));
 }
 
+/** 与数据库 094 的 char_length 一致，按 Unicode 字符截断，保留输入中的空格。 */
+export function limitGroupName(name: string): string {
+  return Array.from(name).slice(0, GROUP_NAME_MAX).join("");
+}
+
 export function normalizeGroupName(name: string): string {
-  return Array.from(name.replace(/\s+/g, " ").trim()).slice(0, GROUP_NAME_MAX).join("");
+  return limitGroupName(name.replace(/\s+/g, " ").trim()).trimEnd();
 }
 
 export interface NoteGroupsState {
