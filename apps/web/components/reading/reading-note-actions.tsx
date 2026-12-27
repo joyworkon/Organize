@@ -20,13 +20,14 @@ export function useReadingNotes(client: SupabaseClient, item: ReadingItem | null
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const generation = useRef(0);
-  const busyRef = useRef(false);
+  const busyRef = useRef<"load" | "action" | null>(null);
   const selected = choices.find((choice) => choice.isDefault);
 
   const run = useCallback(async (action: "load" | "manage" | "open" | "choose" | "new" | "independent", target?: string) => {
-    if (busyRef.current && action !== "load") return;
+    // 允许用户主动操作取代首屏的后台查询，写入期间仍互斥。
+    if (busyRef.current === "action" && action !== "load") return;
     const request = ++generation.current;
-    busyRef.current = true;
+    busyRef.current = action === "load" ? "load" : "action";
     setBusy(true);
     try {
       if (action === "load" || action === "manage" || action === "open") {
@@ -55,6 +56,7 @@ export function useReadingNotes(client: SupabaseClient, item: ReadingItem | null
       let noteId: string;
       if (independent) {
         const { data: { user } } = await client.auth.getUser();
+        if (generation.current !== request) return;
         if (!user) throw new Error("请先登录");
         const { data, error } = await client.from("notes")
           .insert({ user_id: user.id, title, content, reading_item_id: source }).select("id").single();
@@ -87,7 +89,7 @@ export function useReadingNotes(client: SupabaseClient, item: ReadingItem | null
     } finally {
       if (generation.current === request) {
         setBusy(false);
-        busyRef.current = false;
+        busyRef.current = null;
       }
     }
   }, [client, source, item, router, selected?.id]);

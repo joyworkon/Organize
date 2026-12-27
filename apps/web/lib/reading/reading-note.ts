@@ -95,13 +95,25 @@ export function pendingExcerpts(doc: JSONContent | null, source: string, noteId:
   };
   if (doc) visit(doc);
   const seen = new Set<string>();
+  const consumeLegacy = (content: string) => {
+    const text = content.trim();
+    const count = legacyQuotes.get(text) ?? 0;
+    if (count) legacyQuotes.set(text, count - 1);
+    return count > 0;
+  };
+  // 显式关联优先。被指定为默认的独立摘录可能对应第二处同句，
+  // 先为它扣掉旧版引文，再对其余没有身份的旧引文按次数匹配。
+  for (const h of entries) {
+    if (seen.has(h.id)) continue;
+    if (links.has(readingHighlightHref(source, h.id))) seen.add(h.id);
+    else if (h.note_id === noteId) {
+      consumeLegacy(h.content);
+      seen.add(h.id);
+    }
+  }
   return entries.filter((h) => {
     if (seen.has(h.id)) return false;
     seen.add(h.id);
-    if (links.has(readingHighlightHref(source, h.id))) return false;
-    const text = h.content.trim();
-    const count = legacyQuotes.get(text) ?? 0;
-    if (count > 0) legacyQuotes.set(text, count - 1);
-    return count === 0 && h.note_id !== noteId;
+    return !consumeLegacy(h.content);
   });
 }

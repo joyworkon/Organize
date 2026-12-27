@@ -51,3 +51,11 @@ describe("pendingExcerpts", () => {
     expect(pendingExcerpts(doc, "source", "summary", rows)).toEqual(rows);
   });
 });
+
+it("先识别当前独立笔记绑定的高亮，再匹配历史无链接引用，不能吞掉另一处同句", () => {
+  const document = { type: "doc", content: readingExcerptBlocks("article", [{ content: "相同句子" }]) };
+  const earlier = { id: "earlier", content: "相同句子" };
+  const current = { id: "current", content: "相同句子", note_id: "note" };
+  expect(pendingExcerpts(document, "article", "note", [earlier, current])).toEqual([earlier]);
+  expect(pendingExcerpts(document, "article", "note", [current, earlier])).toEqual([earlier]);
+});
