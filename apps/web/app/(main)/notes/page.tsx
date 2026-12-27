@@ -11,7 +11,7 @@ import { useAllTags } from "@/components/tags/use-tags";
 import { BatchActionsBar } from "@/components/batch-actions-bar";
 import { pruneSelection, useSelection } from "@/hooks/use-selection";
 import { toast } from "@/hooks/use-toast";
-import { cn } from "@/lib/utils";
+import { useNoteListSession, useNoteListPosition, type ListSession } from "@/lib/notes/list-position";
 import type { NoteWithTags } from "@organize/shared";
 import type { NoteTreeItem } from "@/lib/notes/tree";
 import { Plus, FileText, ArrowUpDown, ListChecks, Trash2, Pin, Upload, WifiOff } from "@/components/icons";
@@ -97,19 +97,26 @@ import { nextNoteTreeAfterLoad } from "@/lib/notes/note-tree-load";
 import { favoriteIdsAfterLoad, favoriteIdsAfterToggle } from "@/lib/notes/favorites-state";
 
 export default function NotesPage() {
+  const session = useNoteListSession((state) => state.current);
+  if (session === undefined) return <div className="py-6 text-sm text-muted-foreground" role="status">整理中…</div>;
+  return <NotesList key={session?.ownerId || "signed-out"} session={session} />;
+}
+
+function NotesList({ session }: { session: ListSession | null }) {
+  const saved = session?.position;
   const router = useRouter();
   const [notes, setNotes] = useState<NoteWithTags[]>([]);
   const [loading, setLoading] = useState(true);
   /** 列表加载失败（在线时）：没有已加载的笔记时显示错误 + 重试，而不是「还没有笔记」 */
   const [listError, setLoadError] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(saved?.search ?? "");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState<SortField>("updated_at");
-  const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
-  const [view, setView] = useState<NoteViewMode>("list");
+  const [sortBy, setSortBy] = useState<SortField>(saved?.sortBy ?? "updated_at");
+  const [sortOrder, setSortOrder] = useState<SortOrder>(saved?.sortOrder ?? "desc");
+  const [view, setView] = useState<NoteViewMode>(saved?.view ?? "list");
   const [selectionMode, setSelectionMode] = useState(false);
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>(saved?.selectedTagIds ?? []);
   const [importOpen, setImportOpen] = useState(false);
   const [mdImportOpen, setMdImportOpen] = useState(false);
   const [allNotes, setAllNotes] = useState<NoteTreeItem[]>([]);
@@ -120,6 +127,7 @@ export default function NotesPage() {
   const selection = useSelection<NoteWithTags>();
   const { selectedIds: rawSelection, isSelectMode, selectAll, clear, isSelected, retainOnly } = selection;
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const mobileSearchRef = useRef<HTMLInputElement>(null);
 
   const supabase = useMemo(() => createClient(), []);
   const { tags: allTags, loading: allTagsLoading, loadError: allTagsLoadError, refresh: refreshTags } =
@@ -387,7 +395,11 @@ export default function NotesPage() {
       key: "/",
       ctrlKey: false,
       metaKey: false,
-      handler: () => { if (!hasOpenDialog()) searchInputRef.current?.focus(); },
+      handler: () => {
+        if (hasOpenDialog()) return;
+        const visible = [searchInputRef.current, mobileSearchRef.current].find((input) => input?.getClientRects().length);
+        visible?.focus();
+      },
     },
     {
       key: "escape",
@@ -470,18 +482,20 @@ export default function NotesPage() {
     userId: groupsUserId,
     groups,
     membership,
+    loaded: groupsLoaded,
     loadError: groupsLoadError,
     reload: reloadGroups,
   } = useNoteGroups();
-  const [activeGroup, setActiveGroup] = useState<string>("all");
+  const [activeGroup, setActiveGroup] = useState<string>(saved?.activeGroup ?? "all");
   const [groupDialogNoteId, setGroupDialogNoteId] = useState<string | null>(null);
   const [autoGroupOpen, setAutoGroupOpen] = useState(false);
   useEffect(() => {
-    // 当前筛选的分组被删掉后回到「全部」
+    // 完整读回后才允许剔除已删除分组，首屏与错误重试都保留上次筛选。
+    if (!groupsLoaded || groupsLoadError) return;
     if (activeGroup !== "all" && activeGroup !== UNGROUPED_KEY && !groups.some((g) => g.id === activeGroup)) {
       setActiveGroup("all");
     }
-  }, [groups, activeGroup]);
+  }, [groups, activeGroup, groupsLoaded, groupsLoadError]);
   const groupKeyOf = useCallback((noteId: string) => membership.get(noteId) ?? UNGROUPED_KEY, [membership]);
   const groupCounts = useMemo(() => {
     const counts = new Map<string, number>([["all", searchedNotes.length]]);
@@ -498,7 +512,7 @@ export default function NotesPage() {
 
   // 总数与筛选使用完整摘要。每次只挂载一批卡片，批量操作只处理已经展示的条目。
   const scope = JSON.stringify([query, activeGroup, selectedTagIds, sortBy, sortOrder]);
-  const [expanded, setExpanded] = useState({ scope: "", limit: NOTE_BATCH });
+  const [expanded, setExpanded] = useState(() => ({ scope, limit: saved?.limit ?? NOTE_BATCH }));
   const limit = expanded.scope === scope ? expanded.limit : NOTE_BATCH;
   const requested = useMemo(() => matchingNotes.slice(0, limit), [matchingNotes, limit]);
   const snippetRequest = useMemo(() => {
@@ -518,6 +532,8 @@ export default function NotesPage() {
   const searchError = hits.error ?? snippets.error;
   const loadError = listError ?? searchError;
   const filtering = loading || query !== search.trim() || hits.loading || (snippets.loading && !snippets.data);
+  useNoteListPosition(session, { search, activeGroup, selectedTagIds, sortBy, sortOrder, view, limit },
+    !filtering && !loadError && !snippets.loading && groupsLoaded && !groupsLoadError);
   const visibleIds = useMemo(() => new Set(visibleNotes.map((note) => note.id)), [visibleNotes]);
   const selectedIds = pruneSelection(rawSelection, visibleIds) ?? rawSelection;
   useEffect(() => {
@@ -786,7 +802,7 @@ export default function NotesPage() {
   );
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="note-collection space-y-3 md:space-y-4">
       {/* U03：移动端顶栏已显示分区名，内容区大标题隐藏 */}
       <div className="hidden md:block">
       <PageHeader
@@ -807,7 +823,7 @@ export default function NotesPage() {
             ref={searchInputRef}
             value={search}
             onChange={setSearch}
-            placeholder="搜索笔记（标题 / 正文 / 标签）"
+            label="搜索笔记（标题 / 正文 / 标签）" placeholder="搜标题、正文、标签"
           />
         }
         actions={
@@ -846,10 +862,12 @@ export default function NotesPage() {
       />
       </div>
 
-      <div className="flex items-center justify-between gap-2 md:hidden">
-        <p className="text-sm text-muted-foreground">{filtering ? "整理中…" : searchError ? "搜索未完成" : listError && !notes.length ? "加载未完成" : `${matchingNotes.length} 篇笔记`}{!online ? " · 离线中" : ""}</p>
+      <div className="flex min-w-0 items-center gap-2 md:hidden">
+        <PageSearch ref={mobileSearchRef} className="mobile-collection-search min-w-0 flex-1"
+          value={search} onChange={setSearch} label="搜索笔记（标题 / 正文 / 标签）" placeholder="搜标题、正文、标签" />
+        <p role="status" className="sr-only">{filtering ? "整理中…" : searchError ? "搜索未完成" : listError && !notes.length ? "加载未完成" : `${matchingNotes.length} 篇笔记`}{!online ? " · 离线中" : ""}</p>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" aria-label="笔记列表更多操作"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="min-h-11 min-w-11 shrink-0" aria-label="笔记列表更多操作"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setMdImportOpen(true)}>导入 Markdown</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setImportOpen(true)}>从 JoySpace 导入</DropdownMenuItem>
@@ -876,39 +894,48 @@ export default function NotesPage() {
         </div>
       )}
 
-      <div className="mobile-collection-toolbar flex flex-col gap-2 md:flex-row md:items-center">
-        {/* 桌面端搜索在页头标题行；移动端页头隐藏，这里保留同一个搜索框 */}
-        <PageSearch
-          className="mobile-collection-search md:hidden"
-          value={search}
-          onChange={setSearch}
-          placeholder="搜索笔记（标题 / 正文 / 标签）"
+      <div className="note-list-controls flex min-w-0 items-start justify-between gap-2">
+        <NoteGroupsBar
+          groups={groups}
+          counts={groupCounts}
+          active={activeGroup}
+          onActiveChange={setActiveGroup}
+          onCreate={() => void handleCreateGroup()}
+          onRename={(group) => void handleRenameGroup(group)}
+          onDelete={(group) => void handleDeleteGroup(group)}
+          onDropNote={(noteId, groupId) => void handleMoveNoteToGroup(noteId, groupId)}
+          onAutoGroup={() => void prepareGroups()}
         />
-        <div className="mobile-note-tools flex items-center gap-1 flex-wrap">
-          {/* U-layout 第四步：标签筛选并入工具行，不再单独占一条横带 */}
+        <div className="note-list-tools flex shrink-0 items-center gap-1">
           <TagFilter
             options={allTags}
             selectedIds={selectedTagIds}
             onChange={setSelectedTagIds}
+            compact
             loadError={allTagsLoadError}
             onRetry={() => void refreshTags()}
             loading={allTagsLoading}
           />
-          {/* U-layout 第六步：排序字段与升降序合成一个下拉，工具行少两个按钮 */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
                 size="sm"
                 className="gap-1.5"
-                title={`排序：${sortSummary(sortBy, sortOrder)}`}
-                aria-label={`排序：${sortSummary(sortBy, sortOrder)}`}
+                title="排序与视图"
+                aria-label={`排序与视图：${sortSummary(sortBy, sortOrder)}，${view === "list" ? "列表" : "卡片"}视图`}
               >
                 <ArrowUpDown className="h-3.5 w-3.5" />
-                <span className="mobile-tool-label hidden sm:inline">{sortSummary(sortBy, sortOrder)}</span>
+                <span className="hidden sm:inline">{sortSummary(sortBy, sortOrder)}</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40">
+            <DropdownMenuContent align="end" className="note-display-menu w-48">
+              <DropdownMenuLabel>视图</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={view} onValueChange={(v) => setView(v as NoteViewMode)}>
+                <DropdownMenuRadioItem value="list"><ListIcon className="mr-2 h-4 w-4" />列表视图</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="card"><LayoutGrid className="mr-2 h-4 w-4" />卡片视图</DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
               <DropdownMenuLabel>排序字段</DropdownMenuLabel>
               <DropdownMenuRadioGroup value={sortBy} onValueChange={(v) => setSortBy(v as SortField)}>
                 {(Object.keys(SORT_FIELD_LABEL) as SortField[]).map((field) => (
@@ -925,59 +952,20 @@ export default function NotesPage() {
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-
-          <div className="mobile-note-view hidden sm:flex items-center rounded-md border overflow-hidden">
-            <button
-              onClick={() => setView("card")}
-              className={cn(
-                "p-1.5 transition-colors",
-                view === "card" ? "bg-selected text-foreground" : "hover:bg-accent"
-              )}
-              title="卡片视图"
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-            </button>
-            <button
-              onClick={() => setView("list")}
-              className={cn(
-                "p-1.5 transition-colors",
-                view === "list" ? "bg-selected text-foreground" : "hover:bg-accent"
-              )}
-              title="列表视图"
-            >
-              <ListIcon className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
           <Button
             variant={showCheckbox ? "default" : "ghost"}
             size="sm"
             className="gap-1.5"
-            onClick={() => {
-              if (selectionMode) {
-                exitSelection();
-              } else {
-                setSelectionMode(true);
-              }
-            }}
+            aria-pressed={showCheckbox}
+            aria-label={showCheckbox ? "退出多选" : "多选"}
+            title={showCheckbox ? "退出多选" : "多选"}
+            onClick={() => showCheckbox ? exitSelection() : setSelectionMode(true)}
           >
-            <ListChecks className="h-3.5 w-3.5" />
-            <span>多选</span>
+            <ListChecks className="h-4 w-4" />
+            <span className="hidden sm:inline">{showCheckbox ? "取消" : "多选"}</span>
           </Button>
         </div>
       </div>
-
-      <NoteGroupsBar
-        groups={groups}
-        counts={groupCounts}
-        active={activeGroup}
-        onActiveChange={setActiveGroup}
-        onCreate={() => void handleCreateGroup()}
-        onRename={(group) => void handleRenameGroup(group)}
-        onDelete={(group) => void handleDeleteGroup(group)}
-        onDropNote={(noteId, groupId) => void handleMoveNoteToGroup(noteId, groupId)}
-        onAutoGroup={() => void prepareGroups()}
-      />
 
       {/* toast 会消失：分组加载失败还要有持久的行内提示 + 就地重试（离线失败由顶栏角标表达，不显示） */}
       {shouldShowGroupsLoadError(groupsLoadError, online) && (

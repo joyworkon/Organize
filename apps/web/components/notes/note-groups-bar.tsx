@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { NoteGroup } from "@organize/shared";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, Pencil, Plus, Sparkles, Trash2 } from "@/components/icons";
+import { ChevronDown, MoreHorizontal, Pencil, Plus, Sparkles, Trash2 } from "@/components/icons";
 import { UNGROUPED_KEY } from "@/lib/notes/groups";
 import { cn } from "@/lib/utils";
 
@@ -63,6 +66,18 @@ export function NoteGroupsBar({
 }) {
   const [dropKey, setDropKey] = useState<string | null>(null);
   const noteDragging = useNoteDragActive();
+  const strip = useRef<HTMLDivElement>(null);
+  const current = groups.find((group) => group.id === active);
+  const label = active === "all" ? "全部" : active === UNGROUPED_KEY ? "未分组" : current?.name ?? "当前分组";
+  useEffect(() => {
+    const box = strip.current;
+    const chip = box?.querySelector('[aria-pressed="true"]')?.parentElement;
+    if (!box || !chip) return;
+    const outer = box.getBoundingClientRect();
+    const inner = chip.getBoundingClientRect();
+    if (inner.left < outer.left) box.scrollLeft += inner.left - outer.left;
+    else if (inner.right > outer.right) box.scrollLeft += inner.right - outer.right;
+  }, [active, groups]);
 
   const chip = (key: string, label: string, group?: NoteGroup) => {
     const selected = active === key;
@@ -133,9 +148,41 @@ export function NoteGroupsBar({
   };
 
   return (
-    <div className="flex flex-col gap-1" aria-label="笔记分组">
-      <div className="flex items-center gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1">
+    <div className="min-w-0 flex-1" aria-label="笔记分组">
+      <div className="lg:hidden">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className="min-h-11 max-w-full gap-1.5 px-2"
+              aria-label={`笔记分组：${label}，${counts.get(active) ?? 0} 篇`}>
+              <span className="min-w-0 truncate">{label}</span>
+              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{counts.get(active) ?? 0}</span>
+              <ChevronDown className="h-4 w-4 shrink-0" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="note-display-menu w-64">
+            <DropdownMenuRadioGroup value={active} onValueChange={onActiveChange}>
+              {[{ id: "all", name: "全部" }, ...groups, ...(groups.length ? [{ id: UNGROUPED_KEY, name: "未分组" }] : [])]
+                .map((group) => (
+                  <DropdownMenuRadioItem key={group.id} value={group.id}>
+                    <span className="min-w-0 flex-1 truncate">{group.name}</span>
+                    <span className="ml-2 shrink-0 text-xs tabular-nums text-muted-foreground">{counts.get(group.id) ?? 0}</span>
+                  </DropdownMenuRadioItem>
+                ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={onCreate}>新建分组</DropdownMenuItem>
+            <DropdownMenuItem onSelect={onAutoGroup}>自动分组</DropdownMenuItem>
+            {current && (
+              <>
+                <DropdownMenuItem onSelect={() => onRename(current)}>重命名当前分组</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onDelete(current)} className="text-destructive">删除当前分组</DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <div className="hidden items-center gap-2 lg:flex">
+        <div ref={strip} className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1">
           {chip("all", "全部")}
           {groups.map((g) => chip(g.id, g.name, g))}
           {groups.length > 0 && chip(UNGROUPED_KEY, "未分组")}
@@ -150,7 +197,7 @@ export function NoteGroupsBar({
         </Button>
       </div>
       {groups.length > 0 && (
-        <p className="select-none text-xs text-muted-foreground">拖动笔记到分组上可归类</p>
+        <p className="mt-1 hidden select-none text-xs text-muted-foreground lg:block">拖动笔记到分组上可归类</p>
       )}
     </div>
   );

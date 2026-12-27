@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useMemo, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -252,7 +253,18 @@ export function NoteCard({
         view === "card" ? "line-clamp-2" : "line-clamp-1 flex-1 min-w-0"
       )}
     >
-      {note.title || "无标题"}
+      {showCheckbox ? note.title || "无标题" : (
+        <Link
+          href={href}
+          prefetch={false}
+          draggable={false}
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
+          className="rounded-sm focus-visible:outline-none focus-visible:underline"
+        >
+          {note.title || "无标题"}
+        </Link>
+      )}
     </h3>
   );
 
@@ -287,7 +299,7 @@ export function NoteCard({
           onClick={stop}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") stop(e); }}
           className={cn(
-            "p-1 max-md:min-h-11 max-md:min-w-9 rounded hover:bg-accent text-muted-foreground shrink-0 transition-opacity duration-150",
+            "p-1 inline-grid place-items-center max-md:min-h-11 max-md:min-w-11 rounded hover:bg-accent text-muted-foreground shrink-0 transition-opacity duration-150",
             !selectionMode && !showCheckbox &&
               "md:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
           )}
@@ -402,6 +414,7 @@ export function NoteCard({
   const CheckboxEl = showCheckbox && (
     <div onClick={stop} className="flex items-center">
       <Checkbox
+        aria-label={`选择笔记：${note.title || "无标题笔记"}`}
         checked={selected}
         onCheckedChange={(c) => onSelectChange!(note.id, c === true)}
         className={cn(
@@ -434,7 +447,7 @@ export function NoteCard({
 
   const tagsPreview = (count: number) =>
     tags.length > 0 && (
-      <span className="hidden md:flex items-center gap-1 shrink-0">
+      <span className="hidden max-w-[38%] items-center gap-1 overflow-hidden md:flex">
         {tags.slice(0, count).map((tag) => (
           <TagBadge key={tag.id} tag={tag} size="sm" />
         ))}
@@ -448,7 +461,6 @@ export function NoteCard({
     <span
       className="flex items-center gap-1 text-xs text-muted-foreground shrink-0"
       title={(note.reading_item as any).title || (note.reading_item as any).url}
-      onClick={stop}
     >
       <Link2 className="h-3 w-3" />
       <span className="hidden lg:inline truncate max-w-[12rem]">
@@ -478,25 +490,23 @@ export function NoteCard({
           {...dragProps}
           className={cn(cardBaseClass, "rounded-none border-0 border-b bg-transparent")}
         >
-          <CardContent className="px-1 py-3">
-            <div className="flex items-center gap-3">
-              {CheckboxEl}
-              {pinnedChip}
-              <div className="flex-1 min-w-0 flex items-center gap-2">
+          <CardContent className="flex items-center gap-2 px-1 py-3">
+            {CheckboxEl}
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-2">
                 {Title}
                 {tagsPreview(2)}
-                {readingLink}
-                {dateBadge}
               </div>
-              <div className="flex items-center gap-0.5 shrink-0">
-                {MoreMenu}
+              <div className="mt-1 flex min-w-0 items-center gap-2">
+                {pinnedChip}
+                {dateBadge}
+                {readingLink}
+                {excerpt && (
+                  <p className="min-w-0 text-xs text-muted-foreground line-clamp-1">{Excerpt}</p>
+                )}
               </div>
             </div>
-            {excerpt && (
-              <p className="text-xs text-muted-foreground line-clamp-1 mt-1.5 ml-8">
-                {Excerpt}
-              </p>
-            )}
+            {MoreMenu}
           </CardContent>
         </Card>
         </ListItemContextMenu>

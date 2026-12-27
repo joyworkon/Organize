@@ -38,6 +38,7 @@ export function BatchActionsBar({
       )}
     >
       <Checkbox
+        aria-label={allSelected ? "取消全选" : "全选当前显示的条目"}
         checked={allSelected}
         onCheckedChange={(checked) => {
           if (checked) {

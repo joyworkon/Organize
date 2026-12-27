@@ -187,7 +187,7 @@ function AccountDashboardHub() {
               <PageSearch
                 value={search}
                 onChange={setSearch}
-                placeholder="搜索已加载内容"
+                placeholder="搜本页"
                 label="搜索工作台（标题 / 标签）"
               />
             }

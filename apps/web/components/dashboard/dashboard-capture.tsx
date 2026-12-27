@@ -153,7 +153,7 @@ export function DashboardCapture({ onAdded }: { onAdded: (task?: import("@organi
   };
 
   return (
-    <div className="dashboard-capture flex flex-col gap-1.5">
+    <div className="dashboard-capture flex flex-col gap-1.5" data-empty={!text || undefined}>
       <div className="dashboard-capture-fields">
         <div className="dashboard-capture-input relative">
           <PenLine className="absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
@@ -169,7 +169,8 @@ export function DashboardCapture({ onAdded }: { onAdded: (task?: import("@organi
                 if (!submitting) void handleSubmit();
               }
             }}
-            placeholder="记录想法、粘贴链接，或以「待办：」开头添加待办…"
+            rows={1}
+            placeholder="随手记、粘贴链接或写待办"
             aria-label="快速记录"
             aria-describedby="dashboard-capture-hint"
             className="min-h-20 resize-y border-0 bg-transparent pl-9 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
@@ -192,11 +193,11 @@ export function DashboardCapture({ onAdded }: { onAdded: (task?: import("@organi
         </div>
       </div>
       <p id="dashboard-capture-hint" className="min-h-4 pl-1 text-xs text-muted-foreground" aria-live="polite">
-        {detected.text ? `回车保存为「${CAPTURE_KIND_LABEL[detected.kind]}」` : ""}
+        {detected.text ? `回车保存为「${CAPTURE_KIND_LABEL[detected.kind]}」` : "以「待办：」开头可添加任务，Shift + 回车换行"}
       </p>
       {storageUnavailable && (
         <p role="status" className="pl-1 text-xs text-destructive">
-          草稿暂存在当前页面；浏览器存储不可用，切换账号或刷新前请先保存。
+          浏览器存储不可用，草稿暂存在当前页面。切换账号或刷新前请先保存。
         </p>
       )}
     </div>

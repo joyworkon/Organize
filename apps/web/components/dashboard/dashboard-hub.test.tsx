@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   failOwner: null as string | null,
   delayedOwner: null as string | null,
   readGate: null as Promise<void> | null,
+  tasksGate: null as Promise<void> | null,
   taskDate: null as string | null,
   allDay: false,
   recurringRpc: { data: null as string | null, error: null as Error | null },
@@ -44,6 +45,7 @@ vi.mock("@/lib/supabase/client", () => {
       const filters: Record<string, unknown> = {};
       const requestOwner = mocks.owner;
       const resolve = async () => {
+        if (table === "tasks" && mocks.tasksGate) await mocks.tasksGate;
         const owner = (filters.user_id as string | undefined) ?? requestOwner;
         if (owner === mocks.delayedOwner && mocks.readGate) await mocks.readGate;
         if (owner === mocks.failOwner) return { data: null, error: new Error("Read failed") };
@@ -106,6 +108,7 @@ function type(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.clearAllMocks();
+  mocks.tasksGate = null;
   mocks.owner = "a"; mocks.params = ""; mocks.failOwner = null; mocks.delayedOwner = null; mocks.readGate = null; mocks.taskDate = null; mocks.allDay = false;
   mocks.recurringRpc = { data: null, error: null };
   mocks.listeners.clear(); localStorage.clear();
@@ -116,6 +119,22 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); container.remove(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("DashboardHub account boundary with real workbench views", () => {
+  it("待办请求挂起时已能打开在读文章和最近笔记，快速记录不重挂", async () => {
+    const tasks = deferred<void>();
+    mocks.tasksGate = tasks.promise;
+    await render();
+    const input = container.querySelector("textarea");
+    expect(input).toBeTruthy();
+    expect(container.textContent).toContain("Private note a");
+    expect(container.textContent).toContain("Private article a");
+    expect(container.textContent).not.toContain("Private task a");
+    expect(Array.from(container.querySelectorAll(".dashboard-today-grid h2"), (el) => el.textContent))
+      .toEqual(["继续阅读", "最近笔记", "继续处理", "最近速记"]);
+    await act(async () => tasks.resolve());
+    expect(container.textContent).toContain("Private task a");
+    expect(container.querySelector("textarea")).toBe(input);
+  });
+
   it("hides private views until initial identity is confirmed", async () => {
     const initial = deferred<ReturnType<typeof session>>(); mocks.getSession.mockReturnValueOnce(initial.promise);
     await render();
