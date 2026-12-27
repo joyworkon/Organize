@@ -1,139 +1,105 @@
 import { describe, expect, it } from "vitest";
-import type { TaskList, TaskWithTags } from "@organize/shared";
-import {
-  TASK_REPOSITORY_LOAD_ERROR_MESSAGE,
-  nextTaskRepositoryAfterLoad,
-} from "./repository-load";
+import { createMockClient } from "@/lib/supabase/mock-client";
+import { fetchTaskWorkspace, TaskReadError } from "./repository-load";
 
-const task = (id: string): TaskWithTags => ({
-  id,
-  user_id: "u1",
-  title: id,
-  description: null,
-  status: "todo",
-  priority: "medium",
-  category: "work",
-  due_date: null,
-  estimated_minutes: null,
-  actual_minutes: null,
-  reading_item_id: null,
-  note_id: null,
-  is_pinned: false,
-  sort_order: 0,
-  completed_at: null,
-  deleted_at: null,
-  created_at: "2026-01-01T00:00:00Z",
-  updated_at: "2026-01-01T00:00:00Z",
-});
+function fixture() {
+  const rows: Record<string, Record<string, unknown>[]> = {
+    tasks: [{ id: "a", title: "旧标题", category: "work" }],
+    task_lists: [{ id: "l", name: "工作" }],
+    tags: [{ id: "g", name: "选中的标签" }],
+    task_tags: [{ task_id: "a", tag_id: "g" }],
+    task_dependencies: [{ task_id: "a", depends_on_task_id: "b" }],
+    list_trashed_tasks: [{ id: "x", title: "已删", deleted_at: "2026-12-01" }],
+  };
+  const failures: Record<string, "reject" | "error" | "malformed"> = {};
+  const reply = async (table: string, from = 0, to = Infinity) => {
+    if (failures[table] === "reject") throw new Error("network");
+    if (failures[table] === "error") return { data: [], count: 0, error: { message: "forbidden" } };
+    if (failures[table] === "malformed") return { data: null, count: null, error: null };
+    return { data: rows[table].slice(from, to + 1), count: rows[table].length, error: null };
+  };
+  const user = { id: "u" };
+  const client = {
+    auth: { getUser: async () => ({ data: { user }, error: null }) },
+    rpc: reply,
+    from(table: string) {
+      const builder = {
+        select: () => builder, is: () => builder, eq: () => builder, order: () => builder,
+        range: (from: number, to: number) => reply(table, from, to),
+      };
+      return builder;
+    },
+  } as unknown as Parameters<typeof fetchTaskWorkspace>[0];
+  return { client, user, rows, failures };
+}
 
-const list = (id: string): TaskList => ({
-  id,
-  user_id: "u1",
-  name: id,
-  icon: null,
-  color: null,
-  sort_order: 0,
-  is_default: false,
-  deleted_at: null,
-  created_at: "2026-01-01T00:00:00Z",
-  updated_at: "2026-01-01T00:00:00Z",
-});
-
-describe("nextTaskRepositoryAfterLoad", () => {
-  it("replaces both sides and clears the error after a successful load", () => {
-    const nextTasks = [task("new-task")];
-    const nextLists = [list("new-list")];
-    const plan = nextTaskRepositoryAfterLoad({
-      previousTasks: [task("old-task")],
-      previousLists: [list("old-list")],
-      tasks: { data: nextTasks, error: null },
-      lists: { data: nextLists, error: null },
-    });
-
-    expect(plan.tasks).toBe(nextTasks);
-    expect(plan.lists).toBe(nextLists);
-    expect(plan.loadError).toBeNull();
+describe("任务工作台的读取与回退", () => {
+  it("读 RPC 的 data、映射分类和标签，恢复与读取并发时每个任务只显示一次", async () => {
+    const { client, rows, failures } = fixture();
+    const first = await fetchTaskWorkspace(client);
+    expect(first.warnings).toEqual([]);
+    expect(first.tasks.map((t) => t.id)).toEqual(["a", "x"]);
+    expect(first.tasks[0]).toMatchObject({ list_id: "l", tags: [{ id: "g" }] });
+    rows.tasks.push({ id: "x", title: "新恢复" });
+    for (const status of [undefined, "error"] as const) {
+      if (status) failures.list_trashed_tasks = status;
+      const next = await fetchTaskWorkspace(client, first);
+      expect(next.tasks.map((t) => t.title)).toEqual(["旧标题", "新恢复"]);
+    }
   });
 
-  it("keeps both previous snapshots by reference when tasks fail", () => {
-    const previousTasks = [task("old-task")];
-    const previousLists = [list("old-list")];
-    const plan = nextTaskRepositoryAfterLoad({
-      previousTasks,
-      previousLists,
-      tasks: { data: null, error: { message: "tasks boom" } },
-      lists: { data: [list("new-list")], error: null },
-    });
-
-    expect(plan.tasks).toBe(previousTasks);
-    expect(plan.lists).toBe(previousLists);
-    expect(plan.loadError).toBe("tasks boom");
+  it.each(["error", "reject", "malformed"] as const)("主表 %s 交给调用方保留全部旧结果", async (mode) => {
+    const { client, failures } = fixture();
+    failures.tasks = mode;
+    await expect(fetchTaskWorkspace(client)).rejects.toBeInstanceOf(TaskReadError);
   });
 
-  it("keeps both previous snapshots by reference when lists fail", () => {
-    const previousTasks = [task("old-task")];
-    const previousLists = [list("old-list")];
-    const plan = nextTaskRepositoryAfterLoad({
-      previousTasks,
-      previousLists,
-      tasks: { data: [task("new-task")], error: null },
-      lists: { data: null, error: { message: "lists boom" } },
-    });
-
-    expect(plan.tasks).toBe(previousTasks);
-    expect(plan.lists).toBe(previousLists);
-    expect(plan.loadError).toBe("lists boom");
+  it.each(["error", "reject", "malformed"] as const)("辅助查询 %s 保留旧标签、关联、清单、依赖和已删项，并能重试", async (mode) => {
+    const { client, rows, failures } = fixture();
+    const first = await fetchTaskWorkspace(client);
+    rows.tasks[0].title = "新标题";
+    for (const k of Object.keys(rows).filter((k) => k !== "tasks")) failures[k] = mode;
+    const next = await fetchTaskWorkspace(client, first);
+    expect(next.tasks[0]).toMatchObject({ title: "新标题", list_id: "l", tags: first.tasks[0].tags });
+    expect(next.tagsLoaded).toBe(false);
+    expect(next.tasks[1]).toEqual(first.tasks[1]);
+    expect(next.tags).toBe(first.tags);
+    expect(next.lists).toBe(first.lists);
+    expect(next.dependencies).toBe(first.dependencies);
+    expect(next.warnings.sort()).toEqual(["清单", "标签", "标签关联", "任务依赖", "已删除任务"].sort());
+    for (const k in failures) delete failures[k];
+    for (const k in rows) rows[k] = [];
+    const empty = await fetchTaskWorkspace(client, next);
+    expect(empty).toMatchObject({ warnings: [], tasks: [], tagsLoaded: true, lists: [] });
   });
 
-  it("accepts successful empty arrays instead of reporting an error", () => {
-    const nextTasks: TaskWithTags[] = [];
-    const nextLists: TaskList[] = [];
-    const plan = nextTaskRepositoryAfterLoad({
-      previousTasks: [task("old-task")],
-      previousLists: [list("old-list")],
-      tasks: { data: nextTasks, error: null },
-      lists: { data: nextLists, error: null },
-    });
-
-    expect(plan.tasks).toBe(nextTasks);
-    expect(plan.lists).toBe(nextLists);
-    expect(plan.loadError).toBeNull();
+  it.each(["tags", "task_tags"])("%s 单侧失败不清筛选，也不带入其他账号的快照", async (table) => {
+    const { client, user, rows, failures } = fixture();
+    const first = await fetchTaskWorkspace(client);
+    failures[table] = "error";
+    rows.tags = [];
+    rows.task_tags = [];
+    const next = await fetchTaskWorkspace(client, first);
+    expect(next.tags).toBe(first.tags);
+    expect(next.tasks[0].tags).toEqual(first.tasks[0].tags);
+    user.id = "another";
+    const other = await fetchTaskWorkspace(client, next);
+    expect(other.tags).toHaveLength(0);
+    expect(other.tasks[0].tags).toHaveLength(0);
   });
 
-  it("treats null data without an error as a failure with the default message", () => {
-    const previousTasks = [task("old-task")];
-    const previousLists = [list("old-list")];
-    const plan = nextTaskRepositoryAfterLoad({
-      previousTasks,
-      previousLists,
-      tasks: { data: null, error: null },
-      lists: { data: [], error: null },
-    });
-
-    expect(plan.tasks).toBe(previousTasks);
-    expect(plan.lists).toBe(previousLists);
-    expect(plan.loadError).toBe(TASK_REPOSITORY_LOAD_ERROR_MESSAGE);
+  it("多页任务与关联取齐，避免 1,000 行截断", async () => {
+    const { client, rows } = fixture();
+    rows.tasks = Array.from({ length: 1001 }, (_, i) => ({ id: "id-" + i }));
+    rows.task_tags = rows.tasks.map((t) => ({ task_id: t.id, tag_id: "g" }));
+    const result = await fetchTaskWorkspace(client);
+    expect(result.tasks[1000].tags?.[0].id).toBe("g");
+    expect(result.tags[0].task_count).toBe(1001);
   });
 
-  it("falls back to the default message when error messages are blank", () => {
-    const plan = nextTaskRepositoryAfterLoad({
-      previousTasks: [],
-      previousLists: [],
-      tasks: { data: null, error: { message: "   " } },
-      lists: { data: null, error: {} },
-    });
-
-    expect(plan.loadError).toBe(TASK_REPOSITORY_LOAD_ERROR_MESSAGE);
-  });
-
-  it("uses the lists error message when tasks have null data without an error", () => {
-    const plan = nextTaskRepositoryAfterLoad({
-      previousTasks: [],
-      previousLists: [],
-      tasks: { data: null, error: null },
-      lists: { data: null, error: { message: "lists unavailable" } },
-    });
-
-    expect(plan.loadError).toBe("lists unavailable");
+  it("mock 客户端和真实 RLS 一样，通过 RPC 读取已删除任务", async () => {
+    const result = await fetchTaskWorkspace(createMockClient());
+    expect(result.tasks.filter((t) => t.id === "task-deleted-1")).toHaveLength(1);
+    expect(result.warnings).toEqual([]);
   });
 });

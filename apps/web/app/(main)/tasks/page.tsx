@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDown,
@@ -18,7 +19,8 @@ import {
   WifiOff,
   AlertTriangle,
 } from "@/components/icons";
-import { createClient } from "@/lib/supabase/client";
+import { TaskLoadIssue } from "@/components/tasks/task-load-issue";
+import { DeletedTaskList } from "@/components/tasks/deleted-task-list";
 import { isOnline, useOnlineStatus } from "@/lib/offline/network";
 import { isNetworkSaveError } from "@/lib/offline/note-sync";
 import { isImeComposing } from "@/lib/input/submit-guard";
@@ -66,11 +68,11 @@ import { toast } from "@/hooks/use-toast";
 import { useNotifications } from "@/hooks/use-notifications";
 import { NotificationDeniedHelp } from "@/components/tasks/notification-denied-help";
 import { cn } from "@/lib/utils";
-import type { TagWithCount, Task, TaskCategory, TaskDependency, TaskPriority, TaskStatus, TaskWithTags } from "@organize/shared";
+import type { Task, TaskCategory, TaskPriority, TaskStatus, TaskWithTags } from "@organize/shared";
 import { TASK_PRIORITY_CONFIG } from "@organize/shared";
 import type { TaskSchedule } from "@/components/tasks/task-date-picker";
 import {
-  fetchTaskWorkspace,
+  useTaskWorkspaceData,
   filterTasksByScope,
   isOverdue,
   isTaskOverdue,
@@ -263,18 +265,21 @@ export default function TasksPage() {
 }
 
 function TasksPageInner() {
-  const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { permission, requestPermission, scheduleDueDateReminders, notifyOverdueSummary } = useNotifications();
-  const [tasks, setTasks] = useState<TaskWithTags[]>([]);
-  // 权威刷新成功后清空 useTaskMutations 的本地版本表
   const clearTaskVersionsRef = useRef<() => void>(() => {});
-  const [lists, setLists] = useState<import("@organize/shared").TaskList[]>([]);
-  const [tags, setTags] = useState<TagWithCount[]>([]);
-  const [dependencies, setDependencies] = useState<TaskDependency[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    tasks, lists, tags, dependencies, loading, error: loadError, loadIssue, refetch: fetchTasks, setTasks, supabase,
+  } = useTaskWorkspaceData({
+    onLoaded: (workspace) => {
+      clearTaskVersionsRef.current();
+      const schedulable = schedulableReminderTasks(workspace.tasks);
+      scheduleDueDateReminders(schedulable);
+      notifyOverdueSummary(schedulable);
+    },
+  });
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("all");
@@ -300,11 +305,11 @@ function TasksPageInner() {
   const [selectionMode, setSelectionMode] = useState(false);
   const selection = useSelection<TaskWithTags>();
   const { selectedIds, isSelectMode } = selection;
-  const showCheckbox = selectionMode || isSelectMode;
   const quickAddInputRef = useRef<HTMLInputElement>(null);
 
   const selectedTaskId = searchParams.get("task");
   const sidebarScope = (searchParams.get("scope") as TaskScope) || "all";
+  const showCheckbox = sidebarScope !== "trash" && (selectionMode || isSelectMode);
   const sidebarListId = searchParams.get("list");
   const [search, setSearch] = useState("");
   const sidebarSelection = useMemo<SidebarSelection>(() => ({ scope: sidebarScope, listId: sidebarScope === "list" ? sidebarListId : null }), [sidebarListId, sidebarScope]);
@@ -319,47 +324,6 @@ function TasksPageInner() {
     const query = params.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }, [pathname, router, searchParams]);
-
-  const fetchTasks = useCallback(async (opts?: { silent?: boolean }) => {
-    // F03/T02：事件驱动的刷新静默进行（不整页转圈），只有首屏/手动重试才显示加载
-    if (!opts?.silent) setLoading(true);
-    try {
-      const workspace = await fetchTaskWorkspace(supabase);
-      setTags(workspace.tags);
-      setLists(workspace.lists);
-      setTasks(workspace.tasks);
-      setDependencies(workspace.dependencies);
-      setLoadError(null);
-      // 服务端状态已是权威版本，清空本地版本跟踪
-      clearTaskVersionsRef.current();
-      // F03：辅助数据失败单独说明（不冒充整个工作台故障）
-      if (workspace.warnings.length > 0) {
-        toast({
-          title: "部分任务数据加载失败",
-          description: `${workspace.warnings[0]}${workspace.warnings.length > 1 ? ` 等 ${workspace.warnings.length} 项` : ""}`,
-          variant: "destructive",
-        });
-      }
-      // 提醒/逾期汇总只吃可见集：已软删、或父链上有软删（幽灵子任务）的不提醒，
-      // 否则任务在任何视图里都看不到却到期弹通知，用户找不到来源
-      const schedulable = schedulableReminderTasks(workspace.tasks);
-      scheduleDueDateReminders(schedulable);
-      notifyOverdueSummary(schedulable);
-    } catch (error) {
-      // F03：主查询失败保留旧数据并给出重试入口，不把失败渲染成空列表
-      setLoadError(error instanceof Error ? error.message : "任务数据加载失败");
-    } finally {
-      setLoading(false);
-    }
-  }, [notifyOverdueSummary, scheduleDueDateReminders, supabase]);
-
-  useEffect(() => { void fetchTasks(); }, [fetchTasks]);
-
-  useEffect(() => {
-    const reloadTasks = () => void fetchTasks({ silent: true });
-    window.addEventListener("organize:tasks-changed", reloadTasks);
-    return () => window.removeEventListener("organize:tasks-changed", reloadTasks);
-  }, [fetchTasks]);
 
   // K03：刘海面板勾选/新增待办后，主窗口列表与侧栏计数即时跟随（静默刷新不闪加载）
   useEffect(() => {
@@ -377,8 +341,6 @@ function TasksPageInner() {
   // X1 离线同步：网络状态 + 待回放操作数 + 失败待处理（dead-letter）
   const online = useOnlineStatus();
   const [pendingOps, setPendingOps] = useState(0);
-  // F03：主查询失败时保留旧数据，仅在页面顶部给出错误与重试入口
-  const [loadError, setLoadError] = useState<string | null>(null);
   // 队列/dead-letter 都按 userId 隔离（P1-03）：退出后另一账号登录读到的是自己的空队列
   const [userId, setUserId] = useState<string | null>(null);
   const [deadLetterEntries, setDeadLetterEntries] = useState<TaskDeadLetterEntry[]>([]);
@@ -535,7 +497,7 @@ function TasksPageInner() {
       setTasks(previous);
       toast({ title: "排序保存失败，已回滚", variant: "destructive" });
     }
-  }, [dragTaskId, supabase, tasks]);
+  }, [dragTaskId, supabase, tasks, setTasks]);
 
   /** 触屏菜单与桌面拖拽共用相同的乐观更新及 sort_order 持久化协议 */
   const handleMoveRow = useCallback(async (taskId: string, offset: -1 | 1) => {
@@ -559,7 +521,7 @@ function TasksPageInner() {
       setTasks(previous);
       toast({ title: "排序保存失败，已回滚", variant: "destructive" });
     }
-  }, [supabase, tasks]);
+  }, [supabase, tasks, setTasks]);
 
   const filteredTasks = useMemo(() => {
     const scoped = filterTasksByScope(tasks, sidebarSelection);
@@ -583,6 +545,7 @@ function TasksPageInner() {
 
   // 垃圾箱视图平铺展示全部已删任务（含 done/cancelled），不分待办/完成两组
   const isTrashScope = sidebarSelection.scope === "trash";
+  const hasFilters = !!search.trim() || statusFilter !== "all" || categoryFilter !== "all" || priorityFilter !== "all" || selectedTagIds.length > 0;
   // 手动排序只在「单个清单 + 无筛选」视图开放：跨清单/筛选后的拖拽会把
   // 可见子集的 sort_order 归一成 0..n-1，与不可见任务（其他清单、被筛掉的
   // 行）的既有顺序交错，切回清单视图后顺序错乱
@@ -592,7 +555,8 @@ function TasksPageInner() {
     categoryFilter === "all" &&
     priorityFilter === "all" &&
     selectedTagIds.length === 0;
-  const activeTasks = isTrashScope ? filteredTasks : filteredTasks.filter((task) => task.status !== "done" && task.status !== "cancelled");
+  const activeTasks = useMemo(() => isTrashScope ? [] :
+    filteredTasks.filter((task) => task.status !== "done" && task.status !== "cancelled"), [filteredTasks, isTrashScope]);
   activeTasksRef.current = activeTasks;
   const completedTasks = isTrashScope ? [] : filteredTasks.filter((task) => task.status === "done");
   // 日期分组只在分组开关打开时计算；组内保持手动排序的先后顺序
@@ -610,7 +574,7 @@ function TasksPageInner() {
     return getTaskDependencyView(tasks, dependencies, selectedTask.id).blockingPrerequisites
       .map((task) => ({ id: task.id, title: task.title }));
   }, [dependencies, selectedTask, tasks]);
-  const listTitle = sidebarSelection.scope === "list" ? lists.find((list) => list.id === sidebarSelection.listId)?.name || "工作任务" : sidebarSelection.scope === "today" ? "今天" : sidebarSelection.scope === "upcoming" ? "最近7天" : sidebarSelection.scope === "completed" ? "已完成" : sidebarSelection.scope === "trash" ? "垃圾桶" : "全部任务";
+  const listTitle = sidebarSelection.scope === "list" ? lists.find((list) => list.id === sidebarSelection.listId)?.name || "工作任务" : sidebarSelection.scope === "today" ? "今天" : sidebarSelection.scope === "upcoming" ? "最近7天" : sidebarSelection.scope === "completed" ? "已完成" : sidebarSelection.scope === "trash" ? "已删除任务" : "全部任务";
   const currentList = lists.find((list) => list.id === sidebarSelection.listId);
 
   const openTask = (task: TaskWithTags) => updateUrl({ task: task.id });
@@ -655,7 +619,7 @@ function TasksPageInner() {
     }
     exitSelection();
     toast({ title: `已完成 ${ids.length} 个任务` });
-  }, [exitSelection, selectedIds, supabase, tasks]);
+  }, [exitSelection, selectedIds, supabase, tasks, setTasks]);
 
   const batchDelete = useCallback(async () => {
     const ids = Array.from(selectedIds);
@@ -696,8 +660,9 @@ function TasksPageInner() {
     }
     updateUrl({ task: null });
     exitSelection();
+    window.dispatchEvent(new CustomEvent("organize:tasks-changed"));
     toast({ title: `${ids.length} 个任务已移入垃圾箱` });
-  }, [exitSelection, selectedIds, supabase, tasks, updateUrl, userId]);
+  }, [exitSelection, selectedIds, supabase, tasks, updateUrl, userId, setTasks]);
 
   // 页面快捷键：n 聚焦快速添加、v 日期分组、m 多选、Esc 关闭详情/退出多选（弹层打开时让位）
   useHotkey([
@@ -711,7 +676,7 @@ function TasksPageInner() {
       key: "v",
       ctrlKey: false,
       metaKey: false,
-      handler: () => { if (!hasOpenDialog()) setGroupByDate((value) => !value); },
+      handler: () => { if (!isTrashScope && !hasOpenDialog()) setGroupByDate((value) => !value); },
     },
     {
       key: "m",
@@ -813,18 +778,15 @@ function TasksPageInner() {
     }
   };
 
-  /** 行公共 props：平铺（拖拽）与分组两种渲染分支共用；已完成任务不展示阻塞标识（保持旧行为）。
-   * 垃圾箱行为只读（软删行被 RLS 拒绝写入）：不传 onStatus/onDateChange，行内入口直接隐藏。 */
+  /** 普通任务的平铺与日期分组视图共用。已删除任务由 DeletedTaskList 单独渲染。 */
   const commonRowProps = (task: TaskWithTags) => ({
     task,
     selected: task.id === selectedTaskId,
     listColor: lists.find((list) => list.id === task.list_id)?.color,
     blocked: task.status === "done" ? false : blockedTaskIds.has(task.id),
     onOpen: () => openTask(task),
-    onStatus: isTrashScope ? undefined : () => toggleStatus(task),
-    onDateChange: isTrashScope
-      ? undefined
-      : (value: TaskSchedule) => updateTask(task.id, { schedule_start_at: value.schedule_start_at, schedule_end_at: value.schedule_end_at, due_date: value.schedule_end_at || value.schedule_start_at, all_day: value.all_day, timezone: value.timezone, recurrence_rule: value.recurrence_rule }),
+    onStatus: () => toggleStatus(task),
+    onDateChange: (value: TaskSchedule) => updateTask(task.id, { schedule_start_at: value.schedule_start_at, schedule_end_at: value.schedule_end_at, due_date: value.schedule_end_at || value.schedule_start_at, all_day: value.all_day, timezone: value.timezone, recurrence_rule: value.recurrence_rule }),
     selectionMode: showCheckbox,
     checked: selectedIds.has(task.id),
     onCheckedChange: (checked: boolean) => { if (checked) selection.select(task.id); else selection.deselect(task.id); },
@@ -853,7 +815,7 @@ function TasksPageInner() {
     <div className="organize-task-screen flex h-[calc(100vh-11rem)] min-h-0 w-full overflow-hidden rounded-lg border bg-background text-foreground md:h-[calc(100vh-6rem)]">
       <section className={cn("organize-task-list-pane flex min-w-0 flex-1 flex-col", selectedTask && "hidden lg:flex")}>
         {missingTask && (
-          <TaskLinkNotice failed={!!loadError} stale={tasks.length > 0} deleted={!!linkedTask?.deleted_at} returnLabel="返回任务列表"
+          <TaskLinkNotice issue={loadIssue} failed={!!loadError} stale={tasks.length > 0} deleted={!!linkedTask?.deleted_at} returnLabel="返回任务列表"
             onClose={closeTask} onRetry={() => void fetchTasks()} />
         )}
         {/* U03：移动端清单头压缩（h1 缩小），首屏让位给任务列表 */}
@@ -878,7 +840,7 @@ function TasksPageInner() {
           )}
           {/* U-layout 第四步：筛选与视图开关收进清单头，正文首屏只剩「快速添加 + 任务」 */}
           <div className="ml-auto hidden shrink-0 items-center gap-1.5 md:flex">
-            {permission === "default" && (
+            {!isTrashScope && permission === "default" && (
               <button
                 type="button"
                 onClick={() => requestPermission()}
@@ -888,22 +850,22 @@ function TasksPageInner() {
                 🔔 开启通知
               </button>
             )}
-            {permission === "denied" && <NotificationDeniedHelp />}
+            {!isTrashScope && permission === "denied" && <NotificationDeniedHelp />}
             <TaskFilterMenu value={taskFilter} onChange={applyTaskFilter} tags={tags} />
-            <Button
-              variant={groupByDate ? "default" : "outline"}
-              size="sm"
-              className="gap-1.5 px-2.5"
-              aria-label="按日期分组待办任务"
-              aria-pressed={groupByDate}
-              title="按日期分组待办任务（按 v）"
-              onClick={() => setGroupByDate((value) => !value)}
-            >
-              <Group className="h-3.5 w-3.5" />
-              {/* 窄栏（含选中任务的双栏）只留图标，宽屏补回文字标签 */}
-              <span className={cn("hidden", selectedTask ? "2xl:inline" : "lg:inline")}>日期分组</span>
-            </Button>
-            {sidebarSelection.scope !== "trash" && (
+            {!isTrashScope && (<>
+              <Button
+                variant={groupByDate ? "default" : "outline"}
+                size="sm"
+                className="gap-1.5 px-2.5"
+                aria-label="按日期分组待办任务"
+                aria-pressed={groupByDate}
+                title="按日期分组待办任务（按 v）"
+                onClick={() => setGroupByDate((value) => !value)}
+              >
+                <Group className="h-3.5 w-3.5" />
+                {/* 窄栏（含选中任务的双栏）只留图标，宽屏补回文字标签 */}
+                <span className={cn("hidden", selectedTask ? "2xl:inline" : "lg:inline")}>日期分组</span>
+              </Button>
               <Button
                 variant={showCheckbox ? "default" : "outline"}
                 size="sm"
@@ -916,30 +878,34 @@ function TasksPageInner() {
                 <ListChecks className="h-3.5 w-3.5" />
                 <span className={cn("hidden", selectedTask ? "2xl:inline" : "lg:inline")}>多选</span>
               </Button>
-            )}
+            </>)}
           </div>
-          <TaskTemplatesDialog
-            compact={!!selectedTask}
-            lists={lists}
-            defaultListId={sidebarSelection.scope === "list" ? sidebarSelection.listId : null}
-            defaultDueDate={quickAddDueDate(sidebarSelection.scope)}
-            onCreated={async (taskId) => {
-              await fetchTasks();
-              window.dispatchEvent(new CustomEvent("organize:tasks-changed"));
-              updateUrl({ task: taskId });
-            }}
-          />
-          <TaskAttachmentsDialog
-            compact={!!selectedTask}
-            tasks={tasks.filter((task) => !task.deleted_at)}
-            onOpenTask={(taskId) => updateUrl({ task: taskId })}
-          />
+          {isTrashScope ? (
+            <Link href="/trash" className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm hover:bg-muted">打开垃圾箱</Link>
+          ) : (<>
+            <TaskTemplatesDialog
+              compact={!!selectedTask}
+              lists={lists}
+              defaultListId={sidebarSelection.scope === "list" ? sidebarSelection.listId : null}
+              defaultDueDate={quickAddDueDate(sidebarSelection.scope)}
+              onCreated={async (taskId) => {
+                await fetchTasks();
+                window.dispatchEvent(new CustomEvent("organize:tasks-changed"));
+                updateUrl({ task: taskId });
+              }}
+            />
+            <TaskAttachmentsDialog
+              compact={!!selectedTask}
+              tasks={tasks.filter((task) => !task.deleted_at)}
+              onOpenTask={(taskId) => updateUrl({ task: taskId })}
+            />
+          </>)}
           {/* 页内搜索：与清单名同一行、清单头最右侧（移动端在下方工具行） */}
           <PageSearch
             className="hidden shrink-0 md:flex"
             value={search}
             onChange={setSearch}
-            placeholder="搜索本清单（标题 / 标签）"
+            placeholder={isTrashScope ? "搜索已删除任务" : "搜索本清单（标题 / 标签）"}
           />
         </header>
 
@@ -950,13 +916,13 @@ function TasksPageInner() {
             )}
             {sidebarSelection.scope === "trash" && (
               <p className="mb-6 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-                垃圾箱中的任务为只读；恢复或永久删除请前往侧栏「垃圾箱」页面。
+                恢复任务时，随它一起删除的子任务也会恢复。
               </p>
             )}
 
             {/* U03/U-layout：通知状态短摘要；桌面收进清单头 chip，移动端保留这条细带 */}
-            {permission === "default" && <div className="mb-3 flex items-center justify-between rounded-lg bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground md:hidden"><span>🔔 浏览器通知未开启</span><button type="button" onClick={() => requestPermission()} className="font-medium text-primary">开启</button></div>}
-            {permission === "denied" && (
+            {!isTrashScope && permission === "default" && <div className="mb-3 flex items-center justify-between rounded-lg bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground md:hidden"><span>🔔 浏览器通知未开启</span><button type="button" onClick={() => requestPermission()} className="font-medium text-primary">开启</button></div>}
+            {!isTrashScope && permission === "denied" && (
               <div className="mb-3 md:hidden">
                 <NotificationDeniedHelp className="w-full text-left" />
               </div>
@@ -967,25 +933,25 @@ function TasksPageInner() {
               className="mb-3 md:hidden"
               value={search}
               onChange={setSearch}
-              placeholder="搜索本清单（标题 / 标签）"
+              placeholder={isTrashScope ? "搜索已删除任务" : "搜索本清单（标题 / 标签）"}
             />
 
             {/* U-layout：移动端保留一条工具行（筛选面板 + 视图开关）；桌面这三项已在清单头 */}
             <div className="mobile-task-tools mb-3 flex items-center gap-2 md:hidden">
               <TaskFilterMenu value={taskFilter} onChange={applyTaskFilter} tags={tags} />
-              <div className="ml-auto flex items-center gap-1">
-                <Button
-                  variant={groupByDate ? "default" : "outline"}
-                  size="sm"
-                  className="gap-1.5"
-                  aria-label="按日期分组待办任务"
-                  aria-pressed={groupByDate}
-                  title="按日期分组待办任务（按 v）"
-                  onClick={() => setGroupByDate((value) => !value)}
-                >
-                  <Group className="h-3.5 w-3.5" />
-                </Button>
-                {sidebarSelection.scope !== "trash" && (
+              {!isTrashScope && (
+                <div className="ml-auto flex items-center gap-1">
+                  <Button
+                    variant={groupByDate ? "default" : "outline"}
+                    size="sm"
+                    className="gap-1.5"
+                    aria-label="按日期分组待办任务"
+                    aria-pressed={groupByDate}
+                    title="按日期分组待办任务（按 v）"
+                    onClick={() => setGroupByDate((value) => !value)}
+                  >
+                    <Group className="h-3.5 w-3.5" />
+                  </Button>
                   <Button
                     variant={showCheckbox ? "default" : "outline"}
                     size="sm"
@@ -997,8 +963,8 @@ function TasksPageInner() {
                   >
                     <ListChecks className="h-3.5 w-3.5" />
                   </Button>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
             {showCheckbox && filteredTasks.length > 0 && (
@@ -1064,25 +1030,18 @@ function TasksPageInner() {
               </div>
             )}
 
+            {loadIssue && !missingTask && (
+              <TaskLoadIssue issue={loadIssue} loading={loading} stale={!!loadError && !!tasks.length} />
+            )}
             {loading && tasks.length === 0 ? (
               <div className="grid place-items-center py-20 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" /></div>
-            ) : missingTask && loadError && tasks.length === 0 ? null : loadError && tasks.length === 0 ? (
-              <div className="flex flex-col items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-sm font-medium text-destructive">任务数据加载失败</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{loadError}</p>
-                </div>
-                <Button size="sm" variant="outline" onClick={() => void fetchTasks()}>重试</Button>
-              </div>
             ) : (
               <>
-                {!missingTask && loadError && tasks.length > 0 && (
-                  <div className="mb-3 flex items-center justify-between rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2">
-                    <span className="text-xs text-destructive">刷新失败，当前显示的是上次内容</span>
-                    <Button size="sm" variant="ghost" onClick={() => void fetchTasks()}>重试</Button>
-                  </div>
-                )}
-                {filteredTasks.length === 0 ? <EmptyState icon={ListChecks} title={search.trim() ? "没有匹配的任务" : sidebarSelection.scope === "trash" ? "垃圾箱是空的" : "还没有任务"} description={search.trim() ? "只搜当前范围内的任务标题与标签，换个关键词试试" : sidebarSelection.scope === "trash" ? "删除的任务会在这里出现，可恢复或永久删除" : "写下下一步，或点右上角添加待办"} /> : (
+                {!filteredTasks.length ? (loadIssue ? null : (
+                  <EmptyState icon={ListChecks}
+                    title={hasFilters ? "没有匹配的任务" : isTrashScope ? "没有已删除的任务" : "还没有任务"}
+                    description={hasFilters ? "试试其他关键词或筛选条件" : isTrashScope ? "删除的任务会在这里出现，可直接恢复" : "写下下一步，或点右上角添加待办"} />
+                )) : isTrashScope ? <DeletedTaskList tasks={filteredTasks} /> : (
               <div className="overflow-hidden rounded-xl border bg-background">
                 {activeSections ? (
                   activeSections.map((section) => (

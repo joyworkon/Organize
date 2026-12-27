@@ -4,16 +4,15 @@
  * 集中管理 tasks/task_lists 的 fetch + CRUD，供工作台各组件订阅。
  * 乐观更新失败必须回滚 + toast（任务书红线）；副作用不进 setState updater（AGENTS.md）。
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { useCallback, useRef } from "react";
+import { useTaskWorkspaceData } from "./workspace";
 import { toast } from "@/hooks/use-toast";
-import type { Task, TaskWithTags, TaskList, Tag } from "@organize/shared";
+import type { Task, TaskWithTags, TaskList } from "@organize/shared";
 import { mutateTrash } from "@/lib/trash/client";
 import { applyTaskUpdate } from "@/lib/tasks/atomic-update";
 import { isNetworkSaveError } from "@/lib/offline/note-sync";
 import { enqueueTaskOp, makeTaskUpdateOp, type PendingTaskOp } from "@/lib/offline/task-queue";
 import { addTaskDeadLetterEntry } from "@/lib/offline/task-dead-letter";
-import { nextTaskRepositoryAfterLoad } from "@/lib/tasks/repository-load";
 import { deleteTaskListRemote, updateTaskListRemote } from "@/lib/tasks/task-list-mutation";
 
 /** 把被拒更改写入 per-user dead-letter（UI 在任务工作台呈现） */
@@ -42,89 +41,14 @@ export interface UseTaskRepositoryOptions {
 
 export function useTaskRepository(options?: UseTaskRepositoryOptions) {
   const enabled = options?.enabled ?? true;
-  const supabase = useMemo(() => createClient(), []);
-  const [tasks, setTasks] = useState<TaskWithTags[]>([]);
-  const [lists, setLists] = useState<TaskList[]>([]);
-  const [loading, setLoading] = useState(enabled);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  // 快照缓存（乐观回滚用）
   const snapshotRef = useRef<TaskWithTags[]>([]);
-  const stateRef = useRef({ tasks, lists });
-
-  useEffect(() => {
-    stateRef.current = { tasks, lists };
-  }, [tasks, lists]);
-
-  const fetchAll = useCallback(async () => {
-    if (!enabled) return;
-    setLoading(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const [
-        { data: tasksData, error: tasksError },
-        { data: listsData, error: listsError },
-        { data: tagLinks },
-        { data: tagsData },
-        { data: trashedData },
-      ] = await Promise.all([
-        supabase.from("tasks").select("*").eq("user_id", user.id)
-          .order("is_pinned", { ascending: false })
-          .order("sort_order", { ascending: true })
-          .order("created_at", { ascending: false }),
-        supabase.from("task_lists").select("*").eq("user_id", user.id)
-          .order("sort_order", { ascending: true })
-          .is("deleted_at", null),
-        supabase.from("task_tags").select("task_id, tag_id"),
-        supabase.from("tags").select("id, name, color").eq("user_id", user.id),
-        // 已删任务走 security definer RPC（RLS 下普通查询不可见，migration 050），
-        // 供侧栏垃圾桶计数使用
-        supabase.rpc("list_trashed_tasks"),
-      ]);
-
-      const plan = nextTaskRepositoryAfterLoad({
-        previousTasks: stateRef.current.tasks,
-        previousLists: stateRef.current.lists,
-        tasks: { data: tasksData as TaskWithTags[] | null, error: tasksError },
-        lists: { data: listsData as TaskList[] | null, error: listsError },
-      });
-      setLoadError(plan.loadError);
-      if (plan.loadError) return;
-
-      const tagMap = new Map((tagsData || []).map((t) => [t.id, t as Tag]));
-      const linksByTask = new Map<string, Tag[]>();
-      for (const link of tagLinks || []) {
-        const tag = tagMap.get(link.tag_id);
-        if (tag) {
-          const arr = linksByTask.get(link.task_id) || [];
-          arr.push(tag);
-          linksByTask.set(link.task_id, arr);
-        }
-      }
-
-      const tasksWithTags: TaskWithTags[] = plan.tasks.map((task) => ({
-        ...task,
-        tags: linksByTask.get(task.id) || [],
-      }));
-      // RPC 失败（如库未跑 migration 050）不阻塞主数据；合并已删任务只为侧栏计数，
-      // 各视图均按 deleted_at 过滤
-      const trashedTasks = Array.isArray(trashedData)
-        ? (trashedData as unknown as TaskWithTags[])
-        : [];
-
-      setTasks([...tasksWithTags, ...trashedTasks]);
-      snapshotRef.current = tasksWithTags;
-      setLists(plan.lists);
-    } finally {
-      setLoading(false);
-    }
-  }, [supabase, enabled]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    void fetchAll();
-  }, [enabled, fetchAll]);
+  const {
+    tasks, lists, loading, loadIssue: loadError, refetch: fetchAll, setTasks, setLists, supabase,
+  } = useTaskWorkspaceData({
+    enabled,
+    includeDependencies: false,
+    onLoaded: (workspace) => { snapshotRef.current = workspace.tasks; },
+  });
 
   /** 共用原子协议的字段更新；冲突/网络失败均有可见处理，返回是否真实落库（false = 乐观态已回滚） */
   const applyAtomicUpdate = useCallback(
@@ -177,7 +101,7 @@ export function useTaskRepository(options?: UseTaskRepositoryOptions) {
       toast({ title: "更新失败，已回滚", variant: "destructive" });
       return false;
     },
-    [supabase, fetchAll]
+    [supabase, fetchAll, setTasks]
   );
 
   /** 乐观切换置顶，失败回滚 */
@@ -195,7 +119,7 @@ export function useTaskRepository(options?: UseTaskRepositoryOptions) {
       setTasks(prev);
       toast({ title: "操作失败，已回滚", variant: "destructive" });
     }
-  }, [applyAtomicUpdate]);
+  }, [applyAtomicUpdate, setTasks]);
 
   /** 软删除任务（进回收站） */
   const softDeleteTask = useCallback(async (taskId: string) => {
@@ -209,7 +133,7 @@ export function useTaskRepository(options?: UseTaskRepositoryOptions) {
       setTasks(prev);
       toast({ title: "删除失败，已回滚", variant: "destructive" });
     }
-  }, [fetchAll]);
+  }, [fetchAll, setTasks]);
 
   /** 更新任务字段（通用，乐观；在线与离线共用原子协议） */
   const updateTask = useCallback(async (taskId: string, patch: Partial<Task>) => {
@@ -218,7 +142,7 @@ export function useTaskRepository(options?: UseTaskRepositoryOptions) {
     const applied = await applyAtomicUpdate(taskId, patch as Record<string, unknown>);
     if (!applied) return;
     snapshotRef.current = snapshotRef.current.map((t) => t.id === taskId ? { ...t, ...patch } : t);
-  }, [applyAtomicUpdate]);
+  }, [applyAtomicUpdate, setTasks]);
 
   /** 新建清单 */
   const createList = useCallback(async (name: string, icon?: string, color?: string) => {
@@ -230,7 +154,7 @@ export function useTaskRepository(options?: UseTaskRepositoryOptions) {
     if (error) { toast({ title: "创建清单失败", variant: "destructive" }); return; }
     setLists((cur) => [...cur, data as TaskList]);
     return data as TaskList;
-  }, [supabase, lists]);
+  }, [supabase, lists, setLists]);
 
   /** 改名/图标/颜色清单 */
   const updateList = useCallback(async (listId: string, patch: Partial<TaskList>) => {
@@ -241,7 +165,7 @@ export function useTaskRepository(options?: UseTaskRepositoryOptions) {
       setLists(prev);
       toast({ title: "更新清单失败，已回滚", variant: "destructive" });
     }
-  }, [supabase, lists]);
+  }, [supabase, lists, setLists]);
 
   /** 删除清单（任务移到未分类=list_id null） */
   const deleteList = useCallback(async (listId: string) => {
@@ -260,7 +184,7 @@ export function useTaskRepository(options?: UseTaskRepositoryOptions) {
     } else {
       toast({ title: "删除清单失败，已回滚", variant: "destructive" });
     }
-  }, [supabase, fetchAll, lists]);
+  }, [supabase, fetchAll, lists, setLists]);
 
   return {
     tasks, lists, loading, loadError,

@@ -38,10 +38,11 @@ function queryRows(table: string): unknown[] {
 
 /** fetchAll 里 await 的查询链：builder 方法链式返回自身，await 落到预置响应 */
 function makeQuery(data: unknown) {
-  const response = { data, error: null };
+  const response = { data, error: null, count: Array.isArray(data) ? data.length : null };
   const promise = Promise.resolve(response);
   const builder: Record<string, unknown> = {
     select: () => builder,
+    range: () => builder,
     eq: () => builder,
     order: () => builder,
     is: () => builder,
@@ -109,7 +110,7 @@ describe("useTaskRepository enabled 门控", () => {
       expect.arrayContaining(["tasks", "task_lists", "task_tags", "tags"])
     );
     expect(mocks.rpc).toHaveBeenCalledWith("list_trashed_tasks");
-    expect(view.api.current.tasks).toEqual([{ id: "t1", user_id: "u1", title: "任务甲", tags: [] }]);
+    expect(view.api.current.tasks).toEqual([{ id: "t1", user_id: "u1", title: "任务甲", tags: [], list_id: null, schedule_start_at: undefined }]);
     expect(view.api.current.loadError).toBeNull();
     expect(view.api.current.loading).toBe(false);
     view.unmount();
@@ -140,6 +141,42 @@ describe("useTaskRepository enabled 门控", () => {
     expect(mocks.from.mock.calls.map(([table]) => table)).toContain("tasks");
     expect(view.api.current.tasks).toHaveLength(1);
     expect(view.api.current.loading).toBe(false);
+    view.unmount();
+  });
+
+  it("静默刷新可以接替挂起的首屏，迟到的响应不能覆盖成功结果", async () => {
+    let finish!: (response: unknown) => void;
+    mocks.rpc.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const view = renderRepository(true);
+    await flush();
+    expect(view.api.current.loading).toBe(true);
+    await act(async () => {
+      window.dispatchEvent(new Event("organize:tasks-changed"));
+    });
+    expect(view.api.current.loading).toBe(false);
+    expect(view.api.current.tasks.map((task) => task.id)).toEqual(["t1"]);
+    await act(async () => {
+      finish({ data: [{ id: "old", deleted_at: "2026-12-01" }] });
+    });
+    expect(view.api.current.tasks.map((task) => task.id)).toEqual(["t1"]);
+    view.unmount();
+  });
+
+  it("主表读取失败时不清空任务和清单，成功重试后允许显示空列表", async () => {
+    mocks.from.mockImplementation((table: string) => makeQuery(table === "task_lists" ? [{ id: "l" }] : queryRows(table)));
+    const view = renderRepository(true);
+    await flush();
+    const { tasks, lists } = view.api.current;
+    mocks.from.mockImplementation((table: string) => makeQuery(table === "tasks" ? null : []));
+    await act(async () => { await view.api.current.refetch(); });
+    expect(view.api.current.loadError).toMatch(/加载失败/);
+    expect(view.api.current.tasks).toBe(tasks);
+    expect(view.api.current.lists).toBe(lists);
+    mocks.from.mockImplementation(() => makeQuery([]));
+    await act(async () => { window.dispatchEvent(new Event("organize:tasks-retry")); });
+    expect(view.api.current.loadError).toBeNull();
+    expect(view.api.current.tasks).toEqual([]);
+    expect(view.api.current.lists).toEqual([]);
     view.unmount();
   });
 

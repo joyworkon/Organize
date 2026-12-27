@@ -2,26 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { createClient } from "@/lib/supabase/client";
-import type {
-  Tag,
-  TagWithCount,
-  Task,
-  TaskDependency,
-  TaskList,
-  TaskWithTags,
-} from "@organize/shared";
+import type { Task, TaskList, TaskWithTags } from "@organize/shared";
 import type { SidebarSelection } from "@/components/tasks/task-sidebar";
-
-type SupabaseClient = ReturnType<typeof createClient>;
-
-export interface TaskWorkspaceData {
-  tasks: TaskWithTags[];
-  lists: TaskList[];
-  tags: TagWithCount[];
-  dependencies: TaskDependency[];
-  /** 辅助查询（清单/标签/依赖/垃圾桶）失败说明；主查询失败直接抛错（F03） */
-  warnings: string[];
-}
+import { EMPTY_WORKSPACE, TaskReadError, fetchTaskWorkspace, type TaskWorkspaceData } from "./repository-load";
+export { fetchTaskWorkspace, type TaskWorkspaceData } from "./repository-load";
 
 export function taskDate(task: Task): string | null {
   return task.schedule_start_at || task.due_date || null;
@@ -164,154 +148,53 @@ export function searchTasks(
   });
 }
 
-function describeReason(reason: unknown): string {
-  if (reason && typeof reason === "object" && "message" in reason) return String(reason.message);
-  return String(reason);
+/** 点击一次重试即可让页面、侧栏、移动菜单同时核对数量。 */
+export function retryTaskReads() {
+  window.dispatchEvent(new Event("organize:tasks-retry"));
 }
 
-export async function fetchTaskWorkspace(
-  supabase: SupabaseClient
-): Promise<TaskWorkspaceData> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { tasks: [], lists: [], tags: [], dependencies: [], warnings: [] };
-
-  // F03：主查询（tasks）失败抛错，由调用方保留旧数据并提供重试；
-  // 辅助查询失败收集为 warnings 单独说明，不吞掉也不阻塞主数据
-  const results = await Promise.allSettled([
-    (async () => {
-      // F04：数据库单请求默认 1000 行上限——分块循环拉全量，
-      // 保证侧栏计数/提醒汇总/搜索不吃静默截断
-      const PAGE = 1000;
-      const SAFETY_MAX = 10000;
-      const rows: Task[] = [];
-      for (let from = 0; from < SAFETY_MAX; from += PAGE) {
-        const { data, error } = await supabase
-          .from("tasks")
-          .select("*")
-          .eq("user_id", user.id)
-          .order("is_pinned", { ascending: false })
-          .order("sort_order", { ascending: true })
-          .order("created_at", { ascending: false })
-          .order("id", { ascending: false })
-          .range(from, from + PAGE - 1);
-        if (error) throw error;
-        rows.push(...((data || []) as Task[]));
-        if (!data || data.length < PAGE) break;
-      }
-      return { data: rows, error: null };
-    })(),
-    supabase
-      .from("task_lists")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("sort_order", { ascending: true })
-      .is("deleted_at", null),
-    supabase.from("task_tags").select("task_id, tag_id"),
-    supabase.from("tags").select("id, name, color").eq("user_id", user.id),
-    supabase
-      .from("task_dependencies")
-      .select("*")
-      .eq("user_id", user.id),
-    // 已删任务走 security definer RPC（RLS 下普通查询不可见，migration 050），
-    // 供垃圾桶 scope 列表与侧栏计数使用
-    supabase.rpc("list_trashed_tasks"),
-  ]);
-
-  const [taskResult, listResult, tagLinkResult, tagResult, dependencyResult, trashedResult] = results;
-  if (taskResult.status === "rejected") {
-    throw new Error(`任务数据加载失败：${describeReason(taskResult.reason)}`);
-  }
-  const warnings: string[] = [];
-  const auxLabels = ["清单列表", "标签关联", "标签", "任务依赖", "垃圾桶"];
-  results.slice(1).forEach((result, index) => {
-    if (result.status === "rejected") {
-      warnings.push(`${auxLabels[index]}加载失败：${describeReason(result.reason)}`);
-    }
-  });
-
-  const taskData = taskResult.status === "fulfilled" ? taskResult.value.data : null;
-  const listData = listResult.status === "fulfilled" ? listResult.value.data : null;
-  const tagLinks = tagLinkResult.status === "fulfilled" ? tagLinkResult.value.data : null;
-  const tagData = tagResult.status === "fulfilled" ? tagResult.value.data : null;
-  const dependencyData = dependencyResult.status === "fulfilled" ? dependencyResult.value.data : null;
-
-  const lists = (listData || []) as TaskList[];
-  const listByCategory = new Map<string, string>();
-  for (const list of lists) {
-    if (list.name === "工作") listByCategory.set("work", list.id);
-    if (list.name === "学习") listByCategory.set("study", list.id);
-    if (list.name === "生活") listByCategory.set("life", list.id);
-  }
-  const tagMap = new Map((tagData || []).map((tag) => [tag.id, tag as Tag]));
-  const tagsByTask = new Map<string, Tag[]>();
-  const tagCounts = new Map<string, number>();
-  for (const link of tagLinks || []) {
-    const tag = tagMap.get(link.tag_id);
-    if (!tag) continue;
-    tagsByTask.set(link.task_id, [
-      ...(tagsByTask.get(link.task_id) || []),
-      tag,
-    ]);
-    tagCounts.set(link.tag_id, (tagCounts.get(link.tag_id) || 0) + 1);
-  }
-  const tasks = (taskData || []).map((value) => {
-    const task = value as Task;
-    return {
-      ...task,
-      list_id: task.list_id || listByCategory.get(task.category) || null,
-      schedule_start_at: task.schedule_start_at || task.due_date,
-      tags: tagsByTask.get(task.id) || [],
-    } as TaskWithTags;
-  });
-  const tags = (tagData || []).map((tag) => ({
-    ...(tag as Tag),
-    task_count: tagCounts.get(tag.id) || 0,
-  }));
-  // 垃圾桶 RPC 失败不阻塞工作台主数据，仅垃圾桶视图拿不到已删项（记入 warnings）
-  const trashedTasks = trashedResult.status === "fulfilled" && Array.isArray(trashedResult.value)
-    ? (trashedResult.value as unknown as TaskWithTags[])
-    : [];
-  return {
-    tasks: [...tasks, ...trashedTasks],
-    lists,
-    tags,
-    dependencies: (dependencyData || []) as TaskDependency[],
-    warnings,
-  };
-}
-
-export function useTaskWorkspaceData(options?: { onLoaded?: () => void }) {
+export function useTaskWorkspaceData(options?: {
+  enabled?: boolean;
+  includeDependencies?: boolean;
+  onLoaded?: (workspace: TaskWorkspaceData) => void;
+}) {
+  const { enabled = true, includeDependencies = true } = options || {};
   const supabase = useMemo(() => createClient(), []);
   const onLoadedRef = useRef(options?.onLoaded);
   onLoadedRef.current = options?.onLoaded;
-  const [data, setData] = useState<TaskWorkspaceData>({
-    tasks: [],
-    lists: [],
-    tags: [],
-    dependencies: [],
-    warnings: [],
-  });
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(EMPTY_WORKSPACE);
+  const saved = useRef(data);
+  saved.current = data;
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
+  const sequence = useRef<symbol | null>(null);
+
   const refetch = useCallback(async (opts?: { silent?: boolean }) => {
-    // 事件驱动的刷新不盖遮罩，避免日历改期时把视图闪没
-    const loud = !opts?.silent;
-    if (loud) setLoading(true);
-    setError(null);
+    if (!enabled) return false;
+    const current = Symbol();
+    sequence.current = current;
+    if (!opts?.silent) setLoading(true);
     try {
-      setData(await fetchTaskWorkspace(supabase));
-      onLoadedRef.current?.();
+      const next = await fetchTaskWorkspace(supabase, saved.current, includeDependencies);
+      if (current !== sequence.current) return false;
+      saved.current = next;
+      setData(next);
+      setError(null);
+      onLoadedRef.current?.(next);
       return true;
     } catch (e) {
-      // F03：主查询失败保留旧数据，暴露错误给调用方展示重试
-      setError(e instanceof Error ? e.message : "任务数据加载失败");
+      if (current !== sequence.current) return false;
+      if (e instanceof TaskReadError && e.ownerId !== saved.current.ownerId) {
+        saved.current = EMPTY_WORKSPACE;
+        setData(EMPTY_WORKSPACE);
+      }
+      setError(e instanceof TaskReadError ? e.message : "任务加载失败");
       return false;
     } finally {
-      if (loud) setLoading(false);
+      // 静默刷新也可能接替首屏请求，只有最后一轮能撤销加载态。
+      if (current === sequence.current) setLoading(false);
     }
-  }, [supabase]);
+  }, [enabled, includeDependencies, supabase]);
 
   const setTasks = useCallback((updater: SetStateAction<TaskWithTags[]>) => {
     setData((current) => ({
@@ -320,12 +203,30 @@ export function useTaskWorkspaceData(options?: { onLoaded?: () => void }) {
     }));
   }, []);
 
+  const setLists = useCallback((updater: SetStateAction<TaskList[]>) => {
+    setData((current) => ({
+      ...current,
+      lists: typeof updater === "function" ? updater(current.lists) : updater,
+    }));
+  }, []);
+
   useEffect(() => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
     void refetch();
     const reload = () => { void refetch({ silent: true }); };
+    const retry = () => { void refetch(); };
     window.addEventListener("organize:tasks-changed", reload);
-    return () => window.removeEventListener("organize:tasks-changed", reload);
-  }, [refetch]);
+    window.addEventListener("organize:tasks-retry", retry);
+    return () => {
+      sequence.current = null;
+      window.removeEventListener("organize:tasks-changed", reload);
+      window.removeEventListener("organize:tasks-retry", retry);
+    };
+  }, [enabled, refetch]);
 
-  return { ...data, loading, error, refetch, setTasks, supabase };
+  const loadIssue = error || (data.warnings.length ? data.warnings.join("、") + "加载失败" : null);
+  return { ...data, loading, error, loadIssue, refetch, setTasks, setLists, supabase };
 }
