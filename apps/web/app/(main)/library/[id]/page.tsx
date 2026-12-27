@@ -30,8 +30,7 @@ import { ArrowLeft, ExternalLink, Loader2, Clock, Zap, BookOpen, Inbox, Highligh
 import { estimateReadingTime, formatReadingTime } from "@/lib/reading-time";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { htmlToTextParagraphs } from "@/lib/tiptap-utils";
-import type { JSONContent } from "@tiptap/core";
+import { FullTextDialog } from "@/components/reading/full-text-dialog";
 import Link from "next/link";
 import { CollectionBackLink } from "@/components/layout/mobile-navigation";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -141,7 +140,7 @@ export default function ReadingDetailPage() {
   const deepLinkId = useSearchParams().get("hl");
   const consumedLink = useRef<string | null>(null);
   const locatedHighlight = useRef(false);
-  const [isConvertingToNote, setIsConvertingToNote] = useState(false);
+  const [importSource, setImportSource] = useState<string | null>(null);
   const [isRefetching, setIsRefetching] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
 
@@ -262,6 +261,7 @@ export default function ReadingDetailPage() {
     setLoading(true);
     setLoadError(false);
     setItem(null);
+    setImportSource(null);
     otherItemsRef.current = [];
     setOtherItems([]);
     setOtherItemsLoadError(null);
@@ -726,113 +726,6 @@ export default function ReadingDetailPage() {
     }
   }, [fullWidth, itemId, supabase]);
 
-  // 全文始终单独创建，不查找或覆盖读书笔记及摘录副本。
-  const noteLockRef = useRef(false);
-  const handleConvertToNote = useCallback(async () => {
-    if (!item || isConvertingToNote || noteLockRef.current) return;
-    noteLockRef.current = true;
-    setIsConvertingToNote(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        toast({ title: "请先登录", variant: "destructive" });
-        return;
-      }
-      toast({ title: "正在创建笔记..." });
-
-      const title = item.title || "无标题笔记";
-      const paragraphs = htmlToTextParagraphs(item.content || "");
-      if (paragraphs.length > 50 || !paragraphs.length) {
-        toast({ title: paragraphs.length ? "正文超出当前导入范围，未创建笔记" : "暂无可导入正文", variant: "destructive" });
-        return;
-      }
-
-      const content: JSONContent = {
-        type: "doc",
-        content: [
-          {
-            type: "heading",
-            attrs: { level: 1 },
-            content: [{ type: "text", text: title }]
-          },
-          {
-            type: "paragraph",
-            content: [
-              { type: "text", text: "原文链接：" },
-              {
-                type: "text",
-                text: isInternalUrn(item.url) ? "查看导入物料" : item.url,
-                marks: [{ type: "link", attrs: { href: isInternalUrn(item.url) ? `/library/${item.id}` : item.url, target: "_blank" } }]
-              }
-            ]
-          },
-          { type: "paragraph" },
-          ...paragraphs.map(p => ({
-            type: "paragraph" as const,
-            content: p.trim() ? [{ type: "text" as const, text: p.trim() }] : undefined
-          })).filter(n => n.content),
-          ...(highlights.length > 0
-            ? [
-                {
-                  type: "heading" as const,
-                  attrs: { level: 2 },
-                  content: [{ type: "text" as const, text: "阅读高亮" }],
-                },
-                ...[...highlights].reverse().flatMap((highlight) => [
-                  {
-                    type: "blockquote" as const,
-                    content: [
-                      {
-                        type: "paragraph" as const,
-                        content: [{ type: "text" as const, text: highlight.content }],
-                      },
-                    ],
-                  },
-                  ...(highlight.note
-                    ? [
-                        {
-                          type: "paragraph" as const,
-                          content: [
-                            {
-                              type: "text" as const,
-                              text: `批注：${highlight.note}`,
-                            },
-                          ],
-                        },
-                      ]
-                    : []),
-                ]),
-              ]
-            : []),
-        ]
-      };
-
-      const { data, error } = await supabase
-        .from("notes")
-        .insert({
-          title,
-          content,
-          user_id: user.id,
-          reading_item_id: itemId
-        })
-        .select()
-        .single();
-
-      if (error || !data) {
-        toast({ title: "创建笔记失败", variant: "destructive" });
-        return;
-      }
-
-      toast({ title: "笔记创建成功" });
-      router.push(`/notes/${data.id}`);
-    } catch {
-      toast({ title: "创建笔记失败", variant: "destructive" });
-    } finally {
-      noteLockRef.current = false;
-      setIsConvertingToNote(false);
-    }
-  }, [highlights, item, itemId, supabase, router, isConvertingToNote]);
-
   // 抓取失败（只存了链接）的条目：在阅读页直接重新抓取，而不是只显示「无法提取正文内容」
   const handleRefetch = useCallback(async () => {
     if (!item || isRefetching) return;
@@ -1169,13 +1062,8 @@ export default function ReadingDetailPage() {
                 <DropdownMenuItem onSelect={() => void readingNotes.manage()}>
                   <PenLine className="mr-2 h-4 w-4" />本文的笔记
                 </DropdownMenuItem>
-                <DropdownMenuItem disabled={isConvertingToNote} onSelect={() => void handleConvertToNote()}>
-                  {isConvertingToNote ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <FileText className="mr-2 h-4 w-4" />
-                  )}
-                  全文转为笔记
+                <DropdownMenuItem onSelect={() => setImportSource(item.id)}>
+                  <FileText className="mr-2 h-4 w-4" />导入全文…
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setShareDialogOpen(true)}>
                   <Share2 className="mr-2 h-4 w-4" />
@@ -1199,7 +1087,9 @@ export default function ReadingDetailPage() {
                 <DropdownMenuItem onSelect={() => void readingNotes.manage()}>
                   <PenLine className="mr-2 h-4 w-4" />本文的笔记
                 </DropdownMenuItem>
-                <DropdownMenuItem disabled={isConvertingToNote} onSelect={() => void handleConvertToNote()}><FileText className="mr-2 h-4 w-4" />全文转为笔记</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setImportSource(item.id)}>
+                  <FileText className="mr-2 h-4 w-4" />导入全文…
+                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setShareDialogOpen(true)}><Share2 className="mr-2 h-4 w-4" />分享文章</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => setBionicMode(!bionicMode)}><Zap className="mr-2 h-4 w-4" />{bionicMode ? "关闭速读" : "开启速读"}</DropdownMenuItem>
@@ -1495,6 +1385,9 @@ export default function ReadingDetailPage() {
         </div>
       )}
 
+      {importSource === item.id && (
+        <FullTextDialog item={item} highlights={highlights} onClose={() => setImportSource(null)} />
+      )}
       <ResourceShareDialog
         resourceType="reading_item"
         resourceId={itemId}
