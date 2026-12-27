@@ -243,6 +243,18 @@ export const BACKUP_TABLE_QUERIES: readonly TableQueryConfig[] = [
     userOwned: true,
     order: ["id"],
   },
+  {
+    table: "note_groups",
+    columns: "id, name, sort_order, created_at, updated_at",
+    userOwned: true,
+    order: ["id"],
+  },
+  {
+    table: "note_group_members",
+    columns: "note_id, group_id, created_at",
+    userOwned: true,
+    order: ["note_id"],
+  },
 ] as const;
 
 /**
@@ -295,6 +307,7 @@ export async function fetchBackupData(
   );
 
   if (
+    BACKUP_TABLE_QUERIES.length !== BACKUP_TABLES.length ||
     BACKUP_TABLE_QUERIES.some(
       (config, index) => config.table !== BACKUP_TABLES[index]
     )
@@ -504,5 +517,7 @@ export function pruneExportData(data: BackupData): BackupData {
           : importFileIds.has(String(row.source_id)))
   );
 
+  // 软删除的笔记不进备份，空组仍保留。活跃笔记缺组时交给预检拒绝，避免静默丢失。
+  kept.note_group_members = data.note_group_members.filter((row) => noteIds.has(String(row.note_id)));
   return kept;
 }

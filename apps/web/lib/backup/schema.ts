@@ -1,7 +1,7 @@
 export const BACKUP_FORMAT = "organize-backup";
-export const BACKUP_VERSION = 9;
-/** 备份版本兼容范围：v9 是当前格式（093 起收录整理稿溯源），v2–v8 仍可导入（新表按空处理） */
-export const BACKUP_ACCEPTED_VERSIONS = [2, 3, 4, 5, 6, 7, 8, 9] as const;
+export const BACKUP_VERSION = 10;
+/** 备份版本兼容范围：v10 收录笔记分组及归属，v2–v9 仍可导入（新表按空处理） */
+export const BACKUP_ACCEPTED_VERSIONS = [2, 3, 4, 5, 6, 7, 8, 9, BACKUP_VERSION] as const;
 export const BACKUP_MAX_BYTES = 10 * 1024 * 1024;
 export const BACKUP_MAX_ROWS_PER_TABLE = 10_000;
 export const BACKUP_MAX_TOTAL_ROWS = 50_000;
@@ -52,6 +52,8 @@ const TABLE_SINCE = {
   collection_items: 8,
   // 093（备份 v9）：整理稿溯源（digest 是 reading_item，来源 id 随来源表重映射）
   digest_sources: 9,
+  note_groups: 10,
+  note_group_members: 10,
 } as const satisfies Record<string, BackupVersion>;
 
 export type BackupTable = keyof typeof TABLE_SINCE;
@@ -556,6 +558,28 @@ const rowSchemas: Record<BackupTable, RowSchema> = {
     },
     keyFields: ["id"],
   },
+  note_groups: {
+    fields: {
+      id: isUuid,
+      // 与 094 的 btrim + char_length 对齐，避免按 UTF-16 码元截断 emoji。
+      name: (value) => {
+        if (typeof value !== "string" || value.includes("\0")) return false;
+        let start = 0;
+        let end = value.length;
+        while (start < end && value[start] === " ") start++;
+        while (end > start && value[end - 1] === " ") end--;
+        return start < end && end - start <= 80 && Array.from(value.slice(start, end)).length <= 40;
+      },
+      sort_order: (value) => isInteger(value) && Number(value) >= -2147483648 && Number(value) <= 2147483647,
+      created_at: isTimestamp,
+      updated_at: isTimestamp,
+    },
+    keyFields: ["id"],
+  },
+  note_group_members: {
+    fields: { note_id: isUuid, group_id: isUuid, created_at: isTimestamp },
+    keyFields: ["note_id"],
+  },
   digest_sources: {
     fields: {
       id: isUuid,
@@ -658,7 +682,7 @@ export function inspectBackupV2(input: unknown): BackupInspection {
   const version = BACKUP_ACCEPTED_VERSIONS.find((candidate) => candidate === value.version);
   if (!version) {
     issues.push(
-      issue("UNSUPPORTED_VERSION", "$.version", "仅支持 organize-backup v2–v9")
+      issue("UNSUPPORTED_VERSION", "$.version", `仅支持 organize-backup v2–v${BACKUP_VERSION}`)
     );
   }
   if (!isTimestamp(value.exportedAt)) {
@@ -865,6 +889,9 @@ function validateRelationships(data: BackupData, issues: BackupIssue[]) {
     importFiles: idSet(data.import_files),
     digests: idSet(data.reading_items),
   };
+
+  checkRefs(data.note_group_members, "note_id", ids.notes, "note_group_members", issues);
+  checkRefs(data.note_group_members, "group_id", idSet(data.note_groups), "note_group_members", issues);
 
   const chosen = new Set<string>();
   data.notes.forEach((note, index) => {

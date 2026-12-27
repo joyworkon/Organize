@@ -82,7 +82,7 @@ export default function SettingsPage() {
         throw new Error("未登录");
       }
 
-      // 与「导出数据 (JSON)」同一条导出链（fetchBackupData → 剪枝 → v5），
+      // 与「导出数据 (JSON)」同一条导出链（fetchBackupData → 剪枝 → 当前版本），
       // 附件包是它的伴生容器（设计 §3：成对交付，恢复时两个文件一起用）
       const backupData = pruneExportData(await fetchBackupData(supabase, user.id));
       const exportObj = createBackupV2(backupData);
@@ -351,7 +351,7 @@ export default function SettingsPage() {
             <h2 className="text-lg font-semibold">数据管理</h2>
           </div>
           <p className="text-sm text-muted-foreground mb-3">
-            导出你的所有数据，用于备份或迁移。
+            导出个人内容，用于备份或迁移。
           </p>
           {/* P0-04：包含/排除清单——不打包的东西必须明说，禁止「成功但丢数据」 */}
           <details className="mb-4 rounded-md border bg-muted/30 text-sm">
@@ -362,7 +362,7 @@ export default function SettingsPage() {
               <div>
                 <span className="font-medium text-foreground">包含（{BACKUP_TABLES.length} 张表）：</span>
                 <span className="text-muted-foreground">
-                  阅读条目与整理稿（含来源溯源）、笔记（含层级/页面设置/版本历史/评论/建议）、任务（清单/依赖/提醒/附件元数据/动态/模板/日程时间与重复规则）、速记（含转笔记关联）、任务↔笔记双链、标签、高亮、收藏、同步块、数据库块、倒数日、复盘（经验）、集合、构思画布、文件导入记录
+                  阅读条目与整理稿（含来源溯源）、笔记（含笔记分组、成员归属、层级、页面设置、版本历史、评论和建议）、任务（清单/依赖/提醒/附件元数据/动态/模板/日程时间与重复规则）、速记（含转笔记关联）、任务↔笔记双链、标签、高亮、收藏、同步块、数据库块、倒数日、复盘（经验）、集合、构思画布、文件导入记录
                 </span>
               </div>
               <div>
@@ -375,11 +375,11 @@ export default function SettingsPage() {
               <div>
                 <span className="font-medium text-destructive">不包含：</span>
                 <span className="text-muted-foreground">
-                  登录凭据（auth）、插件配置、公开分享链接、AI 服务配置（含密钥，永不导出）、回收站中的软删除行、笔记分组（暂未包含，恢复后笔记回到「未分组」）；纯 JSON 导出不含附件文件本体
+                  登录凭据（auth）、插件配置、公开分享链接、AI 服务配置（含密钥，永不导出）、回收站中的内容和协作授权。纯 JSON 导出不含附件文件本体。
                 </span>
               </div>
               <div className="text-muted-foreground">
-                恢复为「整体替换」语义：只允许恢复到空账户，ID 全部重新生成并重建内部链接与任务绑定。
+                只能恢复到空账户。恢复时会重新生成 ID，重建内部链接、任务绑定与分组归属。v2–v9 备份没有笔记分组，恢复后笔记会出现在「未分组」。
               </div>
             </div>
           </details>
@@ -450,7 +450,7 @@ export default function SettingsPage() {
               <h3 className="text-sm font-medium">隐私说明</h3>
               <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                 你的数据仅存于你自己的账户空间（行级隔离），不会与其他用户共享。
-                「导出数据」可随时带走全部数据的 JSON 副本；附件文件本体请选「JSON + 附件包」携带。
+                「导出数据」会按备份清单生成 JSON 副本。需要附件文件时请选择「JSON + 附件包」。
               </p>
             </div>
             <div>

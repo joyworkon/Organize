@@ -50,6 +50,15 @@ describe("expandGroupName", () => {
 });
 
 describe("sanitizeAiProposals / parseJsonFromModel", () => {
+  it("预览按实际字符截断名称，重复 ID 不影响组内计数", () => {
+    const name = "文".repeat(39) + "📖";
+    const groups = sanitizeAiProposals([{ name: name + "续", noteIds: ["a", "a", "b"] }], new Set(["a", "b"]));
+    expect(groups[0]).toMatchObject({ name, noteIds: ["a", "b"] });
+    const tags = [name + "续", name + "续"];
+    const local = proposeGroupsLocally([note("a", "A", "", tags), note("b", "B", "", tags)]);
+    expect(local[0]).toMatchObject({ name, noteIds: ["a", "b"] });
+  });
+
   it("只保留已知 id，每篇只进第一个组，丢弃空组", () => {
     const parsed = parseJsonFromModel('好的：\n```json\n{"groups":[{"name":"读书","noteIds":["a","b","zzz"]},{"name":"重复","noteIds":["a"]},{"name":"工作","noteIds":["c"]}]}\n```');
     const groups = sanitizeAiProposals(parsed, new Set(["a", "b", "c"]));

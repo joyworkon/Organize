@@ -27,6 +27,7 @@ import {
   createNoteGroup,
   deleteNoteGroup,
   moveNotesToGroup,
+  normalizeGroupName,
   notifyNoteGroupsChanged,
   renameNoteGroup,
   shouldShowGroupsLoadError,
@@ -647,6 +648,7 @@ export default function NotesPage() {
       notifyNoteGroupsChanged();
       if (success) toast({ title: success });
     } catch (err) {
+      notifyNoteGroupsChanged();
       toast({ title: "分组操作失败", description: err instanceof Error ? err.message : undefined, variant: "destructive" });
     }
   }, []);
@@ -657,7 +659,7 @@ export default function NotesPage() {
     await runGroupOp(async () => {
       const created = await createNoteGroup(supabase, groupsUserId, name, groups.length);
       setActiveGroup(created.id);
-    }, `已创建分组「${name.trim()}」`);
+    }, `已创建分组「${normalizeGroupName(name)}」`);
   }, [groupsUserId, groups.length, runGroupOp, supabase]);
   const handleRenameGroup = useCallback(async (group: NoteGroup) => {
     const name = await showPrompt({ title: "重命名分组", defaultValue: group.name, confirmText: "保存" });

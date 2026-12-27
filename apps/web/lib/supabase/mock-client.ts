@@ -46,7 +46,9 @@ const SOFT_DELETE_TABLES = new Set([
 ]);
 
 // 链式查询构造器：支持 select/insert/update/delete + 常见过滤器，且可 await
-class MockQuery implements PromiseLike<{ data: any; count: number | null; error: null }> {
+type MockQueryResult = { data: any; count: number | null; error: null | { code: string; message: string } };
+
+class MockQuery implements PromiseLike<MockQueryResult> {
   private table: string;
   private op: "select" | "insert" | "upsert" | "update" | "delete" = "select";
   private filters: Filter[] = [];
@@ -200,12 +202,19 @@ class MockQuery implements PromiseLike<{ data: any; count: number | null; error:
     return this;
   }
 
-  private run(): { data: any; count: number | null; error: null } {
+  private run(): MockQueryResult {
     const rows = this.rows();
 
     if (this.op === "insert" || this.op === "upsert") {
       const items = Array.isArray(this.payload) ? this.payload : [this.payload];
       const now = new Date().toISOString();
+      if (this.table === "note_group_members") {
+        // 先验证整批，再修改内存表。与 094 的两个同用户复合外键一致。
+        const invalid = items.some((it) => it.user_id !== MOCK_USER.id ||
+          !mockDb.note_groups.some((g) => g.id === it.group_id && g.user_id === it.user_id) ||
+          !mockDb.notes.some((n) => n.id === it.note_id && n.user_id === it.user_id));
+        if (invalid) return { data: null, count: null, error: { code: "23503", message: "分组或笔记不存在" } };
+      }
       const mutated = items.map((it) => {
         const existing = this.op === "upsert"
           ? rows.find((row) =>
@@ -244,6 +253,11 @@ class MockQuery implements PromiseLike<{ data: any; count: number | null; error:
     if (this.op === "delete") {
       const targets = new Set(this.applyFilters(rows));
       mockDb[this.table] = rows.filter((r) => !targets.has(r));
+      if (this.table === "note_groups" || this.table === "notes") {
+        const key = this.table === "notes" ? "note_id" : "group_id";
+        const removed = new Set([...targets].map((r) => r.id));
+        mockDb.note_group_members = (mockDb.note_group_members || []).filter((m) => !removed.has(m[key]));
+      }
       if (this.table === "notes" || this.table === "reading_items") {
         const column = this.table === "notes" ? "note_id" : "reading_item_id";
         const removed = new Set([...targets].map((r) => r.id));
@@ -278,8 +292,8 @@ class MockQuery implements PromiseLike<{ data: any; count: number | null; error:
     return { data: result, count: this.wantCount ? count : null, error: null };
   }
 
-  then<TResult1 = { data: any; count: number | null; error: null }, TResult2 = never>(
-    onfulfilled?: ((value: { data: any; count: number | null; error: null }) => TResult1 | PromiseLike<TResult1>) | null,
+  then<TResult1 = MockQueryResult, TResult2 = never>(
+    onfulfilled?: ((value: MockQueryResult) => TResult1 | PromiseLike<TResult1>) | null,
     onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null
   ): PromiseLike<TResult1 | TResult2> {
     return Promise.resolve(this.run()).then(onfulfilled, onrejected);

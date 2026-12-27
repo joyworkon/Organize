@@ -908,8 +908,9 @@ function SidebarGroupedNotes({
     try {
       await moveNotesToGroup(supabase, userId, [noteId], key === UNGROUPED_KEY ? null : key);
       notifyNoteGroupsChanged();
-    } catch {
-      /* 失败时列表保持原样 */
+    } catch (error) {
+      toast({ title: "移动分组失败", description: error instanceof Error ? error.message : "请刷新后重试", variant: "destructive" });
+      notifyNoteGroupsChanged();
     }
   };
 

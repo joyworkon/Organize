@@ -11,7 +11,7 @@ import { toast } from "@/hooks/use-toast";
 import { useAiAvailability } from "@/hooks/use-ai-availability";
 import { proposeGroupsLocally, type AutoGroupNote, type GroupProposal } from "@/lib/notes/auto-group";
 import { describeAutoGroupApplyFailure, describeAutoGroupApplySuccess } from "@/lib/notes/auto-group-apply";
-import { createNoteGroup, moveNotesToGroup, normalizeGroupName, notifyNoteGroupsChanged } from "@/lib/notes/groups";
+import { createNoteGroup, limitGroupName, moveNotesToGroup, normalizeGroupName, notifyNoteGroupsChanged } from "@/lib/notes/groups";
 import { cn } from "@/lib/utils";
 
 interface EditableProposal extends GroupProposal {
@@ -193,9 +193,11 @@ export function AutoGroupDialog({
                   <Input
                     value={p.name}
                     aria-label="分组名称"
-                    maxLength={40}
                     className="h-8 flex-1 font-medium"
-                    onChange={(e) => setProposals((cur) => cur.map((x) => (x.key === p.key ? { ...x, name: e.target.value } : x)))}
+                    onChange={(e) => {
+                      const name = limitGroupName(e.target.value);
+                      setProposals((cur) => cur.map((x) => (x.key === p.key ? { ...x, name } : x)));
+                    }}
                   />
                   <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{p.reason}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">{p.noteIds.length} 篇</span>

@@ -401,10 +401,37 @@ function fixtureData(): BackupData {
         created_at: timestamp,
       },
     ],
+    note_groups: [{
+      id: "d6000000-0000-4000-8000-000000000001",
+      name: "阅读", sort_order: -1, created_at: timestamp, updated_at: timestamp,
+    }],
+    note_group_members: [{
+      note_id: ids.note, group_id: "d6000000-0000-4000-8000-000000000001", created_at: timestamp,
+    }],
   };
 }
 
 describe("Backup V2", () => {
+  it("v10 只允许有效分组和一篇笔记一个归属", () => {
+    const backup = createBackupV2(fixtureData(), timestamp);
+    const { note_groups, note_group_members } = backup.data;
+    for (const patch of [{ name: "  " }, { name: "📚".repeat(41) }, { sort_order: 2 ** 31 }, { sort_order: 1.5 }]) {
+      expect(inspectBackupV2({ ...backup, data: {
+        ...backup.data, note_groups: [{ ...note_groups[0], ...patch }],
+      } }).ok).toBe(false);
+    }
+    for (const patch of [{ group_id: ids.tag }, { note_id: ids.tag }, { user_id: ids.note }]) {
+      expect(inspectBackupV2({ ...backup, data: {
+        ...backup.data, note_group_members: [{ ...note_group_members[0], ...patch }],
+      } }).ok).toBe(false);
+    }
+    note_groups[0].name = "📚".repeat(40);
+    expect(inspectBackupV2(backup).ok).toBe(true);
+    note_group_members.push({ ...note_group_members[0] });
+    backup.manifest.counts.note_group_members++;
+    expect(inspectBackupV2(backup)).toMatchObject({ ok: false, issues: [{ code: "DUPLICATE_ID" }] });
+  });
+
   it("validates a complete dependency-ordered fixture", () => {
     const backup = createBackupV2(fixtureData(), timestamp);
     expect(inspectBackupV2(JSON.stringify(backup))).toEqual({

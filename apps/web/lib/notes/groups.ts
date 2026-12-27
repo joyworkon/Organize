@@ -15,8 +15,13 @@ export function notifyNoteGroupsChanged() {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(NOTE_GROUPS_CHANGED));
 }
 
+/** 与数据库 094 的 char_length 一致，按 Unicode 字符截断，保留输入中的空格。 */
+export function limitGroupName(name: string): string {
+  return Array.from(name).slice(0, GROUP_NAME_MAX).join("");
+}
+
 export function normalizeGroupName(name: string): string {
-  return name.replace(/\s+/g, " ").trim().slice(0, GROUP_NAME_MAX);
+  return limitGroupName(name.replace(/\s+/g, " ").trim()).trimEnd();
 }
 
 export interface NoteGroupsState {
@@ -125,8 +130,7 @@ export async function renameNoteGroup(supabase: SupabaseClient, groupId: string,
 
 /** 删除分组：只删组和归属关系，笔记回到「未分组」 */
 export async function deleteNoteGroup(supabase: SupabaseClient, groupId: string) {
-  const members = await supabase.from("note_group_members").delete().eq("group_id", groupId);
-  if (members.error) throw new Error(members.error.message);
+  // 094 的复合外键负责级联，删除组失败时成员也留在原处。
   const { error } = await supabase.from("note_groups").delete().eq("id", groupId);
   if (error) throw new Error(error.message);
 }
@@ -139,11 +143,15 @@ export async function moveNotesToGroup(
   groupId: string | null
 ) {
   if (noteIds.length === 0) return;
-  const removed = await supabase.from("note_group_members").delete().in("note_id", noteIds);
-  if (removed.error) throw new Error(removed.error.message);
-  if (!groupId) return;
-  const { error } = await supabase
-    .from("note_group_members")
-    .insert(noteIds.map((noteId) => ({ note_id: noteId, group_id: groupId, user_id: userId })));
-  if (error) throw new Error(error.message);
+  const ids = [...new Set(noteIds)];
+  const members = supabase.from("note_group_members");
+  // 一个请求对应一条 SQL。目标被删除、整批中有无权移动的笔记时，原有归属不受影响。
+  const { error } = groupId === null
+    ? await members.delete().eq("user_id", userId).in("note_id", ids)
+    : await members.upsert(
+        ids.map((note_id) => ({ note_id, group_id: groupId, user_id: userId })),
+        { onConflict: "note_id" }
+      );
+  if (error?.code === "23503") throw new Error("目标分组或笔记已不存在，请刷新后重试");
+  if (error) throwPostgrestError(error);
 }

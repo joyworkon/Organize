@@ -83,10 +83,10 @@ test("任务完成：快速添加后勾选完成", async ({ page }) => {
 
 test("备份恢复：校验合同 + 非空账户 409 拒绝", async ({ page }) => {
   // 正向「恢复到空账户」往返由 pgTAP 058（真实 RPC）覆盖；mock 模式下账户始终含
-  // 种子数据（非空），本用例验证恢复 UI 链路：客户端 v4 校验 + 服务端 409 语义。
+  // 种子数据（非空），此处验证旧版与当前文件预检、分组数量和服务端 409。
   await openPage(page, "/settings");
 
-  // 构造一份 v4 合同合规的最小备份（全部表空 + 一条 reading_items）
+  // 同一条笔记先按旧版本导入，再与新版分组清单对照。
   const row = {
     id: "e1f7a5c2-0000-4000-8000-000000000001",
     url: "https://example.com/e2e-restore-item",
@@ -105,8 +105,12 @@ test("备份恢复：校验合同 + 非空账户 409 拒绝", async ({ page }) =
   // as Record<string, unknown[]>：备份 fixture 的行类型按表收窄太重，smoke 只需运行时形状
   const data = Object.fromEntries(BACKUP_TABLES.map((t) => [t, []])) as Record<string, unknown[]>;
   data.reading_items = [row];
-  const counts = Object.fromEntries(BACKUP_TABLES.map((t) => [t, 0]));
-  counts.reading_items = 1;
+  const noteId = "e1f7a5c2-0000-4000-8000-000000000002";
+  data.notes = [{
+    id: noteId, title: "有分组的笔记", reading_item_id: row.id, content: { type: "doc", content: [] },
+    is_pinned: false, created_at: row.created_at, updated_at: row.updated_at,
+  }];
+  const counts = Object.fromEntries(BACKUP_TABLES.map((t) => [t, data[t].length]));
   const backup = {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -121,12 +125,30 @@ test("备份恢复：校验合同 + 非空账户 409 拒绝", async ({ page }) =
 
   // 选择备份文件 → 客户端预检通过
   await page.getByRole("button", { name: "选择备份文件" }).click();
-  await page.setInputFiles('input[type="file"]', {
+  const pick = (file: unknown) => page.getByLabel("选择 JSON 备份文件").setInputFiles({
     name: "organize-e2e-backup.json",
     mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify(backup)),
+    buffer: Buffer.from(JSON.stringify(file)),
   });
-  await expect(page.getByText(/预检通过/)).toBeVisible();
+  const legacy = structuredClone({ ...backup, version: 9 });
+  delete legacy.data.note_groups;
+  delete legacy.data.note_group_members;
+  delete legacy.manifest.counts.note_groups;
+  delete legacy.manifest.counts.note_group_members;
+  await pick(legacy);
+  await expect(page.getByText(/这份旧备份没有笔记分组/)).toBeVisible();
+  const groupId = "e1f7a5c2-0000-4000-8000-000000000003";
+  data.note_groups = [groupId, "e1f7a5c2-0000-4000-8000-000000000004"].map((id, i) => ({
+    id, name: "阅读 " + i, sort_order: i, created_at: row.created_at, updated_at: row.updated_at,
+  }));
+  data.note_group_members = [{ note_id: noteId, group_id: groupId, created_at: row.created_at }];
+  counts.note_groups = 2;
+  counts.note_group_members = 1;
+  await pick(backup);
+  const panel = page.getByText(/预检通过/).locator("..");
+  await expect(panel.getByText("笔记分组", { exact: true }).locator("..")).toHaveText("笔记分组2");
+  await expect(panel.getByText("已分组笔记", { exact: true }).locator("..")).toHaveText("已分组笔记1");
+  await expect(page.getByText(/这份旧备份没有笔记分组/)).toHaveCount(0);
 
   // 账户非空（mock 种子数据）→ 服务端 409 → UI 明确拒绝，不假成功
   await page.getByRole("button", { name: "确认恢复" }).click();

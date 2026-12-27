@@ -13,6 +13,8 @@
  *     凑不成组的笔记保持未分组。
  */
 
+import { normalizeGroupName } from "./groups";
+
 export interface AutoGroupNote {
   id: string;
   title: string | null;
@@ -127,10 +129,10 @@ export function proposeGroupsLocally(
   const tagOrder = [...byTag.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "zh-CN"));
   for (const [tag, ids] of tagOrder) {
     if (proposals.length >= maxGroups) break;
-    const members = ids.filter((id) => !assigned.has(id));
+    const members = Array.from(new Set(ids)).filter((id) => !assigned.has(id));
     if (members.length < minSize) continue;
     members.forEach((id) => assigned.add(id));
-    proposals.push({ key: `tag:${tag}`, name: tag, noteIds: members, reason: "标签" });
+    proposals.push({ key: `tag:${tag}`, name: normalizeGroupName(tag), noteIds: members, reason: "标签" });
   }
 
   // 2) 关键词（TF-IDF）
@@ -166,7 +168,7 @@ export function proposeGroupsLocally(
         ((doc.titleTokens.get(term) || 0) > 0 || (doc.bodyTokens.get(term) || 0) >= 2)
     );
     if (members.length < minSize) continue;
-    const name = expandGroupName(term, members.map((m) => m.raw));
+    const name = normalizeGroupName(expandGroupName(term, members.map((m) => m.raw)));
     if (usedNames.has(name)) continue;
     usedNames.add(name);
     members.forEach((m) => assigned.add(m.note.id));
@@ -191,9 +193,9 @@ export function sanitizeAiProposals(raw: unknown, knownIds: Set<string>, maxGrou
   const proposals: GroupProposal[] = [];
   for (const item of list) {
     if (proposals.length >= maxGroups) break;
-    const name = typeof (item as { name?: unknown })?.name === "string" ? (item as { name: string }).name.trim().slice(0, 40) : "";
+    const name = typeof (item as { name?: unknown })?.name === "string" ? normalizeGroupName((item as { name: string }).name) : "";
     const ids = Array.isArray((item as { noteIds?: unknown })?.noteIds) ? (item as { noteIds: unknown[] }).noteIds : [];
-    const members = ids.filter((id): id is string => typeof id === "string" && knownIds.has(id) && !assigned.has(id));
+    const members = Array.from(new Set(ids)).filter((id): id is string => typeof id === "string" && knownIds.has(id) && !assigned.has(id));
     if (!name || members.length === 0) continue;
     members.forEach((id) => assigned.add(id));
     proposals.push({ key: `ai:${proposals.length}:${name}`, name, noteIds: members, reason: "AI" });
