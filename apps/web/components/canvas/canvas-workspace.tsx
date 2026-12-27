@@ -99,6 +99,7 @@ import { boundsForSelection } from "@/lib/canvas/selection-bounds";
 import { BLOCK_CHROME, computeScene } from "@/lib/canvas/layout";
 import { createCanvasMeasure, useCanvasScene, useFontsReady } from "./use-canvas-scene";
 import { useSourceStatus } from "./use-source-status";
+import { CanvasMobileActions } from "./canvas-mobile-actions";
 import { CanvasMaterialPanel } from "./canvas-material-panel";
 import {
   excerptSnapshot,
@@ -140,8 +141,8 @@ export interface CanvasWorkspaceProps {
   documentId: string;
   /** Explicit read-only mode disables every mutation, including connections. */
   readOnly?: boolean;
-  /** Mobile keeps content in preview while allowing connector edits. */
-  connectionsOnly?: boolean;
+  /** Mobile allows captures and connector edits, with layout tools reserved for desktop. */
+  mobileMode?: boolean;
 }
 
 interface LoadState {
@@ -188,7 +189,7 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
 }
 
 function CanvasSession({
-  documentId, readOnly = false, connectionsOnly = false, seed, onUseCloud,
+  documentId, readOnly = false, mobileMode = false, seed, onUseCloud,
 }: CanvasWorkspaceProps & { seed: CloudChoice | null; onUseCloud: (row: CanvasRow, userId: string) => void }) {
   const router = useRouter();
   const focusBlockId = useSearchParams().get("focus");
@@ -743,13 +744,13 @@ function CanvasSession({
       // 输入控件内（区块名编辑/属性栏输入框/对话框）不触发画布快捷键
       if (isTypingTarget(e)) return;
       if (s.editingBlockId) return;
-      if (connectionsOnly && s.selection?.kind !== "connector" && e.key !== "Escape" && matchCanvasShortcut(e) !== "zoom-fit") return;
-      if (connectionsOnly && s.selection?.kind === "connector" && ["cut", "duplicate", "select-all", "paste"].includes(matchCanvasShortcut(e) ?? "")) return;
+      if (mobileMode && s.selection?.kind !== "connector" && e.key !== "Escape" && matchCanvasShortcut(e) !== "zoom-fit") return;
+      if (mobileMode && s.selection?.kind === "connector" && ["cut", "duplicate", "select-all", "paste"].includes(matchCanvasShortcut(e) ?? "")) return;
       const action = matchCanvasShortcut(e);
       // ⌘V 交给 paste 事件，避免按键和系统剪贴板各粘一次。
       if (action === "paste") return;
       if (action) {
-        if (action === "pen" && (s.readOnly || s.previewMode || connectionsOnly || e.repeat || isFreeItemDragging())) return;
+        if (action === "pen" && (s.readOnly || s.previewMode || mobileMode || e.repeat || isFreeItemDragging())) return;
         if (action === "duplicate" && (s.readOnly || s.previewMode)) return;
         if (action === "cut" && (s.readOnly || s.previewMode)) {
           e.preventDefault();
@@ -833,7 +834,7 @@ function CanvasSession({
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [store, load.phase, changeCanvasZoom, fitAll, fitSelection, gotoPreviewPage, connectionsOnly, findOpen, openFind, closeFind]);
+  }, [store, load.phase, changeCanvasZoom, fitAll, fitSelection, gotoPreviewPage, mobileMode, findOpen, openFind, closeFind]);
 
   const worldCenterNow = useCallback(() => {
     const rect = visibleViewportNow();
@@ -1319,7 +1320,7 @@ function CanvasSession({
   // ---------------- 渲染 ----------------
 
   const connectorsInteractive = !readOnly && !previewMode;
-  const interactive = connectorsInteractive && !connectionsOnly;
+  const interactive = connectorsInteractive && !mobileMode;
 
   if (load.phase === "loading") {
     return (
@@ -1385,7 +1386,7 @@ function CanvasSession({
   })();
 
   return (
-    <div className="canvas-page" data-canvas-editor={documentId} data-find-open={findOpen || undefined}>
+    <div className="canvas-page" data-canvas-editor={documentId} data-canvas-mobile={mobileMode || undefined} data-find-open={findOpen || undefined}>
       {/* 顶栏 */}
       <header className="canvas-header">
         <Link href="/canvas" className="canvas-header-back" aria-label="返回画布列表" title="返回画布列表">
@@ -1396,7 +1397,7 @@ function CanvasSession({
           value={title}
           placeholder="未命名画布"
           aria-label="画布名称"
-          readOnly={readOnly || previewMode || connectionsOnly}
+          readOnly={readOnly || previewMode || mobileMode}
           onChange={(e) => store.getState().setTitle(e.target.value)}
         />
         <span
@@ -1407,7 +1408,7 @@ function CanvasSession({
         >
           {saveLabel}
         </span>
-        <Button ref={findButtonRef} type="button" variant="ghost" size="icon" className="shrink-0 text-muted-foreground"
+        <Button ref={findButtonRef} type="button" variant="ghost" size="icon" className="canvas-find-trigger shrink-0 text-muted-foreground"
           aria-label="查找画布内容" title={`查找（${shortcutLabels.mod}F）`} onClick={openFind}>
           <Search className="h-4 w-4" />
         </Button>
@@ -1464,7 +1465,7 @@ function CanvasSession({
               type="button"
               variant={previewMode ? "secondary" : "ghost"}
               size="icon"
-              className="shrink-0"
+              className="canvas-preview-trigger shrink-0"
               onClick={() => store.getState().togglePreview()}
               title={previewMode ? "退出预览（Esc）" : "预览"}
               aria-label={previewMode ? "退出预览" : "预览"}
@@ -1499,6 +1500,16 @@ function CanvasSession({
           onCopy={(id) => router.push(`/canvas/${id}`)}
         />
       )}
+
+      <CanvasMobileActions
+        store={store}
+        doc={doc}
+        scene={scene}
+        shell={shellRef}
+        statuses={sourceStatuses}
+        visible={mobileMode && connectorsInteractive && !findOpen}
+        blocked={Boolean(recovered || draftWriteFailed || saveStatus === "conflict")}
+      />
 
       {/* 左侧添加面板（B2：分组文字面板，替代孤立图标工具条） */}
       {interactive &&
@@ -1655,9 +1666,14 @@ function CanvasSession({
         >
           <Minus className="h-4 w-4" />
         </Button>
-        <span className="canvas-zoom-value" aria-live="polite">
-          {Math.round(viewport.zoom * 100)}%
-        </span>
+        {narrow ? (
+          <Button type="button" variant="ghost" size="icon" className="canvas-zoom-value"
+            aria-label="重置为 100%" title="重置为 100%" onClick={() => changeCanvasZoom(1)}>
+            {Math.round(viewport.zoom * 100)}%
+          </Button>
+        ) : (
+          <span className="canvas-zoom-value" aria-live="polite">{Math.round(viewport.zoom * 100)}%</span>
+        )}
         <Button
           type="button"
           variant="ghost"
@@ -1669,9 +1685,11 @@ function CanvasSession({
         >
           <Plus className="h-4 w-4" />
         </Button>
-        <Button type="button" variant="ghost" size="sm" aria-label="重置为 100%" onClick={() => changeCanvasZoom(1)} title={`重置为 100%（${shortcutLabels.mod}0）`}>
-          100%
-        </Button>
+        {!narrow && (
+          <Button type="button" variant="ghost" size="sm" aria-label="重置为 100%" onClick={() => changeCanvasZoom(1)} title={`重置为 100%（${shortcutLabels.mod}0）`}>
+            100%
+          </Button>
+        )}
         <Button
           type="button"
           variant="ghost"
@@ -1719,7 +1737,7 @@ function CanvasSession({
           entries={canvasContextMenuModel({
             scope: contextMenu.scope,
             selection,
-            readOnly: readOnly || previewMode || connectionsOnly,
+            readOnly: readOnly || previewMode || mobileMode,
             hasClipboard: hasCanvasClipboard(),
             canDetach: canDetachSelection(doc, selection),
             freeLocked: hasLockedFreeItems(doc, freeIdsFromSelection(selection)),

@@ -2,10 +2,10 @@
 
 /**
  * 构思画布列表（docs/idea-canvas-plan.md §1）：新建 / 重命名 / 复制 / 软删除，
- * 按最近修改排序；空态直接给「新建构思画布」+ 双击输入的一句提示。
+ * 按最近修改排序；空态直接给「新建构思画布」+ 当前设备的开始方式。
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpDown, LayoutTemplate, Loader2, Plus } from "@/components/icons";
 import { CANVAS_SCHEMA_VERSION, type CanvasDoc } from "@/lib/canvas/model";
@@ -25,6 +25,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSearch } from "@/components/layout/page-search";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
+import { useIsNarrowViewport } from "@/components/canvas/use-is-narrow-viewport";
 import { CanvasListCard } from "@/components/canvas/canvas-list-card";
 import { mutateTrash } from "@/lib/trash/client";
 import { showPrompt } from "@/components/ui/prompt-dialog";
@@ -37,6 +38,7 @@ function isSort(value: string | null): value is Sort { return value !== null && 
 
 export default function CanvasListPage() {
   const router = useRouter();
+  const narrow = useIsNarrowViewport();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("updated_at");
   useEffect(() => {
@@ -55,7 +57,9 @@ export default function CanvasListPage() {
   const itemsRef = useRef<CanvasListItem[] | null>(null);
   /** 画布列表加载失败（在线时）：没有已加载的列表时显示错误 + 重试，而不是「还没有画布」 */
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const [navigating, startNavigation] = useTransition();
+  const creating = posting || navigating;
   const [busyId, setBusyId] = useState<string | null>(null);
   const visibleItems = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
@@ -87,17 +91,19 @@ export default function CanvasListPage() {
 
   const create = useCallback(async () => {
     if (creating) return;
-    setCreating(true);
+    setPosting(true);
     try {
       const content: CanvasDoc = { schemaVersion: CANVAS_SCHEMA_VERSION, boards: [], freeItems: [] };
       const res = await createCanvas({ id: crypto.randomUUID(), title: "", content });
       if (res.ok) {
-        router.push(`/canvas/${res.row.id}`);
+        startNavigation(() => router.push(`/canvas/${res.row.id}`));
       } else {
         toast({ title: "新建失败，请重试", variant: "destructive" });
       }
+    } catch {
+      toast({ title: "新建失败，请重试", variant: "destructive" });
     } finally {
-      setCreating(false);
+      setPosting(false);
     }
   }, [creating, router]);
 
@@ -171,8 +177,8 @@ export default function CanvasListPage() {
       <PageHeader
         title="构思画布"
         className="mb-4"
-        search={<PageSearch value={query} onChange={setQuery} placeholder="搜索画布标题和摘要" liveHint={items ? `${visibleItems.length} 张画布` : undefined} />}
-        actions={<>
+        search={items?.length ? <PageSearch value={query} onChange={setQuery} placeholder="搜索画布标题和摘要" liveHint={items ? `${visibleItems.length} 张画布` : undefined} /> : undefined}
+        actions={items?.length ? <>
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="ghost" aria-label={`画布排序：${SORT_LABELS[sort]}`}><ArrowUpDown className="mr-2 h-4 w-4" />{SORT_LABELS[sort]}</Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -184,7 +190,7 @@ export default function CanvasListPage() {
           <Button onClick={() => void create()} disabled={creating}>
             {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}新建构思画布
           </Button>
-        </>}
+        </> : undefined}
       />
 
       {/* 加载失败不得伪装成「还没有画布」：无快照给错误块 + 重试，有快照保留列表 + 行内提示 */}
@@ -214,7 +220,7 @@ export default function CanvasListPage() {
           <EmptyState
             icon={LayoutTemplate}
             title="还没有画布"
-            description="把想法写下来，让版式自己长出来：双击画布空白处即可开始输入。"
+            description={narrow ? "从资料库添加摘录，或写下第一张便签。桌面端可继续排版。" : "双击画布空白处即可开始输入，也可以从资料库添加内容。"}
             action={
               <Button onClick={() => void create()} disabled={creating}>
                 {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}

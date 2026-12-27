@@ -555,7 +555,7 @@ export function CanvasViewportView({
               onGroupLive={onGroupLive}
               onSnapGuides={onSnapGuides}
               onLiveGeometry={onLiveGeometry}
-              onConnect={connectorsInteractive && !pen ? (side) => connections.start(item.id, side) : undefined}
+              onConnect={connectorsInteractive && !pen && (interactive || doc.freeItems.length > 1) ? (side) => connections.start(item.id, side) : undefined}
             />
           );
         })}
@@ -616,6 +616,11 @@ export function CanvasViewportView({
       <CanvasConnectorToolbar store={store} doc={doc} selection={selection} interactive={connectorsInteractive && !pen}
         editingLabel={connections.editingLabel} labelRef={connections.labelRef} />
       {pen && <div className="canvas-pen-hint" role="status">画笔模式 · Esc 退出</div>}
+      {/* 手机使用固定位置的连接按钮，避免浮在下一张便签上或跟着缩放移出屏幕。 */}
+      {!interactive && connectorsInteractive && !connections.draft && doc.freeItems.length > 1 && selection?.kind === "free" && (
+        <button type="button" className="canvas-connect-hint min-h-11 min-w-20" aria-label="连接到另一个元素"
+          onPointerDown={(event) => event.stopPropagation()} onClick={() => connections.start(selection.itemId)}>连接</button>
+      )}
       {connections.draft && <div className="canvas-connect-hint" role="status">点选另一个元素建立连接<button type="button" aria-label="取消连接" onClick={connections.cancel}>取消</button></div>}
       {pointer.visual?.hint && <div className="canvas-drag-hint" role="status">{pointer.visual.hint}</div>}
       {/* 空白画布：可编辑 + 完全空白时显示「快速开始」面板（预览 / 只读 / 手机由 interactive 屏蔽）；
@@ -629,7 +634,7 @@ export function CanvasViewportView({
           </div>
         )
       )}
-      {!interactive && doc.boards.length === 0 && doc.freeItems.length === 0 && (
+      {!interactive && !connectorsInteractive && doc.boards.length === 0 && doc.freeItems.length === 0 && (
         <div className="canvas-empty-hint" aria-hidden="true">
           这张画布还没有内容
         </div>

@@ -83,6 +83,27 @@ test("旧草稿只改标题也不写原件，保留本机基线且可另存副�
   expect(JSON.stringify(await cloudRow(page, id))).toContain("另一台设备的新正文");
 });
 
+test("手机恢复旧草稿时先处理冲突，选择云端后再添加内容", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const id = await openDraft(page, 5);
+  const add = page.getByRole("button", { name: "添加", exact: true });
+  await expect(add).toBeDisabled();
+  await page.getByRole("button", { name: "比较版本" }).click();
+  await expect(page.getByRole("dialog")).toContainText("另一台设备的新正文");
+  await page.getByRole("button", { name: "丢弃本机草稿，使用云端版" }).click();
+  await expect(add).toBeEnabled();
+  await add.click();
+  await page.getByRole("button", { name: "写便签" }).click();
+  await page.getByLabel("便签内容").fill("保留云端正文");
+  await page.getByRole("button", { name: "添加便签" }).click();
+  await expect(page.locator(".canvas-free-item")).toContainText("保留云端正文");
+  await expect.poll(async () => (await cloudRow(page, id)).revision).toBe(7);
+  const saved = JSON.stringify((await cloudRow(page, id)).content);
+  expect(saved).toContain("另一台设备的新正文");
+  expect(saved).toContain("保留云端正文");
+  expect(saved).not.toContain("离线写下的文字");
+});
+
 test("基线相等仍先显示未同步，确认后才写入且清除对应草稿", async ({ page }) => {
   const id = await openDraft(page, 6);
   await expect(page.getByTestId("canvas-save-status")).toContainText("未同步");

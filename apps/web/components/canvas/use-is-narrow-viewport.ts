@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-/** 窄屏（手机宽度）判定：画布详情据此进入只读预览（规格 §1）。 */
+/** 窄屏（手机宽度）判定：画布详情据此切换到触屏添加和连线。 */
 export function useIsNarrowViewport(): boolean {
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
