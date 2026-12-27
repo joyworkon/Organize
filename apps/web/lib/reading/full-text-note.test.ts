@@ -19,6 +19,16 @@ describe("导入全文", () => {
       [{ content: "只有高亮" }])).toEqual([]);
   });
 
+  it("空白占位不建笔记", () => {
+    expect(htmlToTextParagraphs("<p>&nbsp;\u200b<br>\u2060</p>")).toEqual([]);
+  });
+
+  it("预格式化文本保留缩进、空行和代码内空格", () => {
+    const code = "if x:\n    run()\n\n    finish()";
+    expect(htmlToTextParagraphs("<section>导言<pre><code>" + code + "</code></pre>结尾</section>"))
+      .toEqual(["导言", code, "结尾"]);
+  });
+
   it.each([60, 1000, 2001])("写入所有 %i 段，保留顺序与来源", (length) => {
     const text = Array.from({ length }, (_, i) => "段落 " + (i + 1));
     const plan = planFullText("book", text, []);

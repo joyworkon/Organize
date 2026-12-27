@@ -19,10 +19,11 @@ export function htmlToTextParagraphs(html: string): string[] {
   template.innerHTML = html;
   const rows: string[] = [];
   let text = "";
+  let preDepth = 0;
   function flush() {
-    for (const line of text.split(/\r?\n/)) {
-      const trimmed = line.trim();
-      if (trimmed) rows.push(trimmed);
+    for (const line of preDepth ? [text] : text.split(/\r?\n/)) {
+      // 只跳过纯占位段。正文中的连接符、预格式化文本中的空行和缩进原样保留。
+      if (/[^\s\u200b-\u200f\u2060]/.test(line)) rows.push(preDepth ? line : line.trim());
     }
     text = "";
   }
@@ -36,8 +37,10 @@ export function htmlToTextParagraphs(html: string): string[] {
     if (/^(HEAD|TITLE|STYLE|SCRIPT|NOSCRIPT|TEMPLATE)$/.test(name)) return;
     const boundary = /^(P|BR|DIV|SECTION|ARTICLE|ADDRESS|MAIN|HEADER|FOOTER|ASIDE|HR|H[1-6]|LI|UL|OL|BLOCKQUOTE|FIGURE|FIGCAPTION|PRE|DT|DD|TR|TD|TH|CAPTION)$/.test(name);
     if (boundary) flush();
+    if (name === "PRE") preDepth++;
     node.childNodes.forEach(visit);
     if (boundary) flush();
+    if (name === "PRE") preDepth--;
   }
   template.content.childNodes.forEach(visit);
   flush();
