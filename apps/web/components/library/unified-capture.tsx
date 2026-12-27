@@ -5,7 +5,7 @@
 //   单 URL → collectReadingItem；多 URL → 逐条 collect；文字夹带 URL → 完整文字存速记
 //   + toast 动作「另存其中链接」；≤5000 字纯文本 → 速记；>5000 字 → 确定性物料切块
 //   （不截断，超 4 万字符明确报错）。
-// IME 防误提交（F01 同款 isImeComposing 守卫）、草稿（lib/memos/draft.ts，入口 "library"）、
+// IME 防误提交（F01 同款 isImeComposing 守卫）、草稿（lib/memos/draft.ts，入口 "library" 与旧 "main"）、
 // 提交互斥、速记离线队列与幂等 id 全部沿用既有链路（lib/memos/save-memo.ts）。
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -141,7 +141,9 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
       const rawInput = input;
       if (!rawInput.trim() || saving) return;
       // 旧输入框允许把网址本身存成速记，不能改成抓取网页。
-      const cls = legacyActive || memoOnly || retry ? { kind: "memo" as const, text: rawInput.trim() } : classification;
+      // 只有纯网址需要恢复「仅存为速记」的选择。混合文字保留另存链接的入口。
+      const asMemo = legacyActive || memoOnly || (isLinkList && retry);
+      const cls = asMemo ? { kind: "memo" as const, text: rawInput.trim() } : classification;
       setSaving(true);
       try {
         switch (cls.kind) {
@@ -318,6 +320,7 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
             <MemoSaveActions
               input={input}
               retry={retry}
+              label={isLinkList && !legacyActive ? "保存到稍后读" : "保存"}
               draftFailed={draftFailed}
               saving={saving}
               disabled={legacyActive && input.trim().length > CAPTURE_MEMO_MAX_LENGTH}

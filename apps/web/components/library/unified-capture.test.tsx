@@ -193,3 +193,20 @@ describe("UnifiedCapture account change / unmount", () => {
     mocks.toast.mockReset();
   });
 });
+
+describe("统一输入框重试时保留保存意图", () => {
+  it("文字夹链接的速记在失败重试后仍可以另存其中链接", async () => {
+    mocks.submitMemo
+      .mockResolvedValueOnce({ status: "queued", persisted: false })
+      .mockResolvedValueOnce({ status: "saved" });
+    const textarea = await type("保留这段说明 https://example.com/reading");
+    await submit(textarea);
+    await submit(textarea);
+    expect(mocks.toast).toHaveBeenLastCalledWith(expect.objectContaining({
+      title: "已保存为速记",
+      action: expect.objectContaining({ props: expect.objectContaining({ children: "另存其中链接" }) }),
+    }));
+    expect(mocks.collect).not.toHaveBeenCalled();
+    expect(textarea.value).toBe("");
+  });
+});
