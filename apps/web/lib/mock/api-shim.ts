@@ -831,16 +831,21 @@ const listImportsShim: MockHandler = ({ url }) => {
 const restoreBackup: MockHandler = ({ body }) => {
   const data = body?.data as Record<string, any[]> | undefined;
   if (!data || typeof data !== "object") {
-    return { status: 400, body: { error: "备份缺少 data", code: "INVALID_BACKUP" } };
+    return { status: 400, body: { notWritten: true, error: "备份缺少 data", code: "INVALID_BACKUP" } };
   }
-  const CORE_TABLES = ["reading_items", "notes", "tasks", "tags", "memos"];
-  const nonEmpty = CORE_TABLES.some(
-    (table) => (mockDb[table] || []).some((row) => row.user_id === MOCK_USER.id)
-  );
+  // 与 097 的个人内容判断一致。默认清单、设置和自动创建的空间不阻断恢复。
+  const contentTables = [
+    "reading_items", "notes", "tasks", "tags", "lessons", "highlights", "favorites",
+    "memos", "canvas_documents", "collections", "note_groups", "import_tasks", "synced_blocks",
+    "db_databases", "db_rows", "task_lists", "task_templates", "countdown_days",
+  ];
+  const nonEmpty = contentTables.some((table) => (mockDb[table] || []).some(
+    (row) => row.user_id === MOCK_USER.id && !(table === "task_lists" && row.is_default)
+  ));
   if (nonEmpty) {
     return {
       status: 409,
-      body: { error: "只允许恢复到空账户", code: "ACCOUNT_NOT_EMPTY" },
+      body: { notWritten: true, error: "只允许恢复到空账户", code: "ACCOUNT_NOT_EMPTY" },
     };
   }
   const counts: Record<string, number> = {};
@@ -848,7 +853,9 @@ const restoreBackup: MockHandler = ({ body }) => {
     if (!Array.isArray(rows)) continue;
     if (!(table in mockDb)) mockDb[table] = [];
     // 整体替换当前用户的行（备份行统一归属 MOCK_USER）
-    const others = (mockDb[table] || []).filter((row) => row.user_id !== MOCK_USER.id);
+    const others = (mockDb[table] || []).filter(
+      (row) => row.user_id !== MOCK_USER.id || (table === "task_lists" && row.is_default)
+    );
     mockDb[table] = others.concat(rows.map((row) => ({ ...row, user_id: MOCK_USER.id })));
     counts[table] = rows.length;
   }

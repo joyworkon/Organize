@@ -13,6 +13,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { fetchBackupData, pruneExportData } from "./export-data";
 import { scanAttachmentReferences, buildAttachmentPackage } from "./attachment-package";
 import { restoreAttachmentPackage } from "./attachment-restore";
+import { createBackupV2 } from "./schema";
 import { prepareRestorePayload } from "./restore";
 
 const REAL_DB = process.env.REAL_DB_E2E === "1";
@@ -41,7 +42,29 @@ async function signUp(suffix: string): Promise<{ client: SupabaseClient; userId:
   return { client, userId: data.user!.id };
 }
 
-describe.skipIf(!REAL_DB)("真实后端备份往返（v7）", () => {
+describe.skipIf(!REAL_DB)("真实后端备份往返", () => {
+  it("同账户同时恢复两份只有速记的备份，只能有一份写入", { timeout: 30_000 }, async () => {
+    const { client, userId } = await signUp("race");
+    const empty = pruneExportData(await fetchBackupData(client, userId));
+    expect((await client.rpc("can_restore_backup")).data).toBe(true);
+    const now = new Date().toISOString();
+    const calls = ["one", "two"].map((content) => {
+      const backup = createBackupV2({
+        ...empty,
+        memos: [{
+          id: crypto.randomUUID(), content, tags: [], created_at: now, updated_at: now, deleted_at: null,
+        }],
+      });
+      return client.rpc("restore_backup_v2_full", { p_payload: prepareRestorePayload(backup) });
+    });
+    const results = await Promise.all(calls);
+    for (const result of results) expect(result.error).toBeNull();
+    expect(results.map((r) => r.data.status).sort()).toEqual(["not_empty", "restored"]);
+    expect((await client.from("memos").select("id").eq("user_id", userId)).data).toHaveLength(1);
+    expect((await client.rpc("can_restore_backup")).data).toBe(false);
+  });
+
+
   it(
     "A 导出（真实 PDF/DOCX 嵌入图/画布图片）→ B 恢复：行、坐标、隔离全部成立",
     { timeout: 120_000 },

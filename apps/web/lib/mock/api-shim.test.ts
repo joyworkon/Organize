@@ -22,6 +22,33 @@ beforeEach(async () => {
 });
 
 describe("mock api shim", () => {
+  it.each(["memos", "canvas_documents", "collections", "note_groups", "import_tasks"])(
+    "仅存在 %s 时也拒绝恢复，且不写入新行", async (table) => {
+      const { mockDb, MOCK_USER } = await import("@/lib/supabase/mock-data");
+      for (const name of Object.keys(mockDb)) mockDb[name] = [];
+      mockDb[table] = [{ user_id: MOCK_USER.id }];
+      const result = await call("/api/backup/restore", {
+        method: "POST", body: JSON.stringify({ data: { tasks: [{ title: "incoming" }] } }),
+      });
+      expect(result.status).toBe(409);
+      expect(result.body).toMatchObject({ notWritten: true, code: "ACCOUNT_NOT_EMPTY" });
+      expect(mockDb.tasks).toEqual([]);
+    }
+  );
+
+  it("默认清单和他人的数据不阻止空账户恢复，也不被删除", async () => {
+    const { mockDb, MOCK_USER } = await import("@/lib/supabase/mock-data");
+    for (const name of Object.keys(mockDb)) mockDb[name] = [];
+    mockDb.memos = [{ user_id: "other" }];
+    mockDb.task_lists = [{ user_id: MOCK_USER.id, is_default: true }];
+    const result = await call("/api/backup/restore", {
+      method: "POST", body: JSON.stringify({ data: { memos: [], task_lists: [] } }),
+    });
+    expect(result.status).toBe(200);
+    expect(mockDb.memos).toHaveLength(1);
+    expect(mockDb.task_lists).toHaveLength(1);
+  });
+
   it("GET /versions 列出种子版本（按时间倒序，元信息形状）", async () => {
     const { status, body } = await call("/api/notes/note-1/versions");
     expect(status).toBe(200);
