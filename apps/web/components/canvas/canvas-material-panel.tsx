@@ -13,23 +13,31 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { LibraryItem } from "@organize/shared";
 import { FileText, Image as ImageIcon, Quote, Loader2, StickyNote } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { sourceRefKey } from "@/lib/canvas/source-ref";
 import { nextMaterialItemsAfterLoad } from "@/lib/canvas/material-search-load";
 
-export interface CanvasMaterialPanelProps {
+export type CanvasMaterialPanelProps = {
+  compact?: false;
   /** 引用整条资料卡片。 */
   onInsertCard: (item: LibraryItem) => void;
   /** 插入文字摘录（text = 选区或完整摘要，由面板取得选区后传入）。 */
   onInsertExcerpt: (item: LibraryItem, text: string) => void;
   /** 插入 reading 正文第一张图（复制为画布资产）。 */
   onInsertImage: (item: LibraryItem) => void;
-}
+} | {
+  /** 手机只预览并添加整条资料的摘录。 */
+  compact: true;
+  onInsertCard: (item: LibraryItem) => void;
+  onInsertImage?: never;
+  onInsertExcerpt?: never;
+};
 
 const KIND_LABEL: Record<LibraryItem["source_type"], string> = {
   reading: "资料",
   memo: "速记",
 };
 
-export function CanvasMaterialPanel({ onInsertCard, onInsertExcerpt, onInsertImage }: CanvasMaterialPanelProps) {
+export function CanvasMaterialPanel({ onInsertCard, onInsertExcerpt, onInsertImage, compact }: CanvasMaterialPanelProps) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<LibraryItem[]>([]);
   /** 上次成功快照：搜索失败时原样保留（effect 闭包读不到最新 state） */
@@ -38,19 +46,20 @@ export function CanvasMaterialPanel({ onInsertCard, onInsertExcerpt, onInsertIma
   const [loadError, setLoadError] = useState<string | null>(null);
   /** 重试计数：自增让下方 effect 用当前 query 重新搜索 */
   const [reloadCount, setReloadCount] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [selection, setSelection] = useState("");
   const previewRef = useRef<HTMLDivElement | null>(null);
-  const seqRef = useRef(0);
 
   // 搜索（防抖 250ms）；空查询也给最近资料（q 缺省 = 列表）
   useEffect(() => {
-    const seq = ++seqRef.current;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setLoading(true);
+    setExpandedId(null);
     const timer = setTimeout(async () => {
-      setLoading(true);
       // 失败/成功统一走纯函数：失败保留上次成功快照 + 错误文案（不伪装成「没有匹配的资料」，
-      // 也不把旧关键词结果冒充新关键词匹配），成功替换并清错；过期请求（seq 不符）结果与失败一并丢弃
+      // 也不把旧关键词结果冒充新关键词匹配），成功替换并清错；过期请求结果与失败一并丢弃
       const applyFailure = () => {
         const plan = nextMaterialItemsAfterLoad<LibraryItem>({ previous: itemsRef.current, ok: false });
         itemsRef.current = plan.items;
@@ -62,29 +71,39 @@ export function CanvasMaterialPanel({ onInsertCard, onInsertExcerpt, onInsertIma
         itemsRef.current = plan.items;
         setItems(plan.items);
         setLoadError(plan.loadError);
-        setExpandedId(null);
       };
       try {
         const params = new URLSearchParams({ view: "all", limit: "20" });
         const q = query.trim();
         if (q) params.set("q", q);
-        const res = await fetch(`/api/library/items?${params}`, { cache: "no-store" });
-        if (seq !== seqRef.current) return;
+        const res = await fetch(`/api/library/items?${params}`, { cache: "no-store", signal });
+        if (signal.aborted) return;
         if (!res.ok) {
           applyFailure();
           return;
         }
         const data = (await res.json()) as { items: LibraryItem[] };
-        if (seq !== seqRef.current) return;
+        if (signal.aborted) return;
+        if (!Array.isArray(data?.items) || data.items.some((item) =>
+          !item || (item.source_type !== "reading" && item.source_type !== "memo") ||
+          typeof item.id !== "string" || !item.id ||
+          [item.title, item.excerpt, item.url].some((field) => field != null && typeof field !== "string")
+        )) {
+          applyFailure();
+          return;
+        }
         applySuccess(data.items);
       } catch {
-        if (seq !== seqRef.current) return;
+        if (signal.aborted) return;
         applyFailure();
       } finally {
-        if (seq === seqRef.current) setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     }, 250);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query, reloadCount]);
 
   /** 搜索失败后的重试：清错后用当前 query 重新搜索 */
@@ -99,7 +118,11 @@ export function CanvasMaterialPanel({ onInsertCard, onInsertExcerpt, onInsertIma
     setSelection(sel.trim());
   }, []);
 
-  const expanded = items.find((i) => i.id === expandedId) ?? null;
+  useEffect(() => {
+    if (expandedId && compact) previewRef.current?.scrollIntoView({ block: "nearest" });
+  }, [compact, expandedId]);
+
+  const itemKey = (item: LibraryItem) => sourceRefKey(item.source_type, item.id);
   const itemTitle = (item: LibraryItem) =>
     item.title || item.excerpt?.split("\n", 1)[0]?.trim() || "未命名资料";
 
@@ -113,7 +136,9 @@ export function CanvasMaterialPanel({ onInsertCard, onInsertExcerpt, onInsertIma
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      <p className="canvas-add-note">插入的是独立快照：画布修改不回写原资料。</p>
+      <p className="canvas-add-note">
+        {compact ? "点按预览，摘录会保留来源。可搜索更早的资料。" : "插入的是独立快照，画布修改不回写原资料。"}
+      </p>
       {loading ? (
         <p className="canvas-material-empty" role="status">
           <Loader2 className="h-3.5 w-3.5 animate-spin" /> 搜索中…
@@ -140,14 +165,14 @@ export function CanvasMaterialPanel({ onInsertCard, onInsertExcerpt, onInsertIma
           ) : (
             <ul className="canvas-material-list" aria-label="资料搜索结果">
           {items.map((item) => (
-            <li key={`${item.source_type}-${item.id}`} className="canvas-material-item">
+            <li key={itemKey(item)} className="canvas-material-item">
               <button
                 type="button"
                 className="canvas-material-row"
-                aria-expanded={expandedId === item.id}
+                aria-expanded={expandedId === itemKey(item)}
                 aria-label={`预览${KIND_LABEL[item.source_type]}：${itemTitle(item)}`}
                 onClick={() => {
-                  setExpandedId((v) => (v === item.id ? null : item.id));
+                  setExpandedId((v) => (v === itemKey(item) ? null : itemKey(item)));
                   setSelection("");
                 }}
               >
@@ -163,7 +188,7 @@ export function CanvasMaterialPanel({ onInsertCard, onInsertExcerpt, onInsertIma
                   </span>
                 </span>
               </button>
-              {expandedId === item.id && (
+              {expandedId === itemKey(item) && (
                 <div className="canvas-material-preview" ref={previewRef}>
                   <div
                     className="canvas-material-preview-text"
@@ -177,23 +202,25 @@ export function CanvasMaterialPanel({ onInsertCard, onInsertExcerpt, onInsertIma
                       size="sm"
                       variant="outline"
                       className="h-7 px-2 text-xs"
-                      aria-label="引用整条资料卡片"
+                      aria-label={compact ? "添加资料摘录" : "引用整条资料卡片"}
                       onClick={() => onInsertCard(item)}
                     >
-                      <Quote className="mr-1 h-3 w-3" /> 引用卡片
+                      <Quote className="mr-1 h-3 w-3" /> {compact ? "添加资料摘录" : "引用卡片"}
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 px-2 text-xs"
-                      disabled={!item.excerpt}
-                      aria-label="插入选中的文字摘录"
-                      title={selection ? "插入预览中选中的文字" : "插入完整摘要（先在预览中选中文字可只插入选中部分）"}
-                      onClick={() => onInsertExcerpt(item, selection || item.excerpt || "")}
-                    >
-                      插入摘录
-                    </Button>
-                    {item.source_type === "reading" && (
+                    {onInsertExcerpt && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-xs"
+                        disabled={!item.excerpt}
+                        aria-label="插入选中的文字摘录"
+                        title={selection ? "插入预览中选中的文字" : "插入完整摘要（先在预览中选中文字可只插入选中部分）"}
+                        onClick={() => onInsertExcerpt(item, selection || item.excerpt || "")}
+                      >
+                        插入摘录
+                      </Button>
+                    )}
+                    {onInsertImage && item.source_type === "reading" && (
                       <Button
                         size="sm"
                         variant="outline"

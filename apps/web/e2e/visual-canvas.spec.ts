@@ -12,7 +12,7 @@ test("visual: 搭建完整骨架并截图", async ({ page }) => {
   // 加宽视口：640 版面 + 右列加号需要同时避开左侧面板与右侧属性栏
   await page.setViewportSize({ width: 1440, height: 900 });
   await openPage(page, "/canvas");
-  await page.screenshot({ path: "/tmp/canvas-list.png" });
+  await page.screenshot({ path: test.info().outputPath("canvas-list.png") });
   await page.getByRole("button", { name: "新建构思画布" }).first().click();
   await page.waitForURL(/\/canvas\//);
   await expect(page.getByTestId("canvas-viewport")).toBeVisible();
@@ -45,7 +45,7 @@ test("visual: 搭建完整骨架并截图", async ({ page }) => {
   await page.keyboard.type("底部通栏说明——海报、卡片与演示页面的快速原型。");
 
   await page.waitForTimeout(800);
-  await page.screenshot({ path: "/tmp/canvas-editor-light.png" });
+  await page.screenshot({ path: test.info().outputPath("canvas-editor-light.png") });
 
   // 暗色主题
   await page.emulateMedia({ colorScheme: "dark" });
@@ -53,28 +53,46 @@ test("visual: 搭建完整骨架并截图", async ({ page }) => {
     document.documentElement.classList.add("dark");
   });
   await page.waitForTimeout(400);
-  await page.screenshot({ path: "/tmp/canvas-editor-dark.png" });
+  await page.screenshot({ path: test.info().outputPath("canvas-editor-dark.png") });
   await page.emulateMedia({ colorScheme: "light" });
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
   // 预览模式
   await page.getByRole("button", { name: "预览", exact: true }).click();
   await page.waitForTimeout(300);
-  await page.screenshot({ path: "/tmp/canvas-preview.png" });
+  await page.screenshot({ path: test.info().outputPath("canvas-preview.png") });
   await page.keyboard.press("Escape");
 });
 
-test("visual: 手机内容预览与连接提示", async ({ page }) => {
+test("visual: 手机空画布有两种起步方式，第二项放入后提示连接", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openPage(page, "/canvas");
-  await page.screenshot({ path: "/tmp/canvas-mobile-list.png" });
-  await page.getByRole("button", { name: "新建构思画布" }).first().click();
+  const create = page.getByRole("button", { name: "新建构思画布" });
+  await expect(create).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath("canvas-mobile-list.png") });
+  await create.click();
   await page.waitForURL(/\/canvas\//);
-  await page.waitForTimeout(1500);
-  await expect(page.getByRole("note")).toContainText("手机端可选择元素并点“连接”");
+  const hint = page.getByRole("note");
+  await expect(hint).toContainText("手机端可摘录、写便签和连线");
+  await expect(page.getByRole("button", { name: "从资料库添加" })).toBeInViewport();
+  const write = page.getByRole("button", { name: "写便签", exact: true });
+  await expect(write).toBeInViewport();
   await expect(page.getByRole("textbox", { name: "画布名称", exact: true })).toHaveAttribute("readonly");
   await expect(page.locator(".canvas-add-panel-wrap, .canvas-resize-handle, .canvas-textarea")).toHaveCount(0);
-  await page.screenshot({ path: "/tmp/canvas-mobile-readonly.png" });
+  await page.screenshot({ path: testInfo.outputPath("canvas-mobile-start.png") });
+
+  for (const text of ["阅读摘记", "下一步"]) {
+    if (text === "下一步") {
+      await expect(hint).toContainText("再添加一项");
+      await page.getByRole("button", { name: "添加", exact: true }).click();
+    }
+    await write.click();
+    await page.getByLabel("便签内容").fill(text);
+    await page.getByRole("button", { name: "添加便签" }).click();
+  }
+  await expect(hint).toContainText("点“连接”");
+  await expect(page.locator(".canvas-free-item")).toHaveCount(2);
+  await page.screenshot({ path: testInfo.outputPath("canvas-mobile-connect.png") });
 });
 
 test("visual: IME 组合期 Enter 不建块（合成事件模拟）", async ({ page }) => {

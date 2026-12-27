@@ -427,7 +427,7 @@ export const CanvasFreeItemView = memo(function CanvasFreeItemView({
             top: independentSize ? side === "top" ? -28 / zoom : side === "bottom" ? `calc(100% + ${28 / zoom}px)` : undefined : undefined }}
           onClick={(e) => { e.stopPropagation(); if (e.detail === 0) onConnect(side); }} />
       ))}
-      {selected && !grouped && onConnect && (
+      {interactive && selected && !grouped && onConnect && (
         <button type="button" className="canvas-connect-start" aria-label="连接到另一个元素"
           style={{ transform: `scale(${1 / zoom})`, transformOrigin: "top left" }}
           data-connect-start="true" onClick={(e) => { e.stopPropagation(); onConnect(); }}>连接</button>

@@ -198,6 +198,50 @@ test.describe("真实后端导入与画布联动（收口阶段 5）", () => {
     await expect(card.getByText("来源不可用")).toBeVisible({ timeout: 30_000 });
   });
 
+  test("手机从速记开始，刷新后能打开原件，删除来源保留摘录", async ({ page }) => {
+    const account = `canvas-mobile-${crypto.randomUUID()}@real.test`;
+    const db = createClient(URL, ANON_KEY);
+    const { data: auth, error } = await db.auth.signUp({ email: account, password });
+    expect(error).toBeNull();
+    const text = "画布起步速记\n保留读书想法";
+    const { data: source, error: insertError } = await db.from("memos")
+      .insert({ user_id: auth.user!.id, content: text, tags: [] }).select("id").single();
+    expect(insertError).toBeNull();
+    const memoId = source!.id as string;
+    await login(page, account);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/canvas");
+    await page.getByRole("button", { name: "新建构思画布" }).click();
+    await page.getByRole("button", { name: "从资料库添加" }).click();
+    await page.getByLabel("搜索资料").fill("画布起步");
+    await page.getByLabel(/预览速记：画布起步速记/).click();
+    await page.getByRole("button", { name: "添加资料摘录" }).click();
+    const canvas = page.url();
+    const id = canvas.split("/").pop()!;
+    const card = page.locator(".canvas-free-item");
+    await expect(card).toContainText("保留读书想法");
+    await expect.poll(async () => {
+      const row = await db.from("canvas_documents").select("content").eq("id", id).single();
+      return row.data?.content?.freeItems;
+    }).toMatchObject([{ block: { type: "text", text, sourceRef: { kind: "memo", id: memoId } } }]);
+    await page.reload();
+    const sources = page.getByRole("button", { name: "来源 1" });
+    await sources.click();
+    await page.getByRole("link", { name: /画布起步速记/ }).click();
+    await expect(page.locator(`#memo-${memoId}`)).toContainText("保留读书想法");
+    expect((await db.rpc("mutate_trash", { p_action: "soft_delete", p_resource_type: "memo", p_ids: [memoId] })).error).toBeNull();
+    await page.goto(canvas);
+    await expect(card).toContainText("保留读书想法");
+    await sources.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("来源不可用")).toBeVisible();
+    await expect(dialog.getByRole("link")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "关闭" }).click();
+    await page.setViewportSize({ width: 1280, height: 820 });
+    await expect(page.getByLabel("画布名称")).toBeEditable();
+    await expect(card).toContainText("保留读书想法");
+  });
+
   test("画布离线编辑后另一设备已保存，重开仅改标题也不覆盖原件", async ({ page, browser, baseURL }) => {
     const account = `canvas-recovery-${crypto.randomUUID()}@real.test`;
     const db = createClient(URL, ANON_KEY);
