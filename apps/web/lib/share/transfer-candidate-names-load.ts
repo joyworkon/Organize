@@ -23,7 +23,7 @@ export function nextTransferCandidateNamesAfterLoad({
 }: {
   /** ACL + members 成功后去重、排除自己的候选 id（保持查询顺序） */
   userIds: readonly string[];
-  /** user_profiles 查询成功行转成的 user_id → display_name 映射（失败时通常为空；display_name 本身可为 null） */
+  /** user_profiles 查询成功行转成的 id → display_name 映射（失败时通常为空；display_name 本身可为 null） */
   nameById: Map<string, string | null> | Record<string, string | null>;
   /** supabase-js user_profiles 查询的 error 即失败事实 */
   error: unknown;

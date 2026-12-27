@@ -77,6 +77,28 @@ async function openNote(page: Page) {
     .toBeGreaterThanOrEqual(2);
 }
 
+test("移交前能核对协作者姓名，取消确认不提交", async ({ page }) => {
+  await login(page, seed.userA.email, seed.userA.password);
+  await page.goto(noteUrl());
+  await page.getByTitle("分享", { exact: true }).filter({ visible: true }).first().click();
+  const recipients = page.getByRole("combobox", { name: "选择协作者" });
+  await recipients.click();
+  await page.getByRole("option", { name: "协作乙", exact: true }).click();
+  await expect(recipients).toHaveText("协作乙");
+  const attempts: string[] = [];
+  await page.route("**/rpc/transfer_note_ownership", (route) => {
+    attempts.push(route.request().method());
+    return route.abort();
+  });
+  await page.getByRole("button", { name: "移交", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "移交属主？" });
+  await expect(confirm).toContainText("移交给 协作乙 后");
+  await confirm.getByRole("button", { name: "取消" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(recipients).toHaveText("协作乙");
+  expect(attempts).toHaveLength(0);
+});
+
 test("双浏览器并发编辑不丢字，重连后内容合并，快照落库可刷新恢复", async ({ browser }) => {
   const contextA = await browser.newContext();
   const contextB = await browser.newContext();
