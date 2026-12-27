@@ -57,6 +57,29 @@ describe("速记页的云端与离线范围", () => {
     expect(memoDisplay([], queue, { q: "不存在", tag: "未知" }, null).tags).toEqual([{ tag: "未知", count: 0 }]);
   });
 
+  it("旧库工作台只读取最近三条正文，保留全库计数和原有顺序", async () => {
+    const source = Array.from({ length: 1207 }, (_, index) => row(1207 - index));
+    const rows = source.slice(0, 3);
+    const range = vi.fn().mockImplementation(async (from: number, to: number) => ({
+      data: source.slice(from, to + 1), count: source.length, error: null,
+    }));
+    const db = {
+      rpc: vi.fn().mockResolvedValue({ error: { code: "PGRST202" } }),
+      from: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(),
+      is: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(), range,
+    };
+    const read = () => readMemoPage(db as unknown as SupabaseClient, "u", { ...options, limit: 3, includeTags: false });
+    expect(await read()).toEqual({ items: rows, total: 1207, hasMore: true, tags: null });
+    expect(range).toHaveBeenCalledTimes(1);
+    expect(range).toHaveBeenCalledWith(0, 2);
+    expect(db.eq).toHaveBeenCalledWith("user_id", "u");
+    expect(db.order).toHaveBeenNthCalledWith(2, "id", { ascending: false });
+    range.mockResolvedValueOnce({ data: [], count: 0, error: null });
+    expect(await read()).toEqual({ items: [], total: 0, hasMore: false, tags: null });
+    range.mockResolvedValueOnce({ data: null, count: null, error: { code: "42501" } });
+    await expect(read()).rejects.toMatchObject({ code: "42501" });
+  });
+
   it("迁移前逐批核对 ID 和总数，不能将读取中断当作全库结果", async () => {
     const rows = [row(3), row(2), row(1)];
     const range = vi.fn(async (from: number) => ({ data: rows.slice(from, from + 1), count: 3, error: null }));
