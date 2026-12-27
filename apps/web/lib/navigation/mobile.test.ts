@@ -10,7 +10,12 @@ describe("mobile navigation routes", () => {
   });
   it("recognizes the inline task detail without losing its collection", () => {
     const params = new URLSearchParams("scope=list&list=design&task=one");
-    expect(mobileRoute("/tasks", params).detail).toBe(true);
+    for (const page of ["/tasks", "/tasks/calendar"]) {
+      expect(mobileRoute(page, params).detail).toBe(false);
+      expect(mobileRoute(page, params, "one").detail).toBe(true);
+      expect(mobileRoute(page, params, "two").detail).toBe(false);
+    }
+    expect(mobileRoute("/tasks/search", params, "one").detail).toBe(false);
     expect(collectionLocation("/tasks", params)).toBe("/tasks?scope=list&list=design");
     expect(params.get("task")).toBe("one");
   });

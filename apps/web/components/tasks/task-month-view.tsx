@@ -1529,6 +1529,8 @@ function categoryClass(task: TaskWithTags) {
 }
 
 interface TaskMonthViewProps extends CountdownActions {
+  /** 窄屏详情占满工作区时保持日历挂载，但不响应后台快捷键。 */
+  inactive?: boolean;
   tasks: TaskWithTags[];
   countdowns?: CountdownDay[];
   onTaskClick?: (task: TaskWithTags) => void;
@@ -1812,6 +1814,7 @@ export function TaskMonthView(props: TaskMonthViewProps) {
 }
 
 function TaskMonthViewContent({
+  inactive = false,
   tasks,
   countdowns = [],
   onTaskClick,
@@ -2216,7 +2219,7 @@ function TaskMonthViewContent({
     pendingMonthFocusKey.current = null;
     node.focus();
   }, [rovingDate, cursor, mode]);
-  useHotkey([
+  useHotkey(inactive ? [] : [
     {
       key: "n", ctrlKey: false, metaKey: false, altKey: false, preventDefault: false,
       handler: (event) => {
@@ -2488,10 +2491,9 @@ function TaskMonthViewContent({
       onKeyDown={handleTaskKeyDown}
       {...taskLongPress}
     >
-      {/* 手机（<md）两行：第一行 标题 + 上一页/今天/下一页，第二行全宽分段模式切换；
-          桌面仍是一行，模式分段靠 md:ml-auto 贴到导航组左侧，间距由 header gap-3 提供（= 原 mr-2 + gap-1） */}
-      <header className="task-calendar-header flex min-h-14 shrink-0 flex-wrap items-center gap-3 border-b px-4 py-3 md:px-6">
-        <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" />
+      {/* 手机上日期翻页、筛选工具、视图各占一行。桌面沿用可折行的横向工具栏。 */}
+      <header className="task-calendar-header grid min-h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto] flex-wrap items-center gap-3 border-b px-4 py-3 md:flex md:px-6">
+        <CalendarDays className="hidden h-4 w-4 shrink-0 text-muted-foreground md:block" />
         {/* flex 让标题按钮高度即行高，不改变顶栏几何（手机月议程行位置对顶栏高度敏感） */}
         <h2 className="flex min-w-0 items-center text-base font-semibold">
           <CalendarJumpDate
@@ -2510,7 +2512,7 @@ function TaskMonthViewContent({
             {title}
           </CalendarJumpDate>
         </h2>
-        <div role="group" aria-label="日历视图" className="order-last flex basis-full rounded-lg bg-muted p-1 text-sm md:order-none md:ml-auto md:basis-auto">
+        <div role="group" aria-label="日历视图" className="order-last col-span-2 flex basis-full rounded-lg bg-muted p-1 text-sm md:order-none md:ml-auto md:basis-auto">
           {(["day", "week", "month", "year", "agenda"] as CalendarMode[]).map((item) => (
             <Button
               key={item}
@@ -2530,11 +2532,15 @@ function TaskMonthViewContent({
           <Button type="button" variant="outline" size="icon" aria-label="上一页" title="上一页（←）" onClick={() => step(-1)}><ChevronLeft className="h-5 w-5" /></Button>
           <Button type="button" variant="outline" size="sm" title="今天（t）" onClick={goToday} className="shrink-0">今天</Button>
           <Button type="button" variant="outline" size="icon" aria-label="下一页" title="下一页（→）" onClick={() => step(1)}><ChevronRight className="h-5 w-5" /></Button>
-          {toolbarAction}
-          {onViewOptionsChange && (
-            <CalendarViewOptionsMenu options={viewOptions ?? DEFAULT_CALENDAR_VIEW_OPTIONS} onChange={onViewOptionsChange} />
-          )}
         </div>
+        {(toolbarAction || onViewOptionsChange) && (
+          <div data-calendar-tools className="col-span-2 flex shrink-0 items-center gap-1">
+            {toolbarAction}
+            {onViewOptionsChange && (
+              <CalendarViewOptionsMenu options={viewOptions ?? DEFAULT_CALENDAR_VIEW_OPTIONS} onChange={onViewOptionsChange} />
+            )}
+          </div>
+        )}
       </header>
 
       {calendarFilterBar}
@@ -2762,7 +2768,7 @@ function TaskMonthViewContent({
                         onTaskClick?.(recurringSource(seg.task));
                       }}
                       className={cn(
-                        "absolute z-10 flex items-center gap-1 px-1.5 text-left text-xs transition-colors hover:brightness-95",
+                        "calendar-month-task absolute z-10 flex items-center gap-1 px-1.5 text-left text-xs transition-colors hover:brightness-95",
                         onRescheduleTask && !isRecurringProjection(seg.task) && "cursor-grab select-none active:cursor-grabbing",
                         categoryClass(seg.task),
                         !seg.continuesBefore && "rounded-l",
@@ -2780,8 +2786,8 @@ function TaskMonthViewContent({
                       {!seg.continuesBefore && (
                         <CalendarTaskCheckbox task={seg.task} onToggle={onToggleTaskDone} />
                       )}
-                      <span className="min-w-0 flex-1 truncate"><TaskRepeatIcon task={seg.task} />{seg.task.title}</span>
-                      {!seg.continuesAfter && timeLabel(seg.task) && <span className="shrink-0 text-[10px] opacity-70">{timeLabel(seg.task)}</span>}
+                      <span className="min-w-0 flex-1 truncate" title={seg.task.recurrence_rule ? undefined : [seg.task.title, timeLabel(seg.task)].filter(Boolean).join(" · ")}><TaskRepeatIcon task={seg.task} />{seg.task.title}</span>
+                      {!seg.continuesAfter && timeLabel(seg.task) && <span className="calendar-month-time shrink-0 text-[10px] opacity-70">{timeLabel(seg.task)}</span>}
                     </button>
                   ))}
                   {monthDrag?.moved && week.map((date, col) => dragOverDate === keyFor(date) && (

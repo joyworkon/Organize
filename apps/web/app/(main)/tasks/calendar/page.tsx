@@ -58,7 +58,8 @@ import { isOnline } from "@/lib/offline/network";
 import { addTaskDeadLetterEntry } from "@/lib/offline/task-dead-letter";
 import type { PendingTaskOp } from "@/lib/offline/task-queue";
 import { hasOpenDialog, useHotkey } from "@/lib/hooks/use-hotkey";
-import { useIsNarrowViewport } from "@/components/canvas/use-is-narrow-viewport";
+import { calendarPanels } from "@/lib/tasks/calendar-panels";
+import { TaskLinkNotice } from "@/components/tasks/task-link-notice";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import type { CountdownDay, Task, TaskWithTags } from "@organize/shared";
@@ -69,7 +70,7 @@ function CalendarPageInner() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const clearTaskVersionsRef = useRef<() => void>(() => {});
-  const { tasks, lists, tags, dependencies, loading, refetch, setTasks, supabase } = useTaskWorkspaceData({
+  const { tasks, lists, tags, dependencies, loading, error: taskError, refetch, setTasks, supabase } = useTaskWorkspaceData({
     onLoaded: () => clearTaskVersionsRef.current(),
   });
   const [countdowns, setCountdowns] = useState<CountdownDay[]>([]);
@@ -97,9 +98,8 @@ function CalendarPageInner() {
     [selection, tasks]
   );
   const selectedTaskId = searchParams.get("task");
-  const selectedTask = selectedTaskId
-    ? tasks.find((task) => task.id === selectedTaskId && !task.deleted_at) ?? null
-    : null;
+  const linkedTask = selectedTaskId ? tasks.find((task) => task.id === selectedTaskId) : null;
+  const selectedTask = linkedTask && !linkedTask.deleted_at ? linkedTask : null;
   const selectedBlockingPrerequisites = useMemo(() => {
     if (!selectedTask) return [];
     return getTaskDependencyView(tasks, dependencies, selectedTask.id).blockingPrerequisites
@@ -170,10 +170,35 @@ function CalendarPageInner() {
     [changeCalendarFilter]
   );
 
-  // 未排期任务托盘：桌面开关按用户持久化（默认关）；手机（<768）走底部 sheet，不做拖拽。
-  const narrowViewport = useIsNarrowViewport();
+  // 工作区随侧栏、内容最大宽度与窗口变化。测外层，不让面板开关反过来影响测量。
+  const screenRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const screen = screenRef.current;
+    if (!screen) return;
+    const measure = () => setWidth(screen.clientWidth);
+    measure();
+    // 窗口变化先更新面板状态，侧栏收放等元素变化再由观察器补齐。
+    window.addEventListener("resize", measure);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(screen);
+    return () => {
+      window.removeEventListener("resize", measure);
+      observer?.disconnect();
+    };
+  }, []);
   const [trayOpen, setTrayOpen] = useState(false);
   const [traySheetOpen, setTraySheetOpen] = useState(false);
+  const [trayQuery, setTrayQuery] = useState("");
+  const returnToSheet = useRef(false);
+  const panels = calendarPanels(width, !!selectedTask, trayOpen);
+  useEffect(() => {
+    if (!panels.traySheet) setTraySheetOpen(false);
+    if (!selectedTaskId && returnToSheet.current) {
+      returnToSheet.current = false;
+      if (panels.traySheet) setTraySheetOpen(true);
+    }
+  }, [panels.traySheet, selectedTaskId]);
   useEffect(() => {
     setTrayOpen(loadUnscheduledTrayOpen(window.localStorage, userId));
   }, [userId]);
@@ -248,6 +273,10 @@ function CalendarPageInner() {
       }]
     : []);
 
+  useEffect(() => {
+    if (!panels.showTray) cancelTrayDrag();
+  }, [panels.showTray, cancelTrayDrag]);
+
   const trayToggleButton = (
     <Button
       type="button"
@@ -255,18 +284,18 @@ function CalendarPageInner() {
       size="sm"
       aria-label="未排期任务"
       title="未排期任务"
-      aria-pressed={narrowViewport ? undefined : trayOpen}
+      aria-pressed={panels.traySheet ? undefined : panels.showTray}
+      aria-haspopup={panels.traySheet ? "dialog" : undefined}
       className="shrink-0"
       onClick={() => {
-        if (narrowViewport) {
+        if (panels.traySheet) {
           setTraySheetOpen(true);
           return;
         }
-        setTrayOpen((open) => {
-          const next = !open;
-          saveUnscheduledTrayOpen(window.localStorage, userId, next);
-          return next;
-        });
+        if (selectedTask && !panels.roomForBoth) closeTask();
+        const next = !panels.showTray;
+        setTrayOpen(next);
+        saveUnscheduledTrayOpen(window.localStorage, userId, next);
       }}
     >
       <Inbox className="h-4 w-4" />
@@ -538,8 +567,12 @@ function CalendarPageInner() {
   ]);
 
   return (
-    <div className="organize-task-screen organize-calendar-screen relative flex min-h-0 w-full overflow-hidden bg-background text-foreground">
-      <div className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", selectedTask && "hidden lg:flex")}>
+    <div ref={screenRef} className="organize-task-screen organize-calendar-screen relative flex min-h-0 w-full overflow-hidden bg-background text-foreground">
+      <div className={cn("relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden", panels.detailOnly ? "hidden" : "flex")}>
+        {selectedTaskId && !selectedTask && !loading && (
+          <TaskLinkNotice failed={!!taskError} deleted={!!linkedTask?.deleted_at} returnLabel="返回日历"
+            onClose={closeTask} onRetry={() => void refetch()} />
+        )}
         {/* 刷新时用遮罩而非卸载视图：保住周/月/日视图的内部状态（如当前模式与拖拽） */}
         {loading && (
           <div className="absolute inset-0 z-20 grid place-items-center rounded-lg bg-background/60">
@@ -555,6 +588,7 @@ function CalendarPageInner() {
           </div>
         )}
         <TaskMonthView
+          inactive={panels.detailOnly}
           tasks={calendarTasks}
           countdowns={calendarCountdowns}
           onUpdateCountdown={mutateCountdown}
@@ -637,8 +671,10 @@ function CalendarPageInner() {
           defaultListId={selection.scope === "list" ? selection.listId : null}
         />}
       </div>
-      {trayOpen && !narrowViewport && (
+      {panels.showTray && (
         <CalendarUnscheduledTray
+          query={trayQuery}
+          onQueryChange={setTrayQuery}
           tasks={trayTasks}
           onOpenTask={(task) => updateUrl({ task: task.id })}
           onQuickSchedule={quickScheduleUnscheduledTask}
@@ -653,6 +689,7 @@ function CalendarPageInner() {
       )}
       {selectedTask && (
         <TaskInlineDetail
+          paneWidth={panels.detailWidth}
           task={selectedTask}
           lists={lists}
           onUpdate={updateTask}
@@ -664,10 +701,13 @@ function CalendarPageInner() {
         />
       )}
       <CalendarUnscheduledSheet
-        open={traySheetOpen}
+        open={traySheetOpen && panels.traySheet && !selectedTask}
         onOpenChange={setTraySheetOpen}
+        query={trayQuery}
+        onQueryChange={setTrayQuery}
         tasks={trayTasks}
         onOpenTask={(task) => {
+          returnToSheet.current = true;
           setTraySheetOpen(false);
           updateUrl({ task: task.id });
         }}
