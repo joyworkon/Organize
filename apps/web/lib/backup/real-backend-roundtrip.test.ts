@@ -43,6 +43,43 @@ async function signUp(suffix: string): Promise<{ client: SupabaseClient; userId:
 }
 
 describe.skipIf(!REAL_DB)("真实后端备份往返", () => {
+  it("并发创建一篇默认读书笔记，恢复后默认与摘录都指向新 ID", { timeout: 30_000 }, async () => {
+    const a = await signUp("default-from");
+    const b = await signUp("default-to");
+    const source = crypto.randomUUID();
+    const mark = crypto.randomUUID();
+    expect((await a.client.from("reading_items").insert({
+      id: source, user_id: a.userId, title: "阅读来源", url: "https://example.org/test",
+    })).error).toBeNull();
+    expect((await a.client.from("highlights").insert({
+      id: mark, user_id: a.userId, reading_item_id: source, content: "摘录", color: "yellow",
+    })).error).toBeNull();
+    const args = {
+      p_reading_item_id: source, p_title: "个人读书笔记",
+      p_content: { type: "doc", content: [{ type: "paragraph", content: [
+        { type: "text", text: "回到原文", marks: [{ type: "link", attrs: { href: `/library/${source}?hl=${mark}` } }] },
+      ] }] },
+    };
+    const created = await Promise.all(Array.from({ length: 4 }, () => a.client.rpc("choose_reading_note", args)));
+    for (const r of created) expect(r.error).toBeNull();
+    expect(new Set(created.map((r) => r.data)).size).toBe(1);
+    const backup = createBackupV2(pruneExportData(await fetchBackupData(a.client, a.userId)));
+    expect(backup.data.notes).toHaveLength(1);
+    expect(backup.data.notes[0].is_reading_default).toBe(true);
+    const payload = prepareRestorePayload(backup);
+    const result = await b.client.rpc("restore_backup_v2_full", { p_payload: payload });
+    expect(result.error).toBeNull();
+    expect(result.data.status).toBe("restored");
+    const restored = pruneExportData(await fetchBackupData(b.client, b.userId));
+    expect(restored.notes[0].is_reading_default).toBe(true);
+    expect(restored.notes[0].id).not.toEqual(created[0].data);
+    expect(restored.highlights[0].id).not.toBe(mark);
+    expect(restored.reading_items[0].id).not.toBe(source);
+    expect(JSON.stringify(restored.notes[0].content)).toContain(
+      `/library/${restored.reading_items[0].id}?hl=${restored.highlights[0].id}`
+    );
+  });
+
   it("同账户同时恢复两份只有速记的备份，只能有一份写入", { timeout: 30_000 }, async () => {
     const { client, userId } = await signUp("race");
     const empty = pruneExportData(await fetchBackupData(client, userId));

@@ -174,6 +174,7 @@ const rowSchemas: Record<BackupTable, RowSchema> = {
       font_family: optional(oneOf("default", "serif", "mono")),
       small_font: optional(isBoolean),
       page_template: optional(oneOf("default", "red-blue")),
+      is_reading_default: optional(isBoolean),
       is_pinned: isBoolean,
       // 066 归属列：只导出供检视，restore 刻意不搬运（协作上下文状态，跨账号无意义）；
       // optional 保证旧备份（无此字段）继续通过校验
@@ -870,6 +871,15 @@ function validateRelationships(data: BackupData, issues: BackupIssue[]) {
     digests: idSet(data.reading_items),
   };
 
+  const chosen = new Set<string>();
+  data.notes.forEach((note, index) => {
+    if (note.is_reading_default !== true) return;
+    if (typeof note.reading_item_id !== "string" || chosen.has(note.reading_item_id)) {
+      issues.push(issue("INVALID_ROW", `$.data.notes[${index}].is_reading_default`, "默认笔记必须有来源，且每篇文章只能指定一篇"));
+    } else {
+      chosen.add(note.reading_item_id);
+    }
+  });
   checkOptionalRefs(data.notes, "reading_item_id", ids.reading, "notes", issues);
   checkOptionalRefs(data.notes, "parent_note_id", ids.notes, "notes", issues);
   checkRefs(data.item_tags, "item_id", ids.reading, "item_tags", issues);

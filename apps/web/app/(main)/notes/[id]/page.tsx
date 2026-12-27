@@ -32,6 +32,7 @@ import {
   starterTemplateDefaultTitle,
 } from "@/lib/notes/starter-templates";
 import type { NoteFont, Tag } from "@organize/shared";
+import { ReadingExcerpts } from "@/components/notes/reading-excerpts";
 import { Backlinks } from "@/components/notes/backlinks";
 import { NotePageVisuals } from "@/components/notes/note-page-visuals";
 import { NotePageComments } from "@/components/notes/note-page-comments";
@@ -793,7 +794,9 @@ function NoteEditorContent({ noteId, invalidateRef }: {
   // loadedRevision 是 state：loadNote 成功拿到数据后必然触发本 effect（P0-1 修复）。
   // 每个会话只注水一次；noteId 不匹配（失败路径残留的旧值）不注水。
   const hydratedForRef = useRef<{ session: NoteSaveSession } | null>(null);
-  useEffect(() => {
+  // 必须先于编辑器补齐段落 ID 的被动 effect 建立保存基线。否则先排队后 hydrate
+  // 会重置 dirty，快速离页时只剩下一份无法确认的本地草稿。
+  useLayoutEffect(() => {
     if (!saveSession) return;
     if (!loadedRevision || loadedRevision.noteId !== noteId) return;
     if (hydratedForRef.current?.session === saveSession) return;
@@ -1999,6 +2002,16 @@ function NoteEditorContent({ noteId, invalidateRef }: {
               <NoteStarterTemplates
                 onSelect={applyStarterTemplate}
                 onDismiss={() => setStarterDismissed(true)}
+              />
+            )}
+            {readingItemId && noteRole === "owner" && (
+              <ReadingExcerpts
+                key={noteId + readingItemId}
+                source={readingItemId}
+                noteId={noteId}
+                editor={editorInstance}
+                content={content}
+                canInsert={!recoveryDraft && capabilities.canEdit && collabResolved}
               />
             )}
             <TipTapEditor

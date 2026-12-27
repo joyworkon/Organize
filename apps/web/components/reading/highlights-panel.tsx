@@ -26,6 +26,7 @@ interface HighlightsPanelProps {
   onRetry?: () => void;
   referencesLoadError?: string | null;
   onRetryReferences?: () => void;
+  onReadNote: () => void;
   onDelete: (id: string) => Promise<void>;
   onConvert: (id: string, targetType: "note" | "task") => Promise<void>;
   onOpenReference: (targetType: "note" | "task", id: string) => void;
@@ -49,6 +50,7 @@ export function HighlightsPanel({
   referencesLoadError,
   onRetryReferences,
   onDelete,
+  onReadNote,
   onConvert,
   onOpenReference,
 }: HighlightsPanelProps) {
@@ -90,7 +92,7 @@ export function HighlightsPanel({
           className="inline-flex min-h-8 items-center gap-1 rounded-md border px-2 text-xs hover:bg-accent disabled:opacity-50"
         >
           <Icon className="h-3.5 w-3.5" />
-          转为{label}
+          {targetType === "note" ? "独立笔记" : "转为任务"}
         </button>
       );
     }
@@ -192,6 +194,9 @@ export function HighlightsPanel({
               </p>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <button type="button" className="min-h-9 rounded-md border px-2 text-xs hover:bg-accent" onClick={onReadNote}>
+                读书笔记
+              </button>
               {renderReferenceAction(highlight, "note")}
               {renderReferenceAction(highlight, "task")}
               <button
