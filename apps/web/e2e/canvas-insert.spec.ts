@@ -233,10 +233,15 @@ test.describe("构思画布 B2：统一插入", () => {
     await page.getByRole("button", { name: "预览", exact: true }).click();
     const link = btn.locator("a.canvas-btn");
     await expect(link).toHaveAttribute("href", "https://example.com/cta");
+    // 弹窗首次导航走 context。用本地响应隔离外网波动，仍校验真实点击和完整目标 URL。
+    await page.context().route("https://example.com/cta", (route) =>
+      route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: "<title>行动按钮落地页</title>" }),
+    );
     const popupPromise = page.waitForEvent("popup");
     await link.click();
     const popup = await popupPromise;
-    expect(popup.url()).toContain("example.com");
+    await expect(popup).toHaveURL("https://example.com/cta");
+    await expect(popup).toHaveTitle("行动按钮落地页");
     await popup.close();
   });
 });

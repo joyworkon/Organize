@@ -51,7 +51,6 @@ import {
   createImageBlock,
   createMaterialCardBlock,
   createTextBlock,
-  ensureCanvasDocV2,
   findBlockLocation,
   type CanvasBlock,
   type CanvasDoc,
@@ -87,13 +86,12 @@ import { worldCenter, worldViewportRect } from "@/lib/canvas/coords";
 import {
   duplicateCanvas,
   getCanvas,
-  patchCanvas,
   type CanvasRow,
 } from "@/lib/canvas/repository";
-import { deleteDraft, loadDraft, saveDraft } from "@/lib/canvas/draft";
-import { AutosaveController, type AutosaveSnapshot } from "@/lib/canvas/autosave";
+import { loadDraft } from "@/lib/canvas/draft";
+import { bindCanvasPersistence } from "./canvas-persistence";
+import { CanvasRecovery } from "./canvas-recovery";
 import { isMockBackend, resolveAssetUrl, uploadCanvasImage } from "@/lib/canvas/assets";
-import { validateCanvasContent } from "@/lib/canvas/validation";
 import { membersForBoardExport } from "@/lib/canvas/board-export";
 import { CanvasBoardExportSurface, runBoardExport } from "./canvas-board-export";
 import { createCanvasStore, type CanvasSelection } from "./canvas-store";
@@ -138,14 +136,6 @@ import {
 import { useIsNarrowViewport } from "./use-is-narrow-viewport";
 import { displayKey } from "./canvas-block";
 import { useCanvasSelector } from "./use-canvas-selector";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-
 export interface CanvasWorkspaceProps {
   documentId: string;
   /** Explicit read-only mode disables every mutation, including connections. */
@@ -176,42 +166,36 @@ const ADD_BLOCK_LABEL: Record<AddBlockKind, string> = {
   embed: "插入链接/视频",
 };
 
-/** 保存用序列化：pending 资产不带临时地址（占位）；已保存资产不带本机键。 */
-function serializeDocForSave(doc: CanvasDoc): CanvasDoc {
-  const clone: CanvasDoc = structuredClone(doc);
-  const clean = (asset: { url: string; localKey?: string; uploadStatus?: string } | null) => {
-    if (!asset) return;
-    if (asset.uploadStatus !== "saved") {
-      asset.url = "";
-    } else {
-      delete asset.localKey;
-    }
-  };
-  for (const board of clone.boards) {
-    for (const region of board.regions) {
-      for (const section of region.sections) {
-        for (const column of section.columns) {
-          for (const block of column.blocks) {
-            if (block.type === "image") clean(block.asset);
-          }
-        }
-      }
-    }
-  }
-  for (const item of clone.freeItems) {
-    if (item.block.type === "image") clean(item.block.asset);
-  }
-  return clone;
+interface CloudChoice {
+  row: CanvasRow;
+  userId: string;
+  generation: number;
 }
 
-export function CanvasWorkspace({ documentId, readOnly = false, connectionsOnly = false }: CanvasWorkspaceProps) {
+/** 选用另一份内容时重建编辑器。旧会话的图片、链接和素材请求只能操作已卸载的 store。 */
+export function CanvasWorkspace(props: CanvasWorkspaceProps) {
+  const [choice, setChoice] = useState<CloudChoice | null>(null);
+  useEffect(() => { setChoice(null); }, [props.documentId]);
+  const seed = choice?.row.id === props.documentId ? choice : null;
+  return (
+    <CanvasSession
+      key={`${props.documentId}:${seed?.generation ?? 0}`}
+      {...props}
+      seed={seed}
+      onUseCloud={(row, userId) => setChoice({ row, userId, generation: (seed?.generation ?? 0) + 1 })}
+    />
+  );
+}
+
+function CanvasSession({
+  documentId, readOnly = false, connectionsOnly = false, seed, onUseCloud,
+}: CanvasWorkspaceProps & { seed: CloudChoice | null; onUseCloud: (row: CanvasRow, userId: string) => void }) {
   const router = useRouter();
   const focusBlockId = useSearchParams().get("focus");
   const handledFocus = useRef<string | null>(null);
   const [load, setLoad] = useState<LoadState>({ phase: "loading" });
   const [spaceHeld, setSpaceHeld] = useState(false);
-  const [remoteRow, setRemoteRow] = useState<CanvasRow | null>(null);
-  const [showRemoteDialog, setShowRemoteDialog] = useState(false);
+  const [assetDoc, setAssetDoc] = useState<CanvasDoc | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [findQuery, setFindQuery] = useState("");
@@ -284,8 +268,9 @@ export function CanvasWorkspace({ documentId, readOnly = false, connectionsOnly 
   const title = useCanvasSelector(store, useCallback((s) => s.title, []));
   const saveStatus = useCanvasSelector(store, useCallback((s) => s.saveStatus, []));
   const previewMode = useCanvasSelector(store, useCallback((s) => s.previewMode, []));
+  const draftWriteFailed = useCanvasSelector(store, useCallback((s) => s.draftWriteFailed, []));
   const recovered = useCanvasSelector(store, useCallback((s) => s.recoveredFromDraft, []));
-  const conflictRevision = useCanvasSelector(store, useCallback((s) => s.conflictCurrentRevision, []));
+  const revision = useCanvasSelector(store, useCallback((s) => s.revision, []));
   const viewport = useCanvasSelector(store, useCallback((s) => s.viewport, []));
   const selection = useCanvasSelector(store, useCallback((s) => s.selection, []));
   const editingBlockId = useCanvasSelector(store, useCallback((s) => s.editingBlockId, []));
@@ -303,15 +288,14 @@ export function CanvasWorkspace({ documentId, readOnly = false, connectionsOnly 
   );
   const insertHint = describeInsertTarget(doc, insertTarget);
 
-  const autosaveRef = useRef<AutosaveController | null>(null);
-  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const persistence = useRef<ReturnType<typeof bindCanvasPersistence> | null>(null);
 
   // ---------------- 加载与草稿恢复 ----------------
 
   useEffect(() => {
     let cancelled = false;
     let unsub: (() => void) | undefined;
-    let controller: AutosaveController | null = null;
+    setLoad({ phase: "loading" });
 
     (async () => {
       const supabase = createClient();
@@ -322,87 +306,23 @@ export function CanvasWorkspace({ documentId, readOnly = false, connectionsOnly 
       if (cancelled) return;
       setUserId(uid);
 
-      const remote = await getCanvas(documentId);
+      const chosen = seed?.userId === uid ? seed.row : null;
+      const remote = chosen ? { ok: true as const, row: chosen } : await getCanvas(documentId);
       if (cancelled) return;
       if (!remote.ok) {
         setLoad({ phase: remote.reason === "unauthorized" ? "unauthorized" : "not-found" });
         return;
       }
-      setRemoteRow(remote.row);
 
-      const draft = await loadDraft(uid, documentId);
-      // B1：读取侧统一 v2（远端经 repository ensure；草稿/旧数据在此迁移）
-      let useDoc = ensureCanvasDocV2(remote.row.content);
-      let useTitle = remote.row.title;
-      let recovered = false;
-      if (draft && draft.localSeq > 0 && validateCanvasContent(draft.doc).errors.length === 0) {
-        // 本机草稿领先远端：恢复草稿内容（A11）；v1 草稿经 ensure 迁移为 v2
-        useDoc = ensureCanvasDocV2(draft.doc);
-        useTitle = draft.title;
-        recovered = true;
-      }
-      store.getState().init({
-        doc: useDoc,
-        title: useTitle,
-        revision: remote.row.revision,
-        readOnly,
-        recoveredFromDraft: recovered,
-      });
+      const draft = readOnly || chosen ? null : await loadDraft(uid, documentId);
+      if (cancelled) return;
+      persistence.current = bindCanvasPersistence(store, uid, remote.row, draft, readOnly);
       loadedWorkspace.current = { documentId, store };
+      setAssetDoc(store.getState().doc);
       setLoad({ phase: "ready" });
-
-      // 解析本机图片（mock-image: / pending）为可渲染对象 URL
-      const assets: { blockId: string; asset: Parameters<typeof resolveAssetUrl>[0] }[] = [];
-      for (const board of useDoc.boards)
-        for (const region of board.regions)
-          for (const section of region.sections)
-            for (const column of section.columns)
-              for (const block of column.blocks)
-                if (block.type === "image" && block.asset)
-                  assets.push({ blockId: block.id, asset: block.asset });
-      for (const item of useDoc.freeItems)
-        if (item.block.type === "image" && item.block.asset)
-          assets.push({ blockId: item.id, asset: item.block.asset });
-      for (const entry of assets) {
-        if (!entry.asset.url || entry.asset.url.startsWith("mock-image:")) {
-          const url = await resolveAssetUrl(entry.asset, uid);
-          if (url) store.getState().setAssetUrl(displayKey(entry.blockId, entry.asset), url);
-        }
-      }
-
       if (readOnly) return;
-
-      // 自动保存（串行 CAS；mock 下经 api-shim，行为一致）
-      controller = new AutosaveController(
-        async (snapshot: AutosaveSnapshot) => {
-          const outcome = await patchCanvas(documentId, {
-            title: snapshot.title,
-            content: snapshot.docJson as CanvasDoc,
-            expectedRevision: snapshot.expectedRevision,
-          });
-          if (outcome.ok) {
-            store.getState().markSaved(outcome.revision, snapshot.localSeq);
-            if (store.getState().localSeq === snapshot.localSeq) void deleteDraft(uid, documentId);
-            return { ok: true, revision: outcome.revision };
-          }
-          if (outcome.reason === "conflict") {
-            store.getState().setSaveStatus("conflict", outcome.currentRevision);
-            return { ok: false as const, reason: "conflict" as const, currentRevision: outcome.currentRevision };
-          }
-          store.getState().setSaveStatus("error");
-          return { ok: false as const, reason: outcome.reason };
-        },
-        (state) => {
-          if (state === "saving" || state === "pending") store.getState().setSaveStatus("saving");
-          else if (state === "error") store.getState().setSaveStatus("error");
-          else if (state === "idle") store.getState().setSaveStatus("saved");
-        },
-        { debounceMs: 800, retryMs: 8000 },
-      );
-      autosaveRef.current = controller;
-
       unsub = store.subscribe((state, prev) => {
-        // 编辑结束只有请求计数变化；不能被下方的“文档没变”判断短路。
+        // 编辑结束后按请求重算智能比例。
         if (state.smartRecomputeSeq !== prev.smartRecomputeSeq) {
           for (const board of state.doc.boards) {
             for (const region of board.regions) {
@@ -412,38 +332,48 @@ export function CanvasWorkspace({ documentId, readOnly = false, connectionsOnly 
             }
           }
         }
-        if (state.doc === prev.doc && state.title === prev.title) return;
-        controller!.schedule({
-          title: state.title,
-          docJson: serializeDocForSave(state.doc),
-          expectedRevision: state.revision,
-          localSeq: state.localSeq,
-        });
-        if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
-        draftTimerRef.current = setTimeout(() => {
-          void saveDraft({
-            docId: documentId,
-            userId: uid,
-            title: state.title,
-            doc: state.doc,
-            savedRevision: state.revision,
-            localSeq: state.localSeq,
-            updatedAt: Date.now(),
-          });
-        }, 400);
       });
-      store.getState().setSaveStatus("saved");
     })();
 
     return () => {
       cancelled = true;
       unsub?.();
-      controller?.destroy();
-      autosaveRef.current = null;
+      persistence.current?.dispose();
+      persistence.current = null;
     };
-    // measurer 稳定；store 每文档一个实例
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [documentId, readOnly, store]);
+  }, [documentId, readOnly, store, measurer, seed]);
+
+  // 图片解析不阻塞草稿订阅。切换到云端版本后，旧的异步结果不再写入。
+  useEffect(() => {
+    if (!assetDoc) return;
+    let cancelled = false;
+    void (async () => {
+      // 解析本机图片（mock-image: / pending）为可渲染对象 URL
+      const assets: { blockId: string; asset: Parameters<typeof resolveAssetUrl>[0] }[] = [];
+      for (const board of assetDoc.boards)
+        for (const region of board.regions)
+          for (const section of region.sections)
+            for (const column of section.columns)
+              for (const block of column.blocks)
+                if (block.type === "image" && block.asset)
+                  assets.push({ blockId: block.id, asset: block.asset });
+      for (const item of assetDoc.freeItems)
+        if (item.block.type === "image" && item.block.asset)
+          assets.push({ blockId: item.id, asset: item.block.asset });
+      for (const entry of assets) {
+        if (!entry.asset.url || entry.asset.url.startsWith("mock-image:")) {
+          const url = await resolveAssetUrl(entry.asset, userId);
+          if (cancelled) return;
+          if (url) store.getState().setAssetUrl(displayKey(entry.blockId, entry.asset), url);
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [assetDoc, userId, store]);
+
+  const selectCloud = (row: CanvasRow) => {
+    if (persistence.current?.discardForCloud(row)) onUseCloud(row, userId);
+  };
 
   // 智能比例首算：加载完成且字体就绪后跑一遍
   useEffect(() => {
@@ -482,15 +412,23 @@ export function CanvasWorkspace({ documentId, readOnly = false, connectionsOnly 
 
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      const controller = autosaveRef.current;
-      if (controller?.hasPending) {
-        void controller.flush();
+      const controller = persistence.current?.controller;
+      const unsafe = persistence.current?.flushDraft();
+      if (controller?.hasPending || unsafe) {
+        if (controller?.hasPending) void controller.flush();
         e.preventDefault();
         e.returnValue = "";
       }
     };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") persistence.current?.flushDraft();
+    };
+    document.addEventListener("visibilitychange", onHide);
     window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
   }, []);
 
   // ---------------- 工具条动作 ----------------
@@ -1137,11 +1075,13 @@ export function CanvasWorkspace({ documentId, readOnly = false, connectionsOnly 
         fallbackPosition: worldCenterNow,
         onInvalidFile: (_file, reason) =>
           toast({ title: "无法插入文件", description: reason, variant: "destructive" }),
-        onOrphaned: (name) =>
+        onOrphaned: (name) => {
+          if (store.getState().readOnly) return;
           toast({
             title: "图片已上传，但插入位置已被删除",
             description: `${name} 已转为「待重新放置」的自由图片，可在属性栏「移入区块…」归位。`,
-          }),
+          });
+        },
         onUploaded: () => store.getState().requestSmartRecompute(),
       });
       void outcome;
@@ -1436,7 +1376,7 @@ export function CanvasWorkspace({ documentId, readOnly = false, connectionsOnly 
       case "saved":
         return isMockBackend() ? "已保存（演示模式，仅本机）" : "已保存";
       case "local":
-        return "仅保存在本机";
+        return "未同步";
       case "error":
         return "保存失败，正在重试";
       case "conflict":
@@ -1535,66 +1475,30 @@ export function CanvasWorkspace({ documentId, readOnly = false, connectionsOnly 
           </div>
         )}
       </header>
+      {draftWriteFailed && (
+        <p role="alert" className="shrink-0 px-3 py-1 text-sm text-destructive">
+          本机存储不可用，修改仅保留在当前标签页。请在离开前同步或另存副本。
+        </p>
+      )}
       {findOpen && <CanvasFindBar query={findQuery} onQueryChange={(query) => {
         setFindQuery(query);
         setFindIndex(0);
       }} hits={findHits} index={activeFindIndex} onStep={stepFind} onClose={closeFind} focusNonce={findFocusNonce} />}
 
-      {/* 状态横幅独立堆叠，避免恢复草稿与冲突提示相互覆盖。 */}
-      <div className="canvas-feedback">
-      {recovered && !readOnly && (
-        <div className="canvas-banner" role="alert" data-testid="canvas-draft-banner">
-          <span>已恢复本机未保存的草稿（可能比云端更新）。</span>
-          <Button
-            type="button"
-            variant="outline" size="sm"
-            onClick={async () => {
-              await deleteDraft(userId, documentId);
-              window.location.reload();
-            }}
-          >
-            丢弃草稿，用云端版本
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => store.setState({ recoveredFromDraft: false })}
-          >
-            知道了，继续编辑
-          </Button>
-        </div>
+      {!readOnly && (recovered || saveStatus === "conflict") && (
+        <CanvasRecovery
+          key={documentId}
+          documentId={documentId}
+          userId={userId}
+          title={title}
+          doc={doc}
+          revision={revision}
+          conflict={saveStatus === "conflict"}
+          onContinue={() => persistence.current?.continueDraft()}
+          onUseCloud={selectCloud}
+          onCopy={(id) => router.push(`/canvas/${id}`)}
+        />
       )}
-      {saveStatus === "conflict" && !readOnly && (
-        <div className="canvas-banner is-warning" role="alert" data-testid="canvas-conflict-banner">
-          <span>云端已有更新（保存被拒绝，本地内容未丢失）。</span>
-          <Button type="button" variant="outline" size="sm" onClick={() => setShowRemoteDialog(true)}>
-            查看云端版本
-          </Button>
-          <Button
-            type="button"
-            variant="outline" size="sm"
-            onClick={async () => {
-              const res = await duplicateCanvas(
-                { id: documentId, title, content: doc, revision: 0, created_at: "", updated_at: "" },
-                crypto.randomUUID(),
-              );
-              if (res.ok) router.push(`/canvas/${res.row.id}`);
-              else toast({ title: "另存副本失败", variant: "destructive" });
-            }}
-          >
-            将本地内容另存为副本
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => store.getState().setSaveStatus("local")}
-          >
-            暂不处理
-          </Button>
-        </div>
-      )}
-
-      </div>
 
       {/* 左侧添加面板（B2：分组文字面板，替代孤立图标工具条） */}
       {interactive &&
@@ -1825,42 +1729,6 @@ export function CanvasWorkspace({ documentId, readOnly = false, connectionsOnly 
           onSelect={onContextAction}
         />
       )}
-
-      {/* 云端版本查看 */}
-      <Dialog open={showRemoteDialog} onOpenChange={setShowRemoteDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>云端版本</DialogTitle>
-            <DialogDescription>
-              云端 revision 为 {conflictRevision ?? "?"}，本地修改未上传。可选择替换本地内容。
-            </DialogDescription>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">云端标题：{remoteRow?.title || "未命名画布"}</p>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setShowRemoteDialog(false)}>
-              取消
-            </Button>
-            <Button
-              type="button"
-              onClick={async () => {
-                const remote = await getCanvas(documentId);
-                if (remote.ok) {
-                  store.getState().init({
-                    doc: remote.row.content,
-                    title: remote.row.title,
-                    revision: remote.row.revision,
-                  });
-                  autosaveRef.current?.resume(remote.row.revision);
-                  store.getState().setSaveStatus("saved");
-                }
-                setShowRemoteDialog(false);
-              }}
-            >
-              用云端版本替换本地内容
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {previewMode && (
         pagerBoard ? (

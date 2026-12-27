@@ -61,6 +61,7 @@ export interface CanvasEditorState {
   saveStatus: CanvasSaveStatus;
   conflictCurrentRevision: number | null;
   recoveredFromDraft: boolean;
+  draftWriteFailed: boolean;
   /** 场景重算签名（字体就绪等触发强制重测）。 */
   measureEpoch: number;
   /** 资产展示地址缓存（mock 本机图 / pending 预览的对象 URL）。 */
@@ -79,6 +80,8 @@ export interface CanvasEditorState {
     revision: number;
     readOnly?: boolean;
     recoveredFromDraft?: boolean;
+    localSeq?: number;
+    conflictRevision?: number;
   }) => void;
   apply: (
     label: string,
@@ -133,21 +136,25 @@ export function createCanvasStore(initial?: {
     saveStatus: "unknown",
     conflictCurrentRevision: null,
     recoveredFromDraft: false,
+    draftWriteFailed: false,
     measureEpoch: 0,
     assetUrls: {},
     smartRecomputeSeq: 0,
     lastActiveTarget: null,
 
-    init: ({ doc, title, revision, readOnly, recoveredFromDraft }) =>
+    init: ({ doc, title, revision, readOnly, recoveredFromDraft, localSeq, conflictRevision }) =>
       set({
         doc,
         title,
         revision,
-        localSeq: 0,
+        localSeq: localSeq ?? 0,
         tool: "select",
         readOnly: readOnly ?? false,
         recoveredFromDraft: recoveredFromDraft ?? false,
-        saveStatus: "saved",
+        draftWriteFailed: false,
+        saveStatus: conflictRevision !== undefined ? "conflict" : recoveredFromDraft ? "local" : "saved",
+        conflictCurrentRevision: conflictRevision ?? null,
+        assetUrls: {},
         history: new CanvasHistory(),
         selection: null,
         focus: null,
