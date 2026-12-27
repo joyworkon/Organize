@@ -8,10 +8,47 @@ import { collectReadingItem, type MaterialCollectInput } from "@/lib/reading/col
 import { materialFingerprint } from "@/lib/materials/article";
 import { MATERIAL_ACCEPT, MAX_MATERIAL_TEXT, validateMaterialRequest } from "@/lib/materials/schema";
 import { Button } from "@/components/ui/button";
-import { Loader2, Sparkles, Upload, X } from "@/components/icons";
+import { ChevronDown, Loader2, Sparkles, Upload, X } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 type PreparedMaterial = { input: MaterialCollectInput; userId: string };
+
+const modes = [
+  { value: "organize", label: "按内容整理并分类" },
+  { value: "extract", label: "提取并排版（保留原文）" },
+] as const;
+
+const wrapAction = "h-auto max-w-full whitespace-normal text-balance";
+
+// 原生 select 负责键盘、触屏和读屏。选中项另用可换行的文本显示，避免长名称被裁掉。
+function MaterialSelect<T extends string>({ label, options, value, disabled, onChange }: {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  disabled: boolean;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <span className={cn(
+      "relative inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 rounded-md border bg-background px-1.5 py-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring md:min-h-8",
+      disabled && "opacity-50",
+    )}>
+      <span aria-hidden="true" className="min-w-0 text-balance [overflow-wrap:anywhere]">
+        {options.find((item) => item.value === value)?.label}
+      </span>
+      <ChevronDown aria-hidden="true" className="h-[16px] w-[16px] shrink-0" />
+      <select
+        aria-label={label}
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value as T)}
+      >
+        {options.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+      </select>
+    </span>
+  );
+}
 
 export function MaterialImport({ onAdded }: { onAdded: () => void }) {
   const activePlugins = usePluginStore((state) => state.activePlugins);
@@ -134,21 +171,26 @@ export function MaterialImport({ onAdded }: { onAdded: () => void }) {
       <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
         图片、文字或录音会发给配置的 AI 服务。整理稿加入稍后读，不保存原件。
       </p>
-      <Button variant="ghost" size="sm" className="mt-1 h-11 px-1 md:h-8" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      <Button variant="ghost" size="sm" className={cn(wrapAction, "mt-1 px-1")} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {expanded ? "收起选项" : "粘贴文字与处理选项"}
       </Button>
       {!processor && <p className="mt-2 text-xs text-muted-foreground">请在<Link href="/plugins" className="underline">插件管理</Link>启用“智能物料整理”。</p>}
       {expanded && <div className="mt-3 space-y-3">
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <label className="flex min-w-0 flex-wrap items-center gap-2">处理方式
-            <select aria-label="物料处理方式" className="min-h-11 max-w-full rounded-md border bg-background px-2 py-1 md:min-h-8" value={mode} disabled={busy} onChange={(e) => setMode(e.target.value as MaterialRequest["mode"])}>
-              <option value="organize">按内容整理并分类</option><option value="extract">提取并排版（保留原文）</option>
-            </select>
+            <MaterialSelect label="物料处理方式" options={modes} value={mode} disabled={busy} onChange={setMode} />
           </label>
           {processors.length > 1 && <label className="flex min-w-0 flex-wrap items-center gap-2">整理插件
-            <select aria-label="整理插件" className="min-h-11 max-w-full rounded-md border bg-background px-2 py-1 md:min-h-8" value={`${processor.pluginId}:${processor.extension.id}`} disabled={busy} onChange={(e) => setProcessorId(e.target.value)}>
-              {processors.map((p) => <option key={`${p.pluginId}:${p.extension.id}`} value={`${p.pluginId}:${p.extension.id}`}>{p.name} · {p.extension.label}</option>)}
-            </select>
+            <MaterialSelect
+              label="整理插件"
+              options={processors.map((p) => ({
+                value: `${p.pluginId}:${p.extension.id}`,
+                label: `${p.name} · ${p.extension.label}`,
+              }))}
+              value={`${processor.pluginId}:${processor.extension.id}`}
+              disabled={busy}
+              onChange={setProcessorId}
+            />
           </label>}
         </div>
         <textarea aria-label="待整理的文字" placeholder="粘贴摘录、会议记录，或在此粘贴截图…" value={text} disabled={busy} maxLength={MAX_MATERIAL_TEXT} rows={3}
@@ -159,14 +201,14 @@ export function MaterialImport({ onAdded }: { onAdded: () => void }) {
           }} />
         <p className="text-xs leading-relaxed text-muted-foreground">支持 PNG / JPEG / WebP / GIF、TXT / Markdown / CSV / JSON、MP3 / WAV / M4A / OGG / WebM。每次最多 6 个文件、合计 20MB，单图最多 8MB。PDF、Office 文档和视频请先转为图片或文本。</p>
         <p className="text-xs leading-relaxed text-muted-foreground">请在<Link href="/settings" className="underline">AI 设置</Link>中为图片配置视觉模型，为录音配置转写模型。整理稿自动添加分类和主题标签。</p>
-        <Button size="sm" disabled={busy || !processor || (!text.trim() && !files.length)} onClick={() => void run()}>整理并存入稍后读</Button>
+        <Button size="sm" className={wrapAction} disabled={busy || !processor || (!text.trim() && !files.length)} onClick={() => void run()}>整理并存入稍后读</Button>
       </div>}
       {files.length > 0 && <p className="mt-2 break-words text-xs text-muted-foreground">{files.map((file) => file.name).join("、")}</p>}
       {busy && <div role="status" className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{stage === "saving" ? "正在保存到稍后读…" : "正在识别并整理…"}
         {stage === "analyzing" && <Button variant="ghost" size="sm" onClick={() => { pending.current?.abort(); pending.current = null; setStage(null); setStatus("已取消，未保存到稍后读。"); }}><X className="mr-1 h-3 w-3" />取消</Button>}
       </div>}
-      {error && <div role="alert" className="mt-3 space-y-2"><p className="text-sm text-destructive">{error}</p><div className="flex gap-2">
-        <Button size="sm" variant="outline" disabled={busy || (!prepared && !processor)} onClick={() => { if (prepared) void save(prepared); else void run(); }}>{prepared ? "重试保存（无需重新识别）" : "重试整理"}</Button>
+      {error && <div role="alert" className="mt-3 space-y-2"><p className="text-sm text-destructive [overflow-wrap:anywhere]">{error}</p><div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" className={wrapAction} disabled={busy || (!prepared && !processor)} onClick={() => { if (prepared) void save(prepared); else void run(); }}>{prepared ? "重试保存（无需重新识别）" : "重试整理"}</Button>
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setFiles([]); setPrepared(null); setError(""); }}>关闭提示</Button>
       </div></div>}
       {status && <p role="status" className="mt-2 text-xs text-muted-foreground">{status}{savedId && <Link className="ml-2 underline" href={`/library/${savedId}`}>打开阅读</Link>}</p>}

@@ -37,6 +37,34 @@ test("手机稍后读首屏显示两条完整文章，展开导入和筛选不�
   await expect(page).toHaveURL(/status=reading/);
 });
 
+test("大字号展开文件导入和处理选项不会撑宽页面，切换方式后保留文字", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("/library?view=reading");
+  const imports = page.getByRole("button", { name: "导入文件或识别整理" });
+  await imports.click();
+  const panel = page.locator("#library-imports");
+  const checkWidth = async () => {
+    expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  };
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => { document.documentElement.style.fontSize = "32px"; });
+  await checkWidth();
+  await panel.getByRole("button", { name: "粘贴文字与处理选项" }).click();
+  await checkWidth();
+  const input = panel.getByLabel("待整理的文字");
+  const mode = panel.getByRole("combobox", { name: "物料处理方式" });
+  await input.fill("只保留我的原文");
+  await mode.selectOption("extract");
+  await expect(panel.getByText("提取并排版（保留原文）", { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await checkWidth();
+  await imports.click();
+  await imports.click();
+  await expect(input).toHaveValue("只保留我的原文");
+  await expect(mode).toHaveValue("extract");
+  await checkWidth();
+});
+
 test("速记只留一个输入框，两份旧草稿均能继续且各自清除", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   const prefix = "organize:memo-draft:v1:mock-user-0001:";

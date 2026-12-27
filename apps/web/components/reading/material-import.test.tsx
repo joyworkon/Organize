@@ -40,6 +40,40 @@ describe("稍后读物料入口", () => {
     const button = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes(label)); expect(button).toBeDefined();
     await act(async () => { button!.click(); });
   };
+  it("可换行的处理方式与插件名对应实际调用，处理中仍禁用选项", async () => {
+    let finish!: (value: MaterialResult) => void;
+    const pending = new Promise<MaterialResult>((resolve) => { finish = resolve; });
+    const selected = vi.fn<MaterialProcessorExtension["handler"]>().mockReturnValue(pending);
+    const other: OrganizePlugin = {
+      id: "other", name: "第二个插件", version: "1", description: "",
+      extensions: [{ type: "material-processor", id: "source", label: "识别原文", handler: selected }],
+    };
+    act(() => usePluginStore.setState((state) => ({
+      activePlugins: new Map(state.activePlugins).set(other.id, other),
+      contexts: new Map(state.contexts).set(other.id, { userId: "user-1" } as PluginContext),
+    })));
+    await click("粘贴文字与处理选项");
+    const choose = (name: string, value: string, label: string) => {
+      const select = container.querySelector<HTMLSelectElement>(`select[aria-label="${name}"]`)!;
+      act(() => {
+        select.value = value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(select.selectedOptions[0].textContent).toBe(label);
+      expect(select.parentElement!.querySelector("span[aria-hidden=true]")?.textContent).toBe(label);
+      return select;
+    };
+    const mode = choose("物料处理方式", "extract", "提取并排版（保留原文）");
+    const plugin = choose("整理插件", "other:source", "第二个插件 · 识别原文");
+    await drop();
+    expect(handler).not.toHaveBeenCalled();
+    expect(selected).toHaveBeenCalledOnce();
+    expect(selected.mock.calls[0][0].mode).toBe("extract");
+    expect(mode.disabled && plugin.disabled).toBe(true);
+    await act(async () => { finish(result); });
+    expect(mode.disabled || plugin.disabled).toBe(false);
+    expect(onAdded).toHaveBeenCalledOnce();
+  });
   it("识别后自动通过统一收集入口保存到稍后读并刷新列表", async () => {
     await drop();
     expect(collectReadingItem).toHaveBeenCalledWith({ kind: "material", key: "a".repeat(64), result, sources: ["notes.txt"] }, { expectedUserId: "user-1" });
