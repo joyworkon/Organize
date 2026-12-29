@@ -39,7 +39,7 @@ import {
 import { applyArrangeAction, applyMoveFreeItems } from "./free-item-actions";
 import { applyCanvasTextStyle } from "./text-measurer";
 import type { CanvasStore } from "./canvas-store";
-import { displayKey } from "./canvas-block";
+import { displayImageUrl, displayKey } from "./canvas-block";
 import { retryPendingAsset, uploadCanvasImage } from "@/lib/canvas/assets";
 import { toast } from "@/hooks/use-toast";
 
@@ -318,7 +318,7 @@ export const CanvasFreeItemView = memo(function CanvasFreeItemView({
   const textStyle = textBlock ? resolveTextStyle(textBlock) : null;
   const asset = imageBlock?.asset ?? null;
   const resolvedUrl =
-    asset && imageBlock ? assetUrls[displayKey(item.id, asset)] ?? (asset.url || null) : null;
+    asset && imageBlock ? displayImageUrl(item.id, asset, assetUrls) : null;
 
   const pickFile = () => inputRef.current?.click();
 

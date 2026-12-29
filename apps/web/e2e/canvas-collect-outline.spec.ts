@@ -82,6 +82,48 @@ test("大纲生成便签、连线，整图导出像素可见，整理和整组�
   await expect(page.locator(".canvas-world [data-connector-id]")).toHaveCount(5);
 });
 
+test("本机自由图片可立即显示，撤销重做后整图导出仍有图像像素", async ({ page }) => {
+  await openCanvas(page);
+  const sample = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 240;
+    canvas.height = 160;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#fa1618";
+    ctx.fillRect(0, 0, 120, 160);
+    ctx.fillStyle = "#1155fb";
+    ctx.fillRect(120, 0, 120, 160);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await page.getByText("自由放置", { exact: true }).first().click();
+  const choose = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "新建自由图片" }).click();
+  await (await choose).setFiles({ name: "sample.png", mimeType: "image/png", buffer: Buffer.from(sample, "base64") });
+  const image = page.locator(".canvas-world .canvas-free-item img");
+  await expect(image).toHaveAttribute("src", /^blob:/);
+  await expect(image).toHaveJSProperty("naturalWidth", 240);
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await expect(image).toHaveCount(0);
+  await page.getByRole("button", { name: "重做", exact: true }).click();
+  await expect(image).toHaveJSProperty("naturalWidth", 240);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出整张画布为 PNG" }).click();
+  const bytes = await readFile(await (await download).path());
+  const [left, right] = await page.evaluate(async (data) => {
+    const img = new Image();
+    img.src = "data:image/png;base64," + data;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    return [0.35, 0.65].map((x) => Array.from(ctx.getImageData(img.width * x, img.height / 2, 1, 1).data));
+  }, bytes.toString("base64"));
+  expect(left[0] - left[2]).toBeGreaterThan(140);
+  expect(right[2] - right[0]).toBeGreaterThan(140);
+});
+
 test("粘贴平台分享文案，确认后收录并保留来源，撤销画布后可复用稍后读条目", async ({ page }) => {
   await openCanvas(page);
   const shared = "小林发布了一篇小红书笔记，快来看吧！ https://xhslink.cn/o/research-notes，复制本条信息";

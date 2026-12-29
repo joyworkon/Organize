@@ -201,7 +201,7 @@ function CanvasSession({
   const handledFocus = useRef<string | null>(null);
   const [load, setLoad] = useState<LoadState>({ phase: "loading" });
   const [spaceHeld, setSpaceHeld] = useState(false);
-  const [assetDoc, setAssetDoc] = useState<CanvasDoc | null>(null);
+  const [initialAssetDoc, setInitialAssetDoc] = useState<CanvasDoc | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [findQuery, setFindQuery] = useState("");
@@ -333,7 +333,7 @@ function CanvasSession({
       if (cancelled) return;
       persistence.current = bindCanvasPersistence(store, uid, remote.row, draft, readOnly);
       loadedWorkspace.current = { documentId, store };
-      setAssetDoc(store.getState().doc);
+      setInitialAssetDoc(store.getState().doc);
       setLoad({ phase: "ready" });
       if (readOnly) return;
       unsub = store.subscribe((state, prev) => {
@@ -355,12 +355,18 @@ function CanvasSession({
       unsub?.();
       persistence.current?.dispose();
       persistence.current = null;
+      // 当前会话的预览供撤销、重做复用。离开画布时释放，文档中只保留持久地址。
+      for (const url of new Set(Object.values(store.getState().assetUrls))) {
+        if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+      }
     };
   }, [documentId, readOnly, store, measurer, seed]);
 
-  // 图片解析不阻塞草稿订阅。切换到云端版本后，旧的异步结果不再写入。
+  // 演示模式新增、粘贴、替换的图片也需要读本机 Blob。真实上传有自己的预览和
+  // 存储地址，只需首次打开时恢复未上传的本机图，避免每次编辑都扫描整篇文档。
+  const assetDoc = isMockBackend() ? doc : initialAssetDoc;
   useEffect(() => {
-    if (!assetDoc) return;
+    if (!assetDoc || !userId || load.phase !== "ready") return;
     let cancelled = false;
     void (async () => {
       // 解析本机图片（mock-image: / pending）为可渲染对象 URL
@@ -376,15 +382,20 @@ function CanvasSession({
         if (item.block.type === "image" && item.block.asset)
           assets.push({ blockId: item.id, asset: item.block.asset });
       for (const entry of assets) {
-        if (!entry.asset.url || entry.asset.url.startsWith("mock-image:")) {
-          const url = await resolveAssetUrl(entry.asset, userId);
+        if (entry.asset.url && !entry.asset.url.startsWith("mock-image:")) continue;
+        const key = displayKey(entry.blockId, entry.asset);
+        if (store.getState().assetUrls[key]) continue;
+        const url = await resolveAssetUrl(entry.asset, userId);
+        if (cancelled || store.getState().assetUrls[key]) {
+          if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
           if (cancelled) return;
-          if (url) store.getState().setAssetUrl(displayKey(entry.blockId, entry.asset), url);
+        } else if (url) {
+          store.getState().setAssetUrl(key, url);
         }
       }
     })();
     return () => { cancelled = true; };
-  }, [assetDoc, userId, store]);
+  }, [assetDoc, userId, store, load.phase]);
 
   const selectCloud = (row: CanvasRow) => {
     if (persistence.current?.discardForCloud(row)) onUseCloud(row, userId);

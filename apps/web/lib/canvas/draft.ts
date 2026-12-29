@@ -143,44 +143,65 @@ export async function deleteDraft(userId: string, docId: string, expected?: Canv
 // 本机图片 Blob（mock 图片 / 真实待重试上传）
 // ---------------------------------------------------------------------------
 
-export async function putBlob(userId: string, key: string, blob: Blob): Promise<void> {
-  const db = await openDb();
-  if (!db) {
-    memoryBlobs ??= new Map();
-    memoryBlobs.set(draftKey(userId, key), blob);
-    return;
-  }
-  try {
+// 有些 WebKit 环境允许打开 IndexedDB，却在事务提交时拒绝 Blob/File。
+// 仍优先保留原格式，必要时以相同的键保存字节和 MIME。两种写法均失败才退回会话内存。
+type ImageBytes = { bytes: ArrayBuffer; type: string };
+
+function storeImage(db: IDBDatabase, key: string, image: Blob | ImageBytes): Promise<void> {
+  return new Promise((resolve, reject) => {
     const tx = db.transaction(BLOB_STORE, "readwrite");
-    await reqAsPromise(tx.objectStore(BLOB_STORE).put(blob, draftKey(userId, key)));
-  } catch {
-    memoryBlobs ??= new Map();
-    memoryBlobs.set(draftKey(userId, key), blob);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+    tx.objectStore(BLOB_STORE).put(image, key);
+  });
+}
+
+export async function putBlob(userId: string, key: string, blob: Blob): Promise<void> {
+  const id = draftKey(userId, key);
+  const db = await openDb();
+  if (db) {
+    try {
+      try {
+        await storeImage(db, id, blob);
+      } catch {
+        await storeImage(db, id, { bytes: await blob.arrayBuffer(), type: blob.type });
+      }
+      memoryBlobs?.delete(id);
+      return;
+    } catch { /* 存储不可用时，本次会话仍可显示和重试。 */ }
+    finally { db.close(); }
   }
+  memoryBlobs ??= new Map();
+  memoryBlobs.set(id, blob);
 }
 
 export async function getBlob(userId: string, key: string): Promise<Blob | null> {
+  const id = draftKey(userId, key);
+  const temporary = memoryBlobs?.get(id);
+  if (temporary) return temporary;
   const db = await openDb();
-  if (!db) return memoryBlobs?.get(draftKey(userId, key)) ?? null;
+  if (!db) return null;
   try {
     const tx = db.transaction(BLOB_STORE, "readonly");
-    const blob = await reqAsPromise(tx.objectStore(BLOB_STORE).get(draftKey(userId, key)));
-    return (blob as Blob | undefined) ?? null;
+    const image = await reqAsPromise<Blob | ImageBytes | undefined>(tx.objectStore(BLOB_STORE).get(id));
+    if (image instanceof Blob) return image;
+    return image?.bytes instanceof ArrayBuffer && typeof image.type === "string"
+      ? new Blob([image.bytes], { type: image.type }) : null;
   } catch {
-    return memoryBlobs?.get(draftKey(userId, key)) ?? null;
+    return null;
+  } finally {
+    db.close();
   }
 }
 
 export async function deleteBlob(userId: string, key: string): Promise<void> {
+  const id = draftKey(userId, key);
+  memoryBlobs?.delete(id);
   const db = await openDb();
-  if (!db) {
-    memoryBlobs?.delete(draftKey(userId, key));
-    return;
-  }
+  if (!db) return;
   try {
     const tx = db.transaction(BLOB_STORE, "readwrite");
-    await reqAsPromise(tx.objectStore(BLOB_STORE).delete(draftKey(userId, key)));
-  } catch {
-    memoryBlobs?.delete(draftKey(userId, key));
-  }
+    await reqAsPromise(tx.objectStore(BLOB_STORE).delete(id));
+  } catch { /* 本机会话的副本已清除。 */ }
+  finally { db.close(); }
 }

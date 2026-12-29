@@ -63,7 +63,7 @@ import {
   CanvasImageBlockView,
   CanvasMaterialCardBlockView,
   CanvasTextBlockView,
-  displayKey,
+  displayImageUrl,
 } from "./canvas-block";
 import { computeInsertPreview } from "@/lib/canvas/insert-preview";
 import { CANVAS_LIMITS } from "@/lib/canvas/validation";
@@ -902,7 +902,7 @@ const SectionBody = memo(function SectionBody({
                   onReplace={onReplaceImage}
                   resolvedUrl={
                     block.asset
-                      ? assetUrls[displayKey(block.id, block.asset)] ?? (block.asset.url || null)
+                      ? displayImageUrl(block.id, block.asset, assetUrls)
                       : null
                   }
                 >

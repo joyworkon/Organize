@@ -253,6 +253,11 @@ export function displayKey(blockId: string, asset: { url: string; localKey?: str
   return `${blockId}|${asset.localKey ?? ""}`;
 }
 
+/** 本机资产的存储键不是浏览器能加载的地址，等待解析完成后再渲染图片。 */
+export function displayImageUrl(blockId: string, asset: { url: string; localKey?: string }, urls: Record<string, string>) {
+  return urls[displayKey(blockId, asset)] ?? (asset.url.startsWith("mock-image:") ? null : asset.url || null);
+}
+
 export const CanvasImageBlockView = memo(function CanvasImageBlockView({
   block,
   x,
