@@ -46,6 +46,33 @@ const mainRequests = () => pending.filter((p) => !p.url.includes("view=memo"));
 const cards = () => Array.from(container.querySelectorAll("[data-testid=card]")).map((n) => n.textContent);
 
 describe("UnifiedView", () => {
+  it("loads the first page and clears the filter without waiting for the typing delay", async () => {
+    const render = (search: string) => act(async () => {
+      root.render(createElement(UnifiedView, { search, refreshTick: 0 }));
+    });
+    await render("");
+    await act(async () => { vi.advanceTimersByTime(0); });
+    expect(mainRequests()).toHaveLength(1);
+    await act(async () => { mainRequests()[0].resolve(page("first")); });
+    expect(cards()).toEqual(["first"]);
+
+    await render("a");
+    await act(async () => { vi.advanceTimersByTime(150); });
+    await render("ab");
+    await act(async () => { vi.advanceTimersByTime(299); });
+    expect(mainRequests()).toHaveLength(1);
+    await act(async () => { vi.advanceTimersByTime(1); });
+    expect(mainRequests()).toHaveLength(2);
+    expect(mainRequests()[1].url).toContain("q=ab");
+
+    await render("");
+    await act(async () => { vi.advanceTimersByTime(0); });
+    expect(mainRequests()).toHaveLength(3);
+    await act(async () => { mainRequests()[2].resolve(page("all")); });
+    await act(async () => { mainRequests()[1].resolve(page("stale search")); });
+    expect(cards()).toEqual(["all"]);
+  });
+
   it("ignores a stale response that resolves after the search changed", async () => {
     await act(async () => root.render(createElement(UnifiedView, { search: "", refreshTick: 0 })));
     await act(async () => { vi.advanceTimersByTime(300); });

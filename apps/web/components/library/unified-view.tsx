@@ -38,6 +38,7 @@ export function UnifiedView({ search, refreshTick }: UnifiedViewProps) {
   const { tags: allTags } = useAllTags();
 
   const reqIdRef = useRef(0);
+  const q = search.trim();
   const selectedTagNames = allTags.filter((t) => selectedTagIds.includes(t.id)).map((t) => t.name);
   const selectedTagNamesKey = selectedTagNames.join("\n");
 
@@ -47,7 +48,6 @@ export function UnifiedView({ search, refreshTick }: UnifiedViewProps) {
       if (append) setLoadingMore(true);
       else setLoading(true);
       try {
-        const q = search.trim();
         const params = new URLSearchParams({ view: q ? "all" : "reading", limit: String(PAGE_SIZE) });
         if (q) params.set("q", q);
         if (selectedTagNamesKey) params.set("tags", selectedTagNamesKey.split("\n").join(","));
@@ -80,16 +80,16 @@ export function UnifiedView({ search, refreshTick }: UnifiedViewProps) {
         }
       }
     },
-    [search, selectedTagNamesKey]
+    [q, selectedTagNamesKey]
   );
 
-  // 搜索防抖后重新取第一页；标签/外部刷新同理
+  // 输入关键词时才防抖。首次打开和清空搜索下一轮即取列表，与最近速记并发。
   useEffect(() => {
     // 参数一变立即作废在途请求（防抖等待期间旧请求也不能再写入）
     reqIdRef.current += 1;
-    const timer = setTimeout(() => fetchPage(null, false), 300);
+    const timer = setTimeout(() => fetchPage(null, false), q ? 300 : 0);
     return () => clearTimeout(timer);
-  }, [fetchPage, refreshTick]);
+  }, [fetchPage, q, refreshTick]);
 
   // 最近速记（不受搜索/标签影响；搜索时主列表已包含速记，条带隐藏）
   useEffect(() => {
@@ -109,7 +109,7 @@ export function UnifiedView({ search, refreshTick }: UnifiedViewProps) {
     if (nextCursor) void fetchPage(nextCursor, true);
   };
 
-  const hasFilter = search.trim() !== "" || selectedTagIds.length > 0;
+  const hasFilter = q !== "" || selectedTagIds.length > 0;
 
   return (
     <div className="space-y-3">
