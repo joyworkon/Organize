@@ -50,6 +50,16 @@
 - `corepack pnpm -C apps/web exec vitest run` → 261 files passed / 1 skipped；**1990 passed / 2 skipped**（基线 1981 + 新增 9，无失败）。
 - 未在本地跑 e2e（遵守 TASK 要求，不占用 3000 端口服务）。
 
-## 步骤 6 — 提交 / PR / CI（进行中）
+## 步骤 6 — 提交 / PR / CI / 合并（2026-10-18 完成）
 
-- 待提交。
+- 提交 `8a4f70c`（4 文件：组件 + 纯函数 + 单测 + 本 PROGRESS.md），push 分支 `fix/task-hierarchy-load-honesty`；未混入其它 handoff 文件。
+- `gh pr create` → **PR #392**（首次因瞬时 TLS `bad record MAC` 失败，重试成功）。
+- CI 五项全绿：verify 3m32s / db-test 1m29s / e2e-test 8m47s / sw-e2e 3m40s / collab-e2e 11m53s，无 flake 重跑。
+- `gh pr merge 392 --squash --delete-branch` → master `0c8fdd6`；本地切回 master 并 pull；远程与本地特性分支均已删除（fetch --prune 确认无残留）。
+
+## 完成定义核对
+
+- PR 已 squash 合并进 master（`0c8fdd6`），本地 master 已 pull 至最新。
+- 层级查询失败不再伪装成「没有子任务 / 没有上级」：无快照时 `role="alert"` 错误空态 + 重试；有快照时保留上级按钮/子任务列表 + 行内提示 + 就地重试；离线不弹 destructive toast（`isOnline()` 门控）。
+- 切任务先清空 children/parent/loadError（state + refs）+ `loadSeqRef` 防在途旧响应串台，不泄漏上一任务快照。
+- 纯函数单测 9 用例覆盖全部分支；既有 `task-hierarchy.test.tsx` 原样通过；tsc / lint / vitest 全绿（1990 passed / 2 skipped）；CI 五项全绿。

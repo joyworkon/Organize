@@ -1,0 +1,26 @@
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+[WebServer] (node:15998) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+
+Running 13 tests using 1 worker
+
+(node:16004) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [chromium] › e2e/note-link-tools.spec.ts:26:7 › link card and inline editor work at 390px without changing block IDs (1.2s)
+  ✓   2 [chromium] › e2e/note-link-tools.spec.ts:26:7 › link card and inline editor work at 1440px without changing block IDs (1.4s)
+  ✓   3 [chromium] › e2e/note-link-tools.spec.ts:58:5 › selection paste preserves text; toolbar uses inline editing; bare URL paste embeds and typed URLs link automatically; global command K still opens (945ms)
+  ✓   4 [chromium] › e2e/note-link-tools.spec.ts:100:5 › image clipboard files keep priority over URL text (320ms)
+  ✓   5 [chromium] › e2e/notes-math-equation.spec.ts:26:7 › formula editing, preview, toolbar and undo fit 390px (1.5s)
+  ✓   6 [chromium] › e2e/notes-math-equation.spec.ts:26:7 › formula editing, preview, toolbar and undo fit 1440px (1.7s)
+  ✓   7 [chromium] › e2e/notes-math-equation.spec.ts:73:5 › slash cancellation preserves the trigger and document (587ms)
+  ✓   8 [chromium] › e2e/notes-math-equation.spec.ts:86:5 › slash saves a new formula through the preview dialog (613ms)
+  ✓   9 [chromium] › e2e/notes-math-equation.spec.ts:99:5 › text bubble inserts inline and block formulas using the same editor (1.2s)
+  ✓  10 [chromium] › e2e/notes-math-equation.spec.ts:125:5 › nested slash inserts into a list without replacing surrounding content (594ms)
+  ✓  11 [chromium] › e2e/notes-paste-url-embed.spec.ts:45:7 › empty URL paste, inline/code exclusions, slash and legacy previews at 390px (1.4s)
+  ✓  12 [chromium] › e2e/notes-paste-url-embed.spec.ts:45:7 › empty URL paste, inline/code exclusions, slash and legacy previews at 1440px (1.3s)
+  ✓  13 [chromium] › e2e/notes-paste-url-embed.spec.ts:80:5 › failed preview keeps its URL, shows loading, and retries in place (2.0s)
+
+  13 passed (16.1s)

@@ -48,3 +48,10 @@
 - `corepack pnpm -C apps/web lint` → exit 0（No ESLint warnings or errors）
 - `corepack pnpm -C apps/web exec vitest run` → **1996 passed / 2 skipped**（262 test files passed | 1 skipped），与基线一致
 - 未跑本地 e2e（按 TASK 约定）
+
+## 步骤 6：提交 → PR → CI → 合并（2026-10-18）
+
+- 提交 `c1703a1`（只含 `add-to-canvas-dialog.tsx` + 本目录 PROGRESS.md），已 push，开 PR **#394**。
+- CI 五项全绿：verify pass 3m35s、db-test pass 2m26s、e2e-test pass 7m34s、sw-e2e pass 3m49s、collab-e2e pass 11m4s。
+- `gh pr merge 394 --squash --delete-branch`：PR 已合并为 master squash 提交 `3c852f9`。gh 本地切回 master 因工作区有其它任务未提交文件被挡（预期，非本任务文件），按仓库惯例 stash 本目录 PROGRESS.md 的合并后更新 → 切 master → pull → stash pop 恢复；本地分支已删（-D，squash 后 git 视为未合并属正常）；远程分支 `--delete-branch` 当时未执行成功，已手动 `push origin --delete` 补删（ls-remote 确认为空）。
+- 本地 master 已同步到 `3c852f9`。任务完成：完成定义四项全部满足。

@@ -19,3 +19,8 @@
   - `corepack pnpm -C apps/web exec tsc --noEmit` → exit 0
   - `corepack pnpm -C apps/web lint` → exit 0（No ESLint warnings or errors）
   - `corepack pnpm -C apps/web exec vitest run` → exit 0；Test Files 300 passed | 1 skipped (301)；Tests **2242 passed | 2 skipped**（基线 2237+2，新增 5 例全过；stderr 里 jsdom `window.focus` not-implemented 为 notifications-click.test.ts 既有噪音，非失败）
+- [x] 提交 `57f9633`（仅 3 个业务文件 + 本目录 PROGRESS.md；TASK.md/PROMPT.md 保持未跟踪）→ push → PR #439（https://github.com/joyworkon/Organize/pull/439）。CI 五项等待中。
+- [x] CI 进展：`gh pr checks --watch` 两次被本地 TLS 抖动（tls: bad record MAC）打断，改用 30s 轮询循环监控。当前 db-test ✅ / verify ✅ / sw-e2e ✅，e2e-test 与 collab-e2e 进行中。
+- [x] CI 五项全绿（run 39215637192）：verify ✅ 3m27s / db-test ✅ 1m39s / e2e-test ✅ 7m51s / sw-e2e ✅ 4m41s / collab-e2e ✅ 11m7s。
+- [x] `gh pr merge 439 --squash --delete-branch`：远端已 MERGED，squash 合并提交 `45b9731`（2026-10-19T07:34:49Z）。gh 本地切换被本文件未提交追加阻塞 → 保留追加到 /tmp → 还原后切 master → pull 到 `45b9731`（ff）→ `git branch -D` 删本地分支（含 gh 中断期间误产生的本地 merge e11e03e，未推送）→ `git push origin --delete` 删远端分支，`git ls-remote` 确认为 0。
+- [x] 完成定义核对：PR 已 squash 合并、本地 master 已同步（45b9731）、远端分支已删；评论解决/重开/删线程/删评论/编辑评论失败与建议接受/拒绝失败均有可见错误文字、无静默、无未处理 rejection；勿做清单文件均未改；tsc/lint/vitest（2242+2）与 CI 五项全绿。本文件最终状态保持未提交，不再开文档 PR。任务完成。

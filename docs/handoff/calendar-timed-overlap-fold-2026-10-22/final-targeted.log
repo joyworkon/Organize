@@ -1,0 +1,9 @@
+
+ RUN  v4.1.10 /Users/k/Documents/ZCode/Organize/apps/web
+
+
+ Test Files  3 passed (3)
+      Tests  23 passed (23)
+   Start at  19:50:34
+   Duration  1.04s (transform 493ms, setup 0ms, import 861ms, tests 649ms, environment 349ms)
+

@@ -15,4 +15,9 @@
   - `corepack pnpm -C apps/web exec tsc --noEmit` → exit 0。
   - `corepack pnpm -C apps/web lint` → exit 0，No ESLint warnings or errors。
   - `corepack pnpm -C apps/web exec vitest run` → exit 0，**2085 passed | 2 skipped**（基线 2080 passed / 2 skipped，+5，满足「至少 +4」）。
-- 提交（只含 3 个业务文件 + 本 PROGRESS.md）→ push → `gh pr create`：进行中。
+- 提交 `365591c`（4 files changed, +122/−7）→ push → `gh pr create` → **PR #410**。等 CI 五项（verify / db-test / e2e-test / sw-e2e / collab-e2e）。
+- CI 五项全绿：verify pass 3m15s / db-test pass 2m29s / e2e-test pass 7m24s / sw-e2e pass 4m11s / collab-e2e pass 11m25s（run 39133996414；中途 gh API 偶发 HTTP 499 / tls bad record MAC 抖动，按 TASK 间隔重试即可）。→ `gh pr merge --squash --delete-branch`。
+- **完成（2026-10-18 22:2x）**：PR **#410** 已 squash 合并，master 合并提交 **`391bf34`**（`fix(lessons): surface all-tags load failures on new lesson page (#410)`）。
+  - merge 时本地 PROGRESS.md 未提交改动卡住 gh 的本地 checkout（远端合并已成功）：按 TASK 预案 `stash → checkout master → pull → 删本地分支 → stash pop`；gh 没来得及删远端分支，手动 `push origin --delete` 补删，无残枝。
+  - 本地 master 已同步 `391bf34`；本 PROGRESS.md 为合并后最终状态，按 TASK 保持本地未提交，不开文档 PR。
+  - 完成定义核对：新建态 tags 全量加载失败 → 错误行（「标签加载失败，请重试后再选标签」）+ 重试（调 `loadNewOptions`），失败保留 `lastAllTagsRef` 上次成功快照；`nextAllTagsAfterLoad` + 5 个单测；未动勿做清单（detail-link-options / detail-linked-titles / list-load / TagSelector / 复盘列表 / 编辑态 fetchLesson 标签主路径 / e2e / globals.css，#404 编辑态行为不变）；vitest 2085 passed / 2 skipped；CI 五项全绿。进程就此退出。

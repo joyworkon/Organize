@@ -1,0 +1,22 @@
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+
+Running 9 tests using 1 worker
+
+(node:30382) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:30376) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › e2e/note-link-tools.spec.ts:26:7 › link card and inline editor work at 390px without changing block IDs (1.4s)
+  ✓  2 [chromium] › e2e/note-link-tools.spec.ts:26:7 › link card and inline editor work at 1440px without changing block IDs (1.5s)
+  ✓  3 [chromium] › e2e/note-link-tools.spec.ts:58:5 › selection paste preserves text; toolbar uses inline editing; bare URL paste embeds and typed URLs link automatically; global command K still opens (937ms)
+  ✓  4 [chromium] › e2e/note-link-tools.spec.ts:100:5 › image clipboard files keep priority over URL text (315ms)
+  ✓  5 [chromium] › e2e/note-page-link-picker.spec.ts:3:5 › [[ searches pages, inserts a normal link, and persists across SPA navigation (1.5s)
+  ✓  6 [chromium] › e2e/note-page-link-picker.spec.ts:48:5 › slash entry, keyboard selection, Escape, new page and mobile bounds (933ms)
+  ✓  7 [chromium] › e2e/note-page-link-picker.spec.ts:86:5 › code blocks keep literal [[ text without opening the picker (453ms)
+  ✓  8 [chromium] › e2e/note-page-link-picker.spec.ts:103:5 › @ searches and inserts the same page link, supports undo, and opens the target (898ms)
+  ✓  9 [chromium] › e2e/note-page-link-picker.spec.ts:138:5 › @ respects prefixes, Escape and blur, and creates a linked page on mobile (1.1s)
+
+  9 passed (10.2s)

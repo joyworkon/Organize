@@ -1,0 +1,95 @@
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+
+Running 15 tests using 1 worker
+
+(node:60438) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:60419) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [chromium] › e2e/canvas-connectors.spec.ts:39:7 › 连接、样式、标签、保存与历史 390 (3.6s)
+  ✓   2 [chromium] › e2e/canvas-connectors.spec.ts:113:7 › 键盘连接与标签编辑、只读预览 390 (1.7s)
+  ✓   3 [chromium] › e2e/canvas-connectors.spec.ts:39:7 › 连接、样式、标签、保存与历史 1440 (2.8s)
+  ✓   4 [chromium] › e2e/canvas-connectors.spec.ts:113:7 › 键盘连接与标签编辑、只读预览 1440 (1.6s)
+  ✓   5 [chromium] › e2e/canvas-connectors.spec.ts:138:5 › 拖线取消、实时跟随、级联删除、组复制粘贴与预览 (1.9s)
+  ✓   6 [chromium] › e2e/canvas-detach.spec.ts:14:5 › 属性栏抽出保留位置和内容，可拖动、一次撤销并移回区块 (1.6s)
+  ✓   7 [chromium] › e2e/canvas-detach.spec.ts:48:5 › 多选右键一次抽出，撤销恢复整批选区；预览入口禁用 (1.3s)
+  ✓   8 [chromium] › e2e/canvas-free-resize.spec.ts:30:5 › 自由文本左右锚点、测量底边、修饰键、尺寸和撤销 (1.5s)
+  ✓   9 [chromium] › e2e/canvas-free-resize.spec.ts:78:5 › 多选缩放保持比例和选择，一步撤销/重做；屏幕命中区恒定 (1.5s)
+  ✘  10 [chromium] › e2e/canvas-free-shapes.spec.ts:32:7 › light：新建、种类、色板、独立宽高、取消、历史和保存 (1.0m)
+(node:61562) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  11 [chromium] › e2e/canvas-free-shapes.spec.ts:32:7 › dark：新建、种类、色板、独立宽高、取消、历史和保存 (1.0m)
+(node:62180) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  12 [chromium] › e2e/canvas-free-shapes.spec.ts:114:5 › 矩形/椭圆连接、组复制粘贴、图层、组缩放和删除级联 (1.7s)
+  ✓  13 [chromium] › e2e/canvas-sticky.spec.ts:21:5 › 键盘新建便签自动聚焦，一次撤销整张便签，预览和手机隐藏入口 (1.2s)
+  ✓  14 [chromium] › e2e/canvas-sticky.spec.ts:49:7 › light：普通文本染色、便签清除背景与撤销，样式写入自动保存 (3.0s)
+  ✓  15 [chromium] › e2e/canvas-sticky.spec.ts:49:7 › dark：普通文本染色、便签清除背景与撤销，样式写入自动保存 (2.9s)
+
+
+  1) [chromium] › e2e/canvas-free-shapes.spec.ts:32:7 › light：新建、种类、色板、独立宽高、取消、历史和保存 ───────────────
+
+    Test timeout of 60000ms exceeded.
+
+    Error: locator.focus: Test timeout of 60000ms exceeded.
+    Call log:
+      - waiting for locator('[data-free-item-id]').locator('[data-resize-handle="s"]')
+
+
+      85 |     await page.mouse.up();
+      86 |     await expect.poll(() => geometry(item)).toEqual(live);
+    > 87 |     await item.locator('[data-resize-handle="s"]').focus();
+         |                                                    ^
+      88 |     await page.keyboard.press("ArrowDown");
+      89 |     await expect.poll(async () => (await geometry(item)).height).toBe(live.height + 10);
+      90 |     await page.keyboard.press("ControlOrMeta+z");
+        at /Users/k/Documents/ZCode/Organize/apps/web/e2e/canvas-free-shapes.spec.ts:87:52
+
+    Error Context: test-results/canvas-free-shapes-light：新建、种类、色板、独立宽高、取消、历史和保存-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/canvas-free-shapes-light：新建、种类、色板、独立宽高、取消、历史和保存-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/canvas-free-shapes-light：新建、种类、色板、独立宽高、取消、历史和保存-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › e2e/canvas-free-shapes.spec.ts:32:7 › dark：新建、种类、色板、独立宽高、取消、历史和保存 ────────────────
+
+    Test timeout of 60000ms exceeded.
+
+    Error: locator.focus: Test timeout of 60000ms exceeded.
+    Call log:
+      - waiting for locator('[data-free-item-id]').locator('[data-resize-handle="s"]')
+
+
+      85 |     await expect.poll(() => geometry(item)).toEqual(live);
+      86 |     await drag(page, item.locator('[data-resize-handle="n"]'), 0, -35);
+    > 87 |     await page.keyboard.press("Escape");
+         |                                         ^
+      88 |     await page.mouse.up();
+      89 |     await expect.poll(() => geometry(item)).toEqual(live);
+      90 |     await item.locator('[data-resize-handle="s"]').focus();
+        at /Users/k/Documents/ZCode/Organize/apps/web/e2e/canvas-free-shapes.spec.ts:87:52
+
+    Error Context: test-results/canvas-free-shapes-dark：新建、种类、色板、独立宽高、取消、历史和保存-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/canvas-free-shapes-dark：新建、种类、色板、独立宽高、取消、历史和保存-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/canvas-free-shapes-dark：新建、种类、色板、独立宽高、取消、历史和保存-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › e2e/canvas-free-shapes.spec.ts:32:7 › light：新建、种类、色板、独立宽高、取消、历史和保存 ────────────────
+    [chromium] › e2e/canvas-free-shapes.spec.ts:32:7 › dark：新建、种类、色板、独立宽高、取消、历史和保存 ─────────────────
+  13 passed (2.5m)
+undefined
+/Users/k/Documents/ZCode/Organize/apps/web:
+ ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: playwright test e2e/canvas-free-shapes.spec.ts e2e/canvas-sticky.spec.ts e2e/canvas-free-resize.spec.ts e2e/canvas-connectors.spec.ts e2e/canvas-detach.spec.ts

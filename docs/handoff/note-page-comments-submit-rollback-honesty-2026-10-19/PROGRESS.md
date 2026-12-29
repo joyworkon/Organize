@@ -42,3 +42,17 @@
 - `pnpm lint`：exit 0（No ESLint warnings or errors）。
 - 定向 `vitest run components/notes/note-page-comments.test.tsx`：11 passed（8 旧 + 3 新）。
 - 全量 `vitest run`：exit 0，**2254 passed / 2 skipped**（基线 2251 + 新增 3）。
+
+### 5. 提交 / PR
+- 提交 `fbe5704`（仅 3 文件：组件 + 测试 + 本 PROGRESS.md；其它 handoff 保持未跟踪/未暂存）。
+- push → PR **#442**（https://github.com/joyworkon/Organize/pull/442）。
+- CI 五项全绿：verify 2m47s ✅ / db-test 2m27s ✅ / e2e-test 7m11s ✅ / sw-e2e 4m37s ✅ /
+  collab-e2e 10m8s ✅（首次 `--watch` 因本机网络 `tls: bad record MAC` 中断，重试后确认全绿，
+  非 CI 失败）。
+
+### 6. 合并（最终状态，保持未提交）
+- 合并前 `git stash push` 暂存本文件未提交改动 → `gh pr merge 442 --squash --delete-branch` ✅。
+- squash 合并提交：master **`7e42e7a`** `fix: make page comment submit rollback honest (#442)`。
+- 本地已切回 master 且与 origin/master 同步；本地与远端特性分支均已删除
+  （`git ls-remote --heads origin fix/...` 为空）；`git stash pop` 恢复本文件，无冲突。
+- 未开文档 PR；本文件为最终状态，保持未提交。任务完成，退出。

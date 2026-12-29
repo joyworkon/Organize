@@ -39,6 +39,13 @@
 - `corepack pnpm -C apps/web lint` → `✔ No ESLint warnings or errors`，exit 0
 - `corepack pnpm -C apps/web exec vitest run` → **Test Files 269 passed | 1 skipped (270)；Tests 2037 passed | 2 skipped (2039)**（基线 2033 passed / 2 skipped，+4 = 本任务 4 个新单测全过）
 
-## 步骤 5：提交 / PR / CI / 合并
+## 步骤 5：提交 / PR / CI / 合并 ✅
 
-（进行中）
+- 提交 `10c3129`（只含 3 个业务文件 + 本目录 PROGRESS.md；其它 docs/handoff 未跟踪/未暂存不动），push 分支 `fix/share-transfer-candidates-load-honesty`。
+- PR **#403** 创建。
+- CI 五项全绿：verify pass（3m10s）/ db-test pass（2m34s）/ e2e-test pass（8m47s）/ sw-e2e pass（3m50s）/ collab-e2e pass（10m51s），无重试。
+- `gh pr merge 403 --squash --delete-branch` → master squash 合并提交 **`13336da`**，本地/远程特性分支已删，本地 master 已同步（HEAD `13336da`）。
+
+## 步骤 6：收尾 ✅
+
+按任务约束，合并后不开只改 PROGRESS.md 的文档 PR；本文件为最终状态，保持本地未提交。任务完成，进程退出。

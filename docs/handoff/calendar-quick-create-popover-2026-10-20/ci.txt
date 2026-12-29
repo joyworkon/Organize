@@ -1,0 +1,5 @@
+collab-e2e	pass	11m15s	https://github.com/joyworkon/Organize/actions/runs/39518994098/job/118957955650	
+db-test	pass	1m45s	https://github.com/joyworkon/Organize/actions/runs/39518994098/job/118957955639	
+e2e-test	pass	8m11s	https://github.com/joyworkon/Organize/actions/runs/39518994098/job/118957955573	
+sw-e2e	pass	3m34s	https://github.com/joyworkon/Organize/actions/runs/39518994098/job/118957955731	
+verify	pass	3m24s	https://github.com/joyworkon/Organize/actions/runs/39518994098/job/118957955317	

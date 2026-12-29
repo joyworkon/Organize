@@ -1,0 +1,1 @@
+你是 Organize 仓库（/Users/k/Documents/ZCode/Organize）的执行 Agent。请完整阅读并严格按 docs/handoff/tags-detail-load-honesty-2026-10-17/TASK.md 执行（标签详情：关联/实体查询失败不再显示「该分类下暂无内容」而是错误+重试，保留上次成功快照；抽 tag-detail-load.ts 纯函数+单测），每完成一步追加写同目录 PROGRESS.md；遇额度/限流/配额报错或额度剩约 3% 时写 HANDOFF.md + PROMPT.md 后退出。不 force push、不直推 master、不扩大范围。完成后用中文汇报。

@@ -27,3 +27,14 @@
 ## 步骤 5：本地验证
 
 - 2026-10-18 ZCode：`corepack pnpm -C apps/web exec tsc --noEmit` → exit 0；`corepack pnpm -C apps/web lint` → exit 0（No ESLint warnings or errors）；`corepack pnpm -C apps/web exec vitest run` → exit 0，**2065 passed / 2 skipped**（基线 2060 passed / 2 skipped，+5 = 新增单测数；输出中 `window.focus` 为 notifications-click 测试既有 jsdom 噪音）。未跑 e2e（按约定）。
+
+## 步骤 6：PR 与 CI
+
+- 2026-10-18 ZCode：提交 `87ecc80`（只含 4 个本任务文件：纯函数 + 单测 + 组件 + 本 PROGRESS.md；其它 docs/handoff 改动未暂存未动）→ push → `gh pr create` → **PR #407**。等待 CI 五项（verify / db-test / e2e-test / sw-e2e / collab-e2e）。
+
+## 完成（最终状态）
+
+- 2026-10-18 ZCode：CI 五项全绿——verify 3m28s / db-test 1m36s / e2e-test 8m17s / sw-e2e 4m29s / collab-e2e 11m41s，全 pass。
+- 2026-10-18 ZCode：合并前先 stash 本 PROGRESS.md（未提交改动，避免卡切分支，#406 经验）→ `gh pr merge 407 --squash --delete-branch` → **squash 合并提交 `aec2e7d`**（"fix(share): surface collaborator workspace name load failures in share dialog (#407)"）；本地 master fast-forward 到 `aec2e7d` 并与 origin 同步；特性分支本地 + 远程均已删除（fetch --prune 后 0 残留）；stash pop 恢复本文件。
+- 按约定：合并后不开只改 PROGRESS.md 的文档 PR，最终状态只写本文件（保持未提交）。
+- 任务完成定义核对：名称查询失败不再静默全部显示「协作空间」——保留授权 rows + `role="alert"` 错误行「协作空间名称加载失败」+「重试」；纯函数 + 5 单测新增；勿做清单文件全未动；ACL 主失败路径与 #406 一致（仍走 nextCollaboratorGrantsAfterLoad）；tsc / lint / vitest（2065 passed / 2 skipped，+5）全绿；CI 五项全绿。

@@ -38,8 +38,31 @@
   - 输出中 `Error: Not implemented: window.focus` 来自 lib/platform/notifications-click.test.ts 的既有 jsdom 噪音，非失败（该文件 passed）。
 - e2e 未在本地跑（按任务约束）；未发现 e2e 对分段计数初始为 0 的依赖（见步骤 3 核查）。
 
-## 步骤 5：提交 → push → PR → CI → 合并
+## 步骤 5：提交 → push → PR → CI → 合并 ✅
 
-（进行中）
+- 提交 `62513de`（只含 4 个文件：stats-load.ts / stats-load.test.ts / reading-view.tsx / 本 PROGRESS.md；其它 docs/handoff/* 保持未跟踪）。
+- push 首次遇瞬时 SSL_ERROR_SYSCALL，重试成功；分支 `fix/reading-stats-load-honesty` 已推远端。
+- **PR #400** 已创建：https://github.com/joyworkon/Organize/pull/400
+- 期间本机到 github.com 的网络两次间歇阻断（api 与 web 全 000，npmjs/baidu 正常，约 20 分钟后恢复），仅影响轮询，不影响远端 CI。
+- **CI 五项全绿**（run 39103936667，总 11m42s）：verify 3m35s / db-test 1m52s / e2e-test 8m5s / sw-e2e 3m15s / collab-e2e 11m40s。
+- `gh pr merge 400 --squash --delete-branch`：远端合并已成功，但本地 checkout master 被 PROGRESS.md 未提交更新挡住中断（合并成功、删分支未执行）；处理后重跑提示 already merged 并 fast-forward 本地 master。
+- 远端特性分支第一次调用中断未删，已补 `git push origin --delete fix/reading-stats-load-honesty` + `git fetch --prune`；本地与远端分支均已清干净。
 
+## 步骤 6：最终状态（本地记录，不提交）✅
+
+- **PR #400** squash 合并进 master，合并提交 `f5f8020`（"fix(library): surface reading status tab count load failures instead of fake zeros (#400)"）；其上一提交为 #399 的 `a4f448f`（未动）。
+- 本地 master 已同步 origin/master（`git pull` fast-forward 80218b7→f5f8020）。
+- 按任务约束，合并后未再开文档 PR；本文件为最终状态，保持未提交。
+
+## 完成定义核对
+
+- ✅ PR 已 squash 合并进 master，本地 master 已同步。
+- ✅ 计数查询失败不再显示假 0：从未成功时分段显示「—」，曾成功时保留上次数字（同引用）；失败有 title + 一行小字提示。
+- ✅ 新增纯函数 stats-load.ts + 8 个单测；未改 fetchStats 调用点 / 主列表加载 / 标签筛选 / list-load.ts / API 路由 / e2e / globals.css。
+- ✅ tsc exit 0；lint 无警告；vitest 全量 2024 passed / 2 skipped（基线 2016，+8）。
+- ✅ CI 五项（verify / db-test / e2e-test / sw-e2e / collab-e2e）全绿。
+- CI 五项全绿；PR #400 已于 2026-10-18 07:02:56Z（15:02 台北）squash 合并，合并提交 `f5f8020`；本地已切回 master 并同步到 `f5f8020`。
+- （看护补记）ZCode 合并后进程未自行退出（期间遇一次 GLM 网关 504，可重试），已由看护结束进程；未开额外文档 PR。
+
+## 完成 ✅
 

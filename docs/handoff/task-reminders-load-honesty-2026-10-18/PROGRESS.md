@@ -40,6 +40,17 @@
 
 未在本地跑 e2e（遵守任务约束）。
 
-## 步骤 6：提交 / PR / CI — 进行中
+## 步骤 6：提交 / PR / CI / 合并 — 完成
 
-（待 PR / CI / 合并后追加。）
+- 提交 `c29d513`（只含 4 个本任务文件：纯函数 + 单测 + 编辑器 + 本 PROGRESS；其余 untracked handoff 文档未扫入），push → 开 **PR #391**。
+- CI 五项全绿，无需 rerun：verify（2m59s）/ db-test（1m45s）/ e2e-test（8m37s）/ sw-e2e（4m23s）/ collab-e2e（11m4s）。
+- `gh pr merge 391 --squash --delete-branch` → master squash 提交 **`e31e06a`**；gh 已自动切回本地 master 并同步到 `e31e06a`；`git fetch --prune` 后本地 / 远程特性分支均已删除。
+- 本段为合并后在本地工作区追加（master 受保护不直推，与 #388–#390 各 PROGRESS 的处理一致）。
+- 全程未 force push、未直推 master、未扩大范围；未触发额度 / 限流降级。
+
+## 完成定义核对
+
+- ✅ PR #391 已 squash 合并进 master（`e31e06a`），本地 master 已同步（`master...origin/master` 无偏离）。
+- ✅ 任务提醒列表请求失败不再伪装成正常「0 条提醒」：无快照 → `role="alert"` 错误空态 + outline/sm 重试；有快照 → 保留列表 + 行内 alert 提示条 + 重试；失败路径不 `setReminders([])`；删除成功同步过滤 `remindersRef` 防已删提醒复活；离线不弹 destructive toast（`isOnline()` 门控）。
+- ✅ 纯函数 6 用例覆盖全部分支；tsc（exit 0）/ lint（exit 0）/ vitest（**1981 passed / 2 skipped**，基线 1975+6）全绿；CI 五项全绿。
+- ✅ 未动 `lib/tasks/reminders.ts` 预设/label/fireAt、添加/删除提醒业务规则（≤3 条 / 去重 / 需先设日期）、`task-attachments-dialog` / `task-templates-dialog`、任务详情页其它区块、`globals.css`；真空库（成功 0 条）行为不变。

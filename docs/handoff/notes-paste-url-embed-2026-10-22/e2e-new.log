@@ -1,0 +1,93 @@
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+[WebServer] (node:14359) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+
+Running 3 tests using 1 worker
+
+(node:14369) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 [chromium] › e2e/notes-paste-url-embed.spec.ts:45:7 › empty URL paste, inline/code exclusions, slash and legacy previews at 390px (11.1s)
+(node:14439) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  2 [chromium] › e2e/notes-paste-url-embed.spec.ts:45:7 › empty URL paste, inline/code exclusions, slash and legacy previews at 1440px (11.7s)
+(node:14678) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  3 [chromium] › e2e/notes-paste-url-embed.spec.ts:79:5 › failed preview keeps its URL, shows loading, and retries in place (2.1s)
+
+
+  1) [chromium] › e2e/notes-paste-url-embed.spec.ts:45:7 › empty URL paste, inline/code exclusions, slash and legacy previews at 390px 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('dialog', { name: '编辑嵌入链接', exact: true })
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" with timeout 10000ms
+      - waiting for getByRole('dialog', { name: '编辑嵌入链接', exact: true })
+
+
+      69 |     const placeholder = editor.locator('[data-embed][data-id="empty-slash"]'); await expect(placeholder).toContainText("粘贴一个链接");
+      70 |     await placeholder.getByRole("button", { name: "编辑链接", exact: true }).click();
+    > 71 |     const dialog = page.getByRole("dialog", { name: "编辑嵌入链接", exact: true }); await expect(dialog).toBeVisible();
+         |                                                                                                    ^
+      72 |     await dialog.getByLabel("链接 URL").press("Escape"); await expect(dialog).toHaveCount(0);
+      73 |     await placeholder.getByRole("button", { name: "编辑链接", exact: true }).click();
+      74 |     await page.mouse.click(2, 2); await expect(dialog).toHaveCount(0);
+        at /Users/k/Documents/ZCode/Organize/apps/web/e2e/notes-paste-url-embed.spec.ts:71:100
+
+    Error Context: test-results/notes-paste-url-embed-empt-f5146-nd-legacy-previews-at-390px-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/notes-paste-url-embed-empt-f5146-nd-legacy-previews-at-390px-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/notes-paste-url-embed-empt-f5146-nd-legacy-previews-at-390px-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › e2e/notes-paste-url-embed.spec.ts:45:7 › empty URL paste, inline/code exclusions, slash and legacy previews at 1440px 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('dialog', { name: '编辑嵌入链接', exact: true })
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" with timeout 10000ms
+      - waiting for getByRole('dialog', { name: '编辑嵌入链接', exact: true })
+
+
+      69 |     const placeholder = editor.locator('[data-embed][data-id="empty-slash"]'); await expect(placeholder).toContainText("粘贴一个链接");
+      70 |     await placeholder.getByRole("button", { name: "编辑链接", exact: true }).click();
+    > 71 |     const dialog = page.getByRole("dialog", { name: "编辑嵌入链接", exact: true }); await expect(dialog).toBeVisible();
+         |                                                                                                    ^
+      72 |     await dialog.getByLabel("链接 URL").press("Escape"); await expect(dialog).toHaveCount(0);
+      73 |     await placeholder.getByRole("button", { name: "编辑链接", exact: true }).click();
+      74 |     await page.mouse.click(2, 2); await expect(dialog).toHaveCount(0);
+        at /Users/k/Documents/ZCode/Organize/apps/web/e2e/notes-paste-url-embed.spec.ts:71:100
+
+    Error Context: test-results/notes-paste-url-embed-empt-3612b-d-legacy-previews-at-1440px-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/notes-paste-url-embed-empt-3612b-d-legacy-previews-at-1440px-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/notes-paste-url-embed-empt-3612b-d-legacy-previews-at-1440px-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › e2e/notes-paste-url-embed.spec.ts:45:7 › empty URL paste, inline/code exclusions, slash and legacy previews at 390px 
+    [chromium] › e2e/notes-paste-url-embed.spec.ts:45:7 › empty URL paste, inline/code exclusions, slash and legacy previews at 1440px 
+  1 passed (27.5s)
+undefined
+/Users/k/Documents/ZCode/Organize/apps/web:
+ ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: playwright test notes-paste-url-embed.spec.ts

@@ -1,0 +1,68 @@
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	﻿2026-10-17T13:52:37.6087936Z ##[group]Run npx playwright test -c playwright.collab.config.ts
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:52:37.6088794Z ^[[36;1mnpx playwright test -c playwright.collab.config.ts^[[0m
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:52:37.6178128Z shell: /usr/bin/bash -e {0}
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:52:37.6178564Z env:
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:52:37.6179012Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:52:37.6179623Z   SUPABASE_URL: http://127.0.0.1:54321
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:52:37.6181481Z   SUPABASE_ANON_KEY: ***
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:52:37.6183298Z   SUPABASE_SERVICE_ROLE_KEY: ***
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:52:37.6183735Z   COLLAB_E2E: 1
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:52:37.6184077Z   REAL_DB_E2E: 1
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:52:37.6184427Z ##[endgroup]
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:52:39.1613055Z 
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:52:39.1613663Z Running 16 tests using 1 worker
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:52:39.1617668Z 
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:52:39.5756830Z [1/16] [chromium] › e2e/anon-collab.spec.ts:52:7 › 072 匿名公开链接实时协同 › 双匿名浏览器并发编辑不丢字，远端光标可见，刷新内容仍在
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:52:46.6280578Z [2/16] [chromium] › e2e/anon-collab.spec.ts:91:7 › 072 匿名公开链接实时协同 › public_read 链接不可编辑（保持静态只读页）
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:52:47.8500970Z [3/16] [chromium] › e2e/collab-revocation.spec.ts:150:7 › A05 存量连接撤权（真实后端） › editor→viewer 降级：存量连接免重连变只读，撤权后输入不再到达属主
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:53:09.6199358Z [4/16] [chromium] › e2e/collab-revocation.spec.ts:184:7 › A05 存量连接撤权（真实后端） › 移除访问：重验关闭连接 → 客户端退避耗尽降级本地保存，页面存活不崩
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:54:00.4300308Z [5/16] [chromium] › e2e/collab-revocation.spec.ts:209:7 › A05 存量连接撤权（真实后端） › 公开链接关闭：匿名连接重验关闭 → 分享页降级只读快照提示
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:54:46.9484004Z [6/16] [chromium] › e2e/collab.spec.ts:80:5 › P5-03 双账号协作验证 › 双浏览器并发编辑不丢字，重连后内容合并，快照落库可刷新恢复
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:55:05.2073535Z [7/16] [chromium] › e2e/note-backlinks.spec.ts:41:7 › B03 反链读路径（v2 切读） › 打开被引用笔记，反链面板列出来源标题
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:55:10.0705161Z [8/16] [chromium] › e2e/real-import-canvas.spec.ts:57:7 › 真实后端导入与画布联动（收口阶段 5） › 导入链路 + 中断回收 + 重试 + 刷新恢复
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:55:18.1299947Z [9/16] [chromium] › e2e/real-import-canvas.spec.ts:138:7 › 真实后端导入与画布联动（收口阶段 5） › 画布联动：真实落库持久 + 引用卡片 + 来源删除角标
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:55:29.3190001Z [10/16] [chromium] › e2e/synced-block.spec.ts:154:7 › 同步块双浏览器可靠性（真实后端） › 旧 hydrated=true 不被信任：挂载必拉服务端内容
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:55:33.9941208Z [11/16] [chromium] › e2e/synced-block.spec.ts:169:7 › 同步块双浏览器可靠性（真实后端） › 两页引用同块：页二编辑 → 页一聚焦后拿到新内容；摘要事件一致
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:55:46.1639924Z [12/16] [chromium] › e2e/synced-block.spec.ts:193:7 › 同步块双浏览器可靠性（真实后端） › 并发分叉不自动覆盖：离线改 A / 在线改 B → 回线 stale + 显式动作收敛
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:56:07.7188086Z [13/16] [chromium] › e2e/synced-block.spec.ts:231:7 › 同步块双浏览器可靠性（真实后端） › 断网改 → 关页 → 重开：pending 恢复、上线重试收敛
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:56:29.0594517Z [14/16] [chromium] › e2e/synced-block.spec.ts:282:7 › 同步块双浏览器可靠性（真实后端） › 响应丢失幂等命中：PATCH 已写库但响应丢弃 → 重试 409 → 幂等收敛
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:56:37.1070628Z [15/16] [chromium] › e2e/synced-block.spec.ts:316:7 › 同步块双浏览器可靠性（真实后端） › localStorage 配额失败不阻塞：内存 pending 兜底，服务器仍同步成功
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:56:45.2650521Z [16/16] [chromium] › e2e/synced-block.spec.ts:343:7 › 同步块双浏览器可靠性（真实后端） › 无权视角（撤权等价态）：B 可读笔记但拿不到同步块，编辑不落库不假成功
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4802725Z   1) [chromium] › e2e/synced-block.spec.ts:343:7 › 同步块双浏览器可靠性（真实后端） › 无权视角（撤权等价态）：B 可读笔记但拿不到同步块，编辑不落库不假成功 
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4803909Z 
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4804219Z     Error: expect(locator).toBeVisible() failed
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4804614Z 
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4805640Z     Locator: locator('[data-synced-id="ee200000-0000-4000-8000-000000000001"] .organize-synced-toolbar').getByText('同步失败')
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4806913Z     Expected: visible
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4807322Z     Timeout: 15000ms
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4807746Z     Error: element(s) not found
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4808035Z 
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4808184Z     Call log:
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4808683Z       - Expect "toBeVisible" with timeout 15000ms
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4810118Z       - waiting for locator('[data-synced-id="ee200000-0000-4000-8000-000000000001"] .organize-synced-toolbar').getByText('同步失败')
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4810991Z 
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4811002Z 
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4811528Z       355 |     // B 编辑块：RLS 拿不到 synced_blocks 行 → PATCH 404 → 同步失败（不得假成功）
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4812426Z       356 |     await typeInBlock(pageB, t("乙越权改动"));
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4813542Z     > 357 |     await expect(toolbarStatus(pageB, "同步失败")).toBeVisible({ timeout: 15_000 });
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4814436Z           |                                                ^
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4814946Z       358 |
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4815486Z       359 |     // A 的服务端内容不被 B 的改动影响
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4816031Z       360 |     await openNote(pageA, seed.note1Id);
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4817251Z         at /home/runner/work/Organize/Organize/apps/web/e2e/synced-block.spec.ts:357:48
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4817859Z 
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4821015Z     Error Context: test-results/synced-block-同步块双浏览器可靠性（真实-74d84-价态）：B-可读笔记但拿不到同步块，编辑不落库不假成功-chromium/error-context.md
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4821684Z 
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4822635Z     attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4824044Z     test-results/synced-block-同步块双浏览器可靠性（真实-74d84-价态）：B-可读笔记但拿不到同步块，编辑不落库不假成功-chromium/trace.zip
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4824813Z     Usage:
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4825024Z 
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4825954Z         npx playwright show-trace test-results/synced-block-同步块双浏览器可靠性（真实-74d84-价态）：B-可读笔记但拿不到同步块，编辑不落库不假成功-chromium/trace.zip
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4827002Z 
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4827425Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4827761Z 
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.4827776Z 
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.6115762Z   1 failed
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.6117458Z     [chromium] › e2e/synced-block.spec.ts:343:7 › 同步块双浏览器可靠性（真实后端） › 无权视角（撤权等价态）：B 可读笔记但拿不到同步块，编辑不落库不假成功 
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.6118272Z   15 passed (4.5m)
+collab-e2e	Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)	2026-10-17T13:57:05.6959602Z ##[error]Process completed with exit code 1.

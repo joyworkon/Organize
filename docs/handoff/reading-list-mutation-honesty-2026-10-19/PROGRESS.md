@@ -28,3 +28,17 @@
 - `corepack pnpm -C apps/web lint` → 退出码 0（No ESLint warnings or errors）
 - `corepack pnpm -C apps/web exec vitest run` → 进行中，结果待补
   → 退出码 0，299 文件通过 / 1 skipped，2237 passed / 2 skipped（与基线一致，未新增用例）
+
+## 2026-10-19 步骤 5：提交 → PR
+
+- commit `1b2f501`（仅 reading-view.tsx + 本目录 PROGRESS.md），push 成功。
+- PR #438：https://github.com/joyworkon/Organize/pull/438
+- CI 五项等待中，结果待补。
+
+## 2026-10-19 步骤 5 续：CI 与合并（最终状态，保持未提交）
+
+- CI 五项全绿：verify 3m36s / db-test 1m30s / e2e-test 9m5s / sw-e2e 4m35s / collab-e2e 11m47s。
+- `gh pr merge 438 --squash --delete-branch`：PR #438 已 MERGED，squash 合并提交 `dc75116`（`dc75116962c966c7ef8c9e56c4b28cf58c7ca4d4`）。
+- gh 的本地切回被本地未提交 PROGRESS.md 卡住 → 已按任务书 stash（仅已跟踪）→ checkout master → pull（HEAD = dc75116）→ 删本地分支 → stash pop 恢复。
+- 远端分支 `fix/reading-list-mutation-honesty` 已删除（API 404 确认）；本地分支已删。
+- 未开额外文档 PR；本文件最终状态保持本地未提交。任务完成。

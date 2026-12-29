@@ -16,3 +16,5 @@
   - `app/api/notes/[id]/route.ts`：GET/PATCH 错误按 PGRST116 分类 404、其余 serverError；PATCH 经 parseJsonBody + buildNotePatchUpdate，空 PATCH 不发 update、不递增 content_revision；parent 存在性/循环校验原样保留；DELETE 走 resolveNoteDelete，成功形状 `{ success, affected }` 不变。
   - 客户端零改动（database-block-client 已查 `noteRes.ok`）。
 - 10:17 EDT 本地验证全绿：`tsc --noEmit` 0；`next lint` 0（无警告）；`vitest run` 310 passed + 1 skipped 文件，**2376 passed / 2 skipped**（基线 2363 + 新增 13 条用例）。
+- 10:18 EDT：提交 `fix(notes): CRUD API 写/读路径诚实性…`（仅 4 个业务文件 + 本 PROGRESS.md，其它 handoff 改动未动）→ push 分支 `fix/notes-api-honesty` → 开 PR #450（https://github.com/joyworkon/Organize/pull/450）。按约定 PR 开出后不再为 PROGRESS.md 单独推提交，后续状态只写本地。
+- 10:29 EDT：CI 五项全绿——verify 2m28s、db-test 1m32s、sw-e2e 3m48s、e2e-test 8m35s、collab-e2e 11m6s（run 39267740110）。`gh pr merge 450 --squash --delete-branch` 已合并，squash 提交 **3ae3135**（`fix(notes): CRUD API 写/读路径诚实性（不泄露报错 + 非法 JSON/空 PATCH 400 + 0 行 404） (#450)`）；本地已切回 master 并 pull 到 3ae3135；`git ls-remote` 确认远端特性分支已删，本地分支随 --delete-branch 删除。合并前 dirty handoff 经 stash 暂存、合并后已 pop 还原（无冲突）。完成定义全部达成，进程退出。

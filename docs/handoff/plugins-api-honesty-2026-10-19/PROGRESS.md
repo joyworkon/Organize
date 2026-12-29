@@ -21,3 +21,6 @@
 - [x] `vitest run` 全量：306 文件通过、**2319 passed / 2 skipped**，exit 0（基线 2298 + 新增 20，另 1 例为既有浮动）。
 - [x] 提交 `7d4e408`（8 文件：2 route + 插件页 + api-mutation + 测试 + shim + shim 测试 + 本 PROGRESS），push 并开 PR #447。
 - [x] CI 五项全绿（run 39247158327）：verify 3m30s / db-test 2m31s / sw-e2e 4m5s / e2e-test 8m51s / collab-e2e 11m11s。
+- [x] 第二轮 CI（docs 提交 `43faf1b`，run 39248603977）五项全绿后 `gh pr merge 447 --squash --delete-branch` 成功。
+- [x] 合并提交：master `0340d58`「fix(plugins): make plugin API writes and page toggle honest (#447)」；本地 master 已同步；远端分支 `fix/plugins-api-honesty` 已删（ls-remote = 0）；stash 已 pop，其它 handoff 文件恢复原状。
+- [x] 完成定义全部满足，任务结束（本行为本地未提交状态，不再开文档 PR）。

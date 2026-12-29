@@ -1,0 +1,33 @@
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+[WebServer] (node:88788) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+
+Running 18 tests using 1 worker
+
+(node:88807) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [chromium-1280] › e2e/canvas.spec.ts:67:7 › 构思画布 › 新建后进入编辑器，保存状态如实标注演示模式 (2.5s)
+  ✓   2 [chromium-1280] › e2e/canvas.spec.ts:72:7 › 构思画布 › 双击建版面（100%）：出现在点击世界坐标，标题可输入（A01） (2.4s)
+  ✓   3 [chromium-1280] › e2e/canvas.spec.ts:88:7 › 构思画布 › 标题输入 → Enter 通栏 → 左右加号 → 局部加号（A02–A04 布局边界） (2.7s)
+  ✓   4 [chromium-1280] › e2e/canvas.spec.ts:143:7 › 构思画布 › 缩放到约 200% 后双击：新版面落在点击的世界坐标（A01） (2.5s)
+  ✓   5 [chromium-1280] › e2e/canvas.spec.ts:163:7 › 构思画布 › 撤销（⌘Z）：连续结构编辑后原子回退（A09） (2.8s)
+  ✓   6 [chromium-1280] › e2e/canvas.spec.ts:180:7 › 构思画布 › 工具条新建入口：空白页面与宣传落地页骨架（B1） (2.4s)
+  ✓   7 [chromium-1280] › e2e/canvas.spec.ts:202:7 › 构思画布 › 结构面板：页面→区块树操作（B1，B2 起收进添加面板折叠区） (2.5s)
+  ✓   8 [chromium-1280] › e2e/canvas.spec.ts:230:7 › 构思画布 › mock 保存与草稿恢复：远端缺失时本机草稿可另存为新画布（A15 可自动化部分） (1.8s)
+  ✓   9 [chromium-1280] › e2e/canvas.spec.ts:303:7 › 构思画布 › 删除文档进垃圾箱，可在垃圾箱恢复（A13 可自动化部分，SPA 导航保持内存库） (2.9s)
+(node:88858) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  10 [chromium-1440] › e2e/canvas.spec.ts:67:7 › 构思画布 › 新建后进入编辑器，保存状态如实标注演示模式 (2.3s)
+  ✓  11 [chromium-1440] › e2e/canvas.spec.ts:72:7 › 构思画布 › 双击建版面（100%）：出现在点击世界坐标，标题可输入（A01） (2.4s)
+  ✓  12 [chromium-1440] › e2e/canvas.spec.ts:88:7 › 构思画布 › 标题输入 → Enter 通栏 → 左右加号 → 局部加号（A02–A04 布局边界） (2.7s)
+  ✓  13 [chromium-1440] › e2e/canvas.spec.ts:143:7 › 构思画布 › 缩放到约 200% 后双击：新版面落在点击的世界坐标（A01） (2.5s)
+  ✓  14 [chromium-1440] › e2e/canvas.spec.ts:163:7 › 构思画布 › 撤销（⌘Z）：连续结构编辑后原子回退（A09） (2.8s)
+  ✓  15 [chromium-1440] › e2e/canvas.spec.ts:180:7 › 构思画布 › 工具条新建入口：空白页面与宣传落地页骨架（B1） (2.4s)
+  ✓  16 [chromium-1440] › e2e/canvas.spec.ts:202:7 › 构思画布 › 结构面板：页面→区块树操作（B1，B2 起收进添加面板折叠区） (2.6s)
+  ✓  17 [chromium-1440] › e2e/canvas.spec.ts:230:7 › 构思画布 › mock 保存与草稿恢复：远端缺失时本机草稿可另存为新画布（A15 可自动化部分） (1.8s)
+  ✓  18 [chromium-1440] › e2e/canvas.spec.ts:303:7 › 构思画布 › 删除文档进垃圾箱，可在垃圾箱恢复（A13 可自动化部分，SPA 导航保持内存库） (2.8s)
+
+  18 passed (47.1s)

@@ -1,0 +1,1 @@
+你是 Organize 仓库（/Users/k/Documents/ZCode/Organize）的执行 Agent。请完整阅读并严格按 docs/handoff/tags-list-load-honesty-2026-10-17/TASK.md 执行（标签管理页：标签查询失败不再显示「还没有标签」而是错误+重试；四个计数查询失败不再把使用数显示成 0，而是「–」/「使用数加载失败」+行内重试，删除确认框不再漏提示使用数），每完成一步追加写同目录 PROGRESS.md；遇额度/限流/配额报错或额度剩约 3% 时写 HANDOFF.md + PROMPT.md 后退出。不 force push、不直推 master、不扩大范围。完成后用中文汇报。

@@ -31,3 +31,17 @@
 | `corepack pnpm -C apps/web exec vitest run` | 通过：**1975 passed / 2 skipped**（基线 1969+2 → 新增 6 全过，无失败） |
 
 未在本地跑 e2e（遵守任务约束）。
+
+## 步骤 6：提交 / PR / CI（已完成）
+
+- 提交 `31c9254`（只含 4 个本任务文件：纯函数 + 单测 + 对话框 + 本 PROGRESS），push → 开 **PR #390**。
+- CI 五项全绿，无需 rerun：verify（3m28s）/ db-test（1m34s）/ e2e-test（7m17s）/ sw-e2e（3m50s）/ collab-e2e（10m38s）。
+- `gh pr merge 390 --squash --delete-branch` → master squash 提交 **`a35cae9`**；本地已切回 master 并同步到 `a35cae9`；`git fetch --prune` 后本地/远程特性分支均已删除。
+- 全程未 force push、未直推 master、未扩大范围。
+
+## 完成定义核对
+
+- ✅ PR 已 squash 合并进 master（#390，`a35cae9`），本地 master 已同步。
+- ✅ 附件列表请求失败不再显示「暂无任务附件」：无快照 → role="alert" 错误空态 + outline/sm 重试；有快照 → 保留列表 + 行内 alert 提示条 + 重试；失败路径不 setAttachments([])；onDeleted 同步过滤 ref 防已删附件复活；离线不弹 destructive toast（isOnline 门控）。
+- ✅ 纯函数 6 用例覆盖全部分支；tsc（exit 0）/ lint（exit 0）/ vitest（**1975 passed / 2 skipped**，基线 1969+6）全绿；CI 五项全绿。
+- ✅ 未动 `TaskAttachmentList` 预览/下载/删除、`lib/tasks/attachments.ts`、上传流程、`task-reminders-editor.tsx`、`task-templates-dialog.tsx`、`globals.css`；真空库文案「暂无任务附件」不变。

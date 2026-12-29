@@ -1,0 +1,97 @@
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+[WebServer] (node:14193) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+
+Running 7 tests using 1 worker
+
+(node:14205) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › e2e/note-link-tools.spec.ts:26:7 › link card and inline editor work at 390px without changing block IDs (1.4s)
+  ✓  2 [chromium] › e2e/note-link-tools.spec.ts:26:7 › link card and inline editor work at 1440px without changing block IDs (1.9s)
+  ✓  3 [chromium] › e2e/note-link-tools.spec.ts:58:5 › selection paste preserves text; toolbar uses inline editing; bare URL paste embeds and typed URLs link automatically; global command K still opens (917ms)
+  ✓  4 [chromium] › e2e/note-link-tools.spec.ts:100:5 › image clipboard files keep priority over URL text (302ms)
+  ✘  5 [chromium] › e2e/notes-paste-url-embed.spec.ts:45:7 › empty URL paste, inline/code exclusions, slash and legacy previews at 390px (10.5s)
+(node:14239) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  6 [chromium] › e2e/notes-paste-url-embed.spec.ts:45:7 › empty URL paste, inline/code exclusions, slash and legacy previews at 1440px (10.6s)
+(node:14274) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  7 [chromium] › e2e/notes-paste-url-embed.spec.ts:79:5 › failed preview keeps its URL, shows loading, and retries in place (2.0s)
+
+
+  1) [chromium] › e2e/notes-paste-url-embed.spec.ts:45:7 › empty URL paste, inline/code exclusions, slash and legacy previews at 390px 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: locator('.tiptap.organize-editor').locator('[data-embed][data-id="slash-url"] .organize-link-card')
+    Expected substring: "Mock 链接卡片"
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" with timeout 10000ms
+      - waiting for locator('.tiptap.organize-editor').locator('[data-embed][data-id="slash-url"] .organize-link-card')
+
+
+      60 |     await expect(page.locator('.block-command-popover').getByRole("option", { name: /^嵌入/ })).toBeVisible();
+      61 |     await page.keyboard.press("Enter");
+    > 62 |     await expect(editor.locator('[data-embed][data-id="slash-url"] .organize-link-card')).toContainText("Mock 链接卡片");
+         |                                                                                           ^
+      63 |     const video = editor.locator('[data-id="video-paste"]'); await caret(video); await paste(video, "https://youtu.be/mock-video");
+      64 |     const frame = editor.locator('[data-embed][data-id="video-paste"] iframe'); await expect(frame).toBeVisible();
+      65 |     expect(await frame.getAttribute("sandbox")).not.toContain("allow-same-origin");
+        at /Users/k/Documents/ZCode/Organize/apps/web/e2e/notes-paste-url-embed.spec.ts:62:91
+
+    Error Context: test-results/notes-paste-url-embed-empt-f5146-nd-legacy-previews-at-390px-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/notes-paste-url-embed-empt-f5146-nd-legacy-previews-at-390px-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/notes-paste-url-embed-empt-f5146-nd-legacy-previews-at-390px-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › e2e/notes-paste-url-embed.spec.ts:45:7 › empty URL paste, inline/code exclusions, slash and legacy previews at 1440px 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: locator('.tiptap.organize-editor').locator('[data-embed][data-id="slash-url"] .organize-link-card')
+    Expected substring: "Mock 链接卡片"
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" with timeout 10000ms
+      - waiting for locator('.tiptap.organize-editor').locator('[data-embed][data-id="slash-url"] .organize-link-card')
+
+
+      60 |     await expect(page.locator('.block-command-popover').getByRole("option", { name: /^嵌入/ })).toBeVisible();
+      61 |     await page.keyboard.press("Enter");
+    > 62 |     await expect(editor.locator('[data-embed][data-id="slash-url"] .organize-link-card')).toContainText("Mock 链接卡片");
+         |                                                                                           ^
+      63 |     const video = editor.locator('[data-id="video-paste"]'); await caret(video); await paste(video, "https://youtu.be/mock-video");
+      64 |     const frame = editor.locator('[data-embed][data-id="video-paste"] iframe'); await expect(frame).toBeVisible();
+      65 |     expect(await frame.getAttribute("sandbox")).not.toContain("allow-same-origin");
+        at /Users/k/Documents/ZCode/Organize/apps/web/e2e/notes-paste-url-embed.spec.ts:62:91
+
+    Error Context: test-results/notes-paste-url-embed-empt-3612b-d-legacy-previews-at-1440px-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/notes-paste-url-embed-empt-3612b-d-legacy-previews-at-1440px-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/notes-paste-url-embed-empt-3612b-d-legacy-previews-at-1440px-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › e2e/notes-paste-url-embed.spec.ts:45:7 › empty URL paste, inline/code exclusions, slash and legacy previews at 390px 
+    [chromium] › e2e/notes-paste-url-embed.spec.ts:45:7 › empty URL paste, inline/code exclusions, slash and legacy previews at 1440px 
+  5 passed (29.9s)
+undefined
+/Users/k/Documents/ZCode/Organize/apps/web:
+ ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: playwright test notes-paste-url-embed.spec.ts note-link-tools.spec.ts
