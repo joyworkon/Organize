@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { pastePlainText } from "./paste-plain-text";
+
+test.use({ deviceScaleFactor: 2 });
 
 async function openCanvas(page: Page, width = 1440, height = 960) {
   await page.setViewportSize({ width, height });
@@ -44,15 +47,24 @@ test("大纲生成便签、连线，整图导出像素可见，整理和整组�
     const bytes = ctx.getImageData(0, 0, img.width, img.height).data;
     const ink = [0, 0, 0];
     let tinted = 0;
+    let left = img.width, top = img.height, right = 0, bottom = 0;
     for (let i = 0; i < bytes.length; i += 4) {
       const [r, g, b] = [bytes[i], bytes[i + 1], bytes[i + 2]];
+      if (Math.abs(r - bytes[0]) > 7) {
+        const x = (i / 4) % img.width, y = Math.floor(i / 4 / img.width);
+        left = Math.min(left, x); top = Math.min(top, y);
+        right = Math.max(right, x); bottom = Math.max(bottom, y);
+      }
       if (Math.max(r, g, b) - Math.min(r, g, b) > 12) tinted++;
       if (Math.abs(r - bytes[0]) > 90) ink[Math.floor(((i / 4) % img.width) * 3 / img.width)]++;
     }
-    return { width: img.width, height: img.height, ink, tinted };
+    return { width: img.width, height: img.height, ink, tinted,
+      margins: [left, top, img.width - 1 - right, img.height - 1 - bottom] };
   }, encoded);
-  expect(pixels.width).toBeGreaterThan(800);
-  expect(pixels.height).toBeGreaterThan(220);
+  expect(pixels.width).toBeGreaterThan(1600);
+  expect(pixels.height).toBeGreaterThan(440);
+  // 每边 40 CSS 像素。检查实际绘制范围，防止高分屏只扩大 PNG 外壳。
+  for (const margin of pixels.margins) expect(Math.abs(margin - 80)).toBeLessThanOrEqual(2);
   expect(pixels.tinted).toBeGreaterThan(3000);
   for (const count of pixels.ink) expect(count).toBeGreaterThan(10);
   await expect(page.locator(".canvas-export-stage")).toHaveCount(0);
@@ -73,11 +85,7 @@ test("大纲生成便签、连线，整图导出像素可见，整理和整组�
 test("粘贴平台分享文案，确认后收录并保留来源，撤销画布后可复用稍后读条目", async ({ page }) => {
   await openCanvas(page);
   const shared = "小林发布了一篇小红书笔记，快来看吧！ https://xhslink.cn/o/research-notes，复制本条信息";
-  await page.getByTestId("canvas-viewport").evaluate((el, text) => {
-    const data = new DataTransfer();
-    data.setData("text/plain", text);
-    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
-  }, shared);
+  await pastePlainText(page.getByTestId("canvas-viewport"), shared);
   const dialog = page.getByRole("dialog", { name: "收录链接到画布" });
   await expect(dialog.getByLabel("网址或分享文案")).toHaveValue(shared);
   const sticky = page.locator(".canvas-world [data-free-item-id]");

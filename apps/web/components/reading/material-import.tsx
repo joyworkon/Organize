@@ -39,7 +39,7 @@ function MaterialSelect<T extends string>({ label, options, value, disabled, onC
       <ChevronDown aria-hidden="true" className="h-[16px] w-[16px] shrink-0" />
       <select
         aria-label={label}
-        className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        className="absolute inset-0 h-full w-full min-w-0 max-w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value as T)}

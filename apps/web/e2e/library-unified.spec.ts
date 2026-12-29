@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { pastePlainText } from "./paste-plain-text";
 
 /**
  * 资料库统一入口（阶段 C）e2e：mock 后端模式下验证
@@ -39,11 +40,7 @@ test("勾选粘贴即收录后可连续粘贴，保护批注，刷新后恢复�
   await openPage(page, "/library");
   const input = page.getByLabel("资料库统一输入");
   const toggle = page.getByRole("checkbox", { name: "粘贴即收录" });
-  const paste = (text: string) => input.evaluate((el, value) => {
-    const data = new DataTransfer();
-    data.setData("text/plain", value);
-    return el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
-  }, text);
+  const paste = (text: string) => pastePlainText(input, text);
   await input.focus();
   await expect(toggle).not.toBeChecked();
   await toggle.check();

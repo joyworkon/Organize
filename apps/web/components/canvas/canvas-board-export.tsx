@@ -349,18 +349,23 @@ export async function runBoardExport(opts: {
   clone.insertBefore(style, clone.firstChild);
   const dark = document.documentElement.classList.contains("dark");
   if (dark) clone.classList.add("dark");
-  const xhtml = new XMLSerializer().serializeToString(clone);
 
   const { width, height } = members.bounds;
   const scale = safeExportScale(width, height, window.devicePixelRatio || 1);
   if (scale < 0.05 || Math.min(width, height) * scale < 1) {
     throw new Error("内容过于分散，请将元素移近一些或单独导出页面");
   }
+  // WebKit 在 SVG 作为图片时可能忽略 foreignObject 内 HTML 的 viewBox 缩放。
+  // 让 SVG 与位图用相同的像素尺寸，只在副本自身缩放，避免高分屏留白或大图被裁。
+  const pixelWidth = Math.round(width * scale);
+  const pixelHeight = Math.round(height * scale);
+  clone.style.transformOrigin = "0 0";
+  clone.style.transform = "scale(" + scale + ")";
+  const xhtml = new XMLSerializer().serializeToString(clone);
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg"${dark ? ' class="dark"' : ""}` +
-    ` width="${Math.round(width * scale)}" height="${Math.round(height * scale)}"` +
-    ` viewBox="0 0 ${width} ${height}">` +
-    `<foreignObject width="${width}" height="${height}">${xhtml}</foreignObject></svg>`;
+    ` width="${pixelWidth}" height="${pixelHeight}" viewBox="0 0 ${pixelWidth} ${pixelHeight}">` +
+    `<foreignObject width="${pixelWidth}" height="${pixelHeight}">${xhtml}</foreignObject></svg>`;
   // Chromium 对 blob: URL 的 foreignObject SVG 判定污染 canvas（toBlob 抛
   // SecurityError）；data: URL 保持 origin-clean，实测同一 SVG 可正常导出。
   const imageUrl = svgToDataUrl(svg);
@@ -374,8 +379,8 @@ export async function runBoardExport(opts: {
   await nextFrame();
 
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
+  canvas.width = pixelWidth;
+  canvas.height = pixelHeight;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("无法创建导出画布上下文");
   ctx.fillStyle = themeBackgroundColor();
