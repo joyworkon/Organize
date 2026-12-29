@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { BookOpen, FileText, Plus, StickyNote } from "@/components/icons";
+import { BookOpen, ChevronRight, FileText, Plus, StickyNote } from "@/components/icons";
 import { appendMobileCapture, canvasSourceHref, captureViewport, MOBILE_STICKY_LIMIT, type MobileCapture } from "@/lib/canvas/mobile-capture";
 import type { CanvasDoc } from "@/lib/canvas/model";
 import type { Scene } from "@/lib/canvas/layout";
@@ -13,7 +13,7 @@ import { CanvasMaterialPanel } from "./canvas-material-panel";
 import type { CanvasStore } from "./canvas-store";
 import { statusOf, type SourceStatusMap } from "./use-source-status";
 
-type Panel = "library" | "sticky" | "sources";
+type Panel = "library" | "sticky" | "sources" | "notes";
 
 interface MobileActionsProps {
   store: CanvasStore;
@@ -33,6 +33,9 @@ export function CanvasMobileActions({ store, doc, scene, shell, statuses, visibl
   const heading = useRef<HTMLHeadingElement>(null);
   const stickyField = useRef<HTMLTextAreaElement>(null);
   const refs = useMemo(() => visible ? collectSourceRefs(doc) : [], [doc, visible]);
+  const notes = useMemo(() => visible ? doc.freeItems.flatMap(({ id, block }) =>
+    block.type === "text" && block.text.trim()
+      ? [{ id, text: block.text, color: block.style?.background ?? "gray" }] : []) : [], [doc, visible]);
   const empty = !doc.boards.length && !doc.freeItems.length;
 
   // 插入后先等可视区排好，再定位到新便签。仅在本次命令后运行，不劫持平移和缩放。
@@ -47,6 +50,17 @@ export function CanvasMobileActions({ store, doc, scene, shell, statuses, visibl
   function show(next: Panel | null) {
     setError("");
     setPanel(next);
+  }
+
+  // 手机上整图缩小时仍能读出文字。定位只改当前视口和选中态，不写入历史或保存队列。
+  function locate(itemId: string) {
+    const rect = shell.current?.getBoundingClientRect();
+    if (!rect || store.getState().doc !== doc) return;
+    const viewport = captureViewport(scene, itemId, rect.width, rect.height, { focusOnly: true });
+    if (!viewport) return;
+    store.getState().setViewport(viewport);
+    store.getState().select({ kind: "free", itemId });
+    show(null);
   }
 
   function insert(capture: MobileCapture) {
@@ -72,7 +86,7 @@ export function CanvasMobileActions({ store, doc, scene, shell, statuses, visibl
   }
 
   if (!visible) return null;
-  const notice = doc.freeItems.length >= 2 ? "选中元素，点“连接”后再选目标。" :
+  const notice = doc.freeItems.length >= 2 ? "选中后点“连接”" :
     doc.freeItems.length === 1 ? "再添加一项即可连线。" : "手机端可添加资料和便签。";
 
   return (
@@ -91,6 +105,10 @@ export function CanvasMobileActions({ store, doc, scene, shell, statuses, visibl
       ) : (
         <div className="canvas-mobile-tools">
           <p role="note" className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground">{notice}</p>
+          {notes.length > 0 && (
+            <Button type="button" size="sm" variant="ghost" aria-label={"浏览便签 " + notes.length}
+              className="shrink-0 px-2" onClick={() => show("notes")}>便签 {notes.length}</Button>
+          )}
           {refs.length > 0 && (
             <Button type="button" size="sm" variant="ghost" onClick={() => show("sources")}>来源 {refs.length}</Button>
           )}
@@ -102,20 +120,35 @@ export function CanvasMobileActions({ store, doc, scene, shell, statuses, visibl
       <Dialog open={panel !== null} onOpenChange={(open) => { if (!open) show(null); }}>
         <DialogContent
           className="canvas-mobile-dialog"
+          data-browse={panel === "notes" || panel === "sources" ? "" : undefined}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             if (panel === "sticky") stickyField.current?.focus();
             else heading.current?.focus();
           }}
         >
-          <DialogHeader>
-            <DialogTitle ref={heading} tabIndex={-1}>{panel === "sources" ? "画布来源" : "添加到画布"}</DialogTitle>
+          <DialogHeader className="shrink-0">
+            <DialogTitle ref={heading} tabIndex={-1}>{panel === "notes" ? "浏览便签" : panel === "sources" ? "画布来源" : "添加到画布"}</DialogTitle>
             <DialogDescription>
-              {panel === "sources" ? "打开资料库中的原件。即使来源已移除，摘录也会保留。" : "添加后可以撤销，也可以在桌面端继续编辑。"}
+              {panel === "notes" ? "点一条便签，在画布中放大定位。" :
+                panel === "sources" ? "打开资料库中的原件。即使来源已移除，摘录也会保留。" : "添加后可以撤销，也可以在桌面端继续编辑。"}
             </DialogDescription>
           </DialogHeader>
-          {panel === "sources" ? (
-            <ul className="divide-y">
+          {panel === "notes" ? (
+            <ol className="min-h-0 divide-y overflow-y-auto overscroll-contain">
+              {notes.map(({ id, text, color }, index) => (
+                <li key={id}>
+                  <button type="button" className="flex min-h-12 w-full items-start gap-3 rounded-lg px-1 py-3 text-left text-base leading-6 hover:bg-accent"
+                    onClick={() => locate(id)}>
+                    <span aria-hidden className={"grid h-6 min-w-6 shrink-0 place-items-center rounded-md border px-1 text-xs tabular-nums cv-bg-" + color}>{index + 1}</span>
+                    <span className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</span>
+                    <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : panel === "sources" ? (
+            <ul className="min-h-0 divide-y overflow-y-auto overscroll-contain">
               {refs.map((ref) => {
                 const status = statusOf(statuses, ref);
                 const type = ref.kind === "memo" ? "速记" : "资料";

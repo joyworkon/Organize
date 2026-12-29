@@ -55,16 +55,16 @@ export function appendMobileCapture(
 }
 
 /** 首两张便签尽量同时呈现。后续插入只定位到新元素，避免整张大图缩得看不清。 */
-export function captureViewport(scene: Scene, itemId: string, width: number, height: number) {
+export function captureViewport(scene: Scene, itemId: string, width: number, height: number, { focusOnly = false } = {}) {
   const item = scene.freeItems.find((entry) => entry.itemId === itemId);
   if (!item || width <= 0 || height <= 0) return null;
-  const pair = !scene.boards.length && scene.freeItems.length === 2 ? sceneBounds(scene) : null;
+  const pair = !focusOnly && !scene.boards.length && scene.freeItems.length === 2 ? sceneBounds(scene) : null;
   const top = Math.min(68, height / 3);
   const available = Math.max(64, height - top - 76);
   const fit = (box: typeof item | NonNullable<typeof pair>) =>
     Math.min(1, (width - 32) / box.width, available / box.height);
   const box = pair && fit(pair) >= 0.5 ? pair : item;
-  const zoom = Math.max(0.5, fit(box));
+  const zoom = focusOnly ? Math.max(0.2, Math.min(1, (width - 32) / box.width)) : Math.max(0.5, fit(box));
   return {
     x: (width - box.width * zoom) / 2 - box.x * zoom,
     y: top + Math.max(0, (available - box.height * zoom) / 2) - box.y * zoom,

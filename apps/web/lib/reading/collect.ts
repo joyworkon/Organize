@@ -56,6 +56,7 @@ export interface CollectResult {
   previewOnly?: boolean;
   /** 仅用于本次结果提示，不向数据库增加字段。 */
   backup?: string;
+  backupIncomplete?: boolean;
 }
 
 export interface MaterialCollectInput {

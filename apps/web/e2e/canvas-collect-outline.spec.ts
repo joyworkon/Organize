@@ -174,3 +174,32 @@ test("带选区从大屏缩到平板时，属性、小地图和流程图各自�
     }).toBe(true);
   }
 });
+
+test("手机可按正常字号浏览分支图便签，定位不会改动文档或生成撤销记录", async ({ page }) => {
+  await openCanvas(page);
+  await page.getByRole("button", { name: "批量创建便签" }).click();
+  const field = page.getByLabel("便签内容");
+  await field.fill("调研计划\n  整理材料\n    第一个访谈\n    回顾意见\n  写作\n    设计检验" + "长篇内容".repeat(70));
+  await field.press("Meta+Enter");
+  const notes = page.locator(".canvas-world [data-free-item-id]");
+  await expect(notes).toHaveCount(6);
+  await expect(page.getByTestId("canvas-save-status")).toContainText("已保存");
+  await page.setViewportSize({ width: 320, height: 690 });
+  await page.getByRole("button", { name: "浏览便签 6" }).click();
+  const list = page.getByRole("dialog", { name: "浏览便签" });
+  await expect(list.getByRole("listitem")).toHaveCount(6);
+  const rows = list.getByRole("list");
+  await rows.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  expect(await rows.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect(list.getByRole("button", { name: "关闭" })).toBeInViewport();
+  await expect(list.getByRole("heading", { name: "浏览便签" })).toBeInViewport();
+  const target = list.getByRole("button", { name: "回顾意见" });
+  await expect(target).toHaveCSS("font-size", "16px");
+  await target.click();
+  await expect(list).toBeHidden();
+  await expect(page.locator(".canvas-zoom-value")).toHaveText("100%");
+  await expect(notes.nth(3)).toBeInViewport({ ratio: 0.95 });
+  await expect(notes.nth(3)).toHaveClass(/is-selected/);
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await expect(notes).toHaveCount(0);
+});

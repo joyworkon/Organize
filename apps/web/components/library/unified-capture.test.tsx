@@ -263,3 +263,25 @@ it("单独收录链接不会丢掉个人备注", async () => {
   expect(mocks.submitMemo).not.toHaveBeenCalled();
   expect(field.value).toBe(raw);
 });
+
+it("批量结果能只看未保存、待补全和预览，下一批不会继承筛选状态", async () => {
+  mocks.collect.mockResolvedValueOnce({ status: "saved", itemId: "ok" })
+    .mockResolvedValueOnce({ status: "saved-link-only", itemId: "link" })
+    .mockResolvedValueOnce({ status: "error", message: "网络异常" })
+    .mockResolvedValueOnce({ status: "saved", itemId: "preview", previewOnly: true });
+  await submit(await type("https://a.org https://b.org https://c.org https://d.org"));
+  const results = () => container.querySelector<HTMLElement>('[aria-label="链接导入结果"]')!;
+  const filter = () => results().querySelector<HTMLButtonElement>("button[aria-pressed]")!;
+  expect(results().textContent).toContain("已收录 1 · 仅存链接 1 · 未保存 1 · 公开预览 1");
+  expect(filter().textContent).toBe("只看待处理 3");
+  await act(async () => filter().click());
+  expect(results().querySelectorAll("li")).toHaveLength(3);
+  expect(results().textContent).not.toContain("a.org");
+  expect(results().textContent).toContain("网络异常");
+  mocks.collect.mockResolvedValueOnce({ status: "saved", itemId: "next" })
+    .mockResolvedValueOnce({ status: "duplicate", itemId: "dup" });
+  await submit(await type("https://a.org https://b.org"));
+  expect(results().querySelectorAll("li")).toHaveLength(2);
+  expect(results().textContent).toContain("a.org");
+  expect(filter()).toBeNull();
+});

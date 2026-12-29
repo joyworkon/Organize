@@ -7837,6 +7837,12 @@ g.canvas-find-hit .canvas-connector-line { stroke: hsl(var(--ring)); }
   overflow-wrap: anywhere;
 }
 .canvas-mobile-dialog h2 { padding-right: 36px; outline: none; }
+/* 长列表只在标题下方滚动，横屏和小屏均能随时关闭。 */
+.canvas-mobile-dialog[data-browse] {
+  display: flex;
+  flex-direction: column;
+  overflow-y: hidden;
+}
 .canvas-mobile-dialog .canvas-material-search { height: 44px; font-size: 16px; }
 .canvas-mobile-dialog .canvas-material-list { max-height: min(38dvh, 340px); overscroll-behavior: contain; }
 .canvas-mobile-dialog .canvas-material-row { min-height: 44px; font-size: 14px; }

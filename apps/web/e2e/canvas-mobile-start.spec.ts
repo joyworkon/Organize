@@ -77,6 +77,9 @@ for (const [width, height] of [[390, 844], [767, 390]]) {
     await items.last().tap();
     await expect(page.locator("[data-connector-id]")).toHaveCount(1);
     await expect(page.getByTestId("canvas-save-status")).toContainText("已保存");
+    await page.getByRole("button", { name: "浏览便签 2" }).tap();
+    await dialog.getByRole("button", { name: "读完文章再试一下" }).tap();
+    await expect(items.last()).toBeInViewport({ ratio: 0.95 });
     await page.getByRole("button", { name: "来源 1" }).tap();
     const link = dialog.getByRole("link", { name: /useEffect 完全指南/ });
     await expect(link).toHaveAttribute("href", /^\/library\/[^?]+$/);

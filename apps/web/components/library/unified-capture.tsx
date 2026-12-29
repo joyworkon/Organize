@@ -68,6 +68,7 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
       if (!aliveRef.current) return;
       const handle = toast(props);
       if (handle?.id) toastIdsRef.current.add(handle.id);
+      return handle?.id;
     }, []);
     // 原速记页与资料库各有一份草稿。保留各自的存储键、提交意图和重试 ID。
     const library = useMemoComposer(userId, "library");
@@ -135,6 +136,9 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
       if (collecting.current || !aliveRef.current) return false;
       collecting.current = true;
       const results: LinkBatch["results"] = [];
+      const progressId = urls.length > 1
+        ? notify({ title: "正在收录 " + urls.length + " 个链接", description: "完成前请留在资料库" })
+        : undefined;
       const update = (activity?: string) => {
         if (aliveRef.current) setBatch({ total: urls.length, results: [...results], activity });
       };
@@ -148,19 +152,22 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
             update("正文已保存，正在备份配图");
             try {
               const copied = await copyPictures(result.itemId);
-              result = { ...result, backup: pictureCopySummary(copied) };
+              result = { ...result, backup: pictureCopySummary(copied), backupIncomplete: copied.remaining > 0 };
             } catch (error) {
-              result = { ...result, backup: error instanceof Error ? error.message : "请在文章中重试配图备份" };
+              result = { ...result, backup: error instanceof Error ? error.message : "请在文章中重试配图备份", backupIncomplete: true };
             }
             if (!aliveRef.current) return false;
           }
           results.push({ ...result, url: result.url || url });
-          if (urls.length === 1 || results.length === 1) notify({ ...collectResultToast(result), description: websiteName(url) });
+          if (urls.length === 1) notify({ ...collectResultToast(result), description: websiteName(url) });
           if (result.status === "saved" || result.status === "saved-link-only") onCapturedRef.current?.();
         }
         update();
         return results.every((result) => result.status !== "error");
-      } finally { collecting.current = false; }
+      } finally {
+        collecting.current = false;
+        if (progressId && toastIdsRef.current.delete(progressId)) dismissToast(progressId);
+      }
     }, [userId, notify]);
 
     // 混合内容可先收链接，输入框仍保留个人备注，方便继续编辑或存为速记。

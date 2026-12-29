@@ -139,6 +139,8 @@ export function CanvasViewportView({
   const panRef = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
   const [panning, setPanning] = useState(false);
   const vp = useStoreViewport(store);
+  // 大幅缩小时减少网格点密度，避免密集背景干扰便签文字。
+  const gridSpacing = 24 * vp.zoom * (vp.zoom < 0.15 ? 8 : vp.zoom < 0.3 ? 4 : vp.zoom < 0.6 ? 2 : 1);
   const tool = useCanvasSelector(store, (s) => s.tool);
   const pen = interactive && tool === "pen";
   const ink = useCanvasInk(store, pen && !spaceHeld);
@@ -419,7 +421,7 @@ export function CanvasViewportView({
       className={`canvas-viewport ${pen ? "is-drawing" : ""} ${interactive ? "is-editable" : ""} ${spaceHeld || panning || touch.navigating ? "is-panning" : ""}`}
       data-testid="canvas-viewport"
       style={{
-        backgroundSize: `${24 * vp.zoom}px ${24 * vp.zoom}px`,
+        backgroundSize: `${gridSpacing}px ${gridSpacing}px`,
         backgroundPosition: `${vp.x}px ${vp.y}px`,
       }}
       onPointerDownCapture={(e) => {
@@ -681,7 +683,11 @@ export function zoomToFitBounds(
 ): void {
   if (!bounds || bounds.width <= 0 || bounds.height <= 0) return;
   const zoom = clampZoom(
-    Math.min((rect.width - 120) / bounds.width, (rect.height - 120) / bounds.height, 1),
+    Math.min(
+      (rect.width - (rect.width < 480 ? 32 : 120)) / bounds.width,
+      (rect.height - (rect.height < 420 ? 40 : 120)) / bounds.height,
+      1,
+    ),
   );
   setViewport({
     zoom,
