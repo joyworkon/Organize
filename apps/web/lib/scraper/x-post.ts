@@ -10,7 +10,8 @@ function postUrl(url: URL): string | null {
   return match ? "https://x.com/" + match[1] + "/status/" + match[2] : null;
 }
 
-export function isXPost(url: URL) { return postUrl(url) !== null; }
+/** 使用同一个规范化规则识别原始地址、跳转地址、页内永久链接和嵌入结果。 */
+export function xPostId(url: URL) { return postUrl(url)?.split("/").pop() ?? null; }
 
 /** 不直接存远程 HTML 或组件脚本。只保留推文段落的正文和链接，媒体仅用该帖的图片。 */
 function post(
@@ -39,14 +40,14 @@ function post(
 
 export function parseXPage($: cheerio.CheerioAPI, url: URL): ScrapeResult | null {
   const articles = $("article");
-  const target = postUrl(url)?.split("/").pop();
+  const target = xPostId(url);
   // 回复或引用中也可能含目标帖的链接。优先核对发布时间对应的永久链接。
   const article = articles.filter((_, element) => {
     const links = $(element).find("a[href]").filter((_, a) =>
       $(a).closest("article")[0] === element && !$(a).closest('[data-testid="tweetText"], [data-testid="quoteTweet"], blockquote').length);
     const timed = links.has("time");
     const ids = (timed.length ? timed.first() : links).toArray().map((a) => {
-      try { return postUrl(new URL($(a).attr("href")!, url))?.split("/").pop(); }
+      try { return xPostId(new URL($(a).attr("href")!, url)); }
       catch { return undefined; }
     }).filter(Boolean);
     return ids.length ? ids[0] === target : articles.length === 1;
@@ -88,7 +89,7 @@ export async function fetchXPost(url: URL, options: ScrapeOptions & { userAgent:
     }, "json", (next) => next.origin === api.origin && next.pathname === api.pathname);
     const result = JSON.parse(body);
     if (typeof result?.html !== "string" || typeof result.url !== "string" ||
-      postUrl(new URL(result.url))?.split("/").pop() !== canonical.split("/").pop()) return null;
+      xPostId(new URL(result.url)) !== xPostId(url)) return null;
     const $ = cheerio.load(result.html, null, false);
     const p = $("blockquote.twitter-tweet > p").first();
     p.find("script,style,iframe,img,svg").remove();

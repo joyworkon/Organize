@@ -50,6 +50,23 @@ describe("公众号与相册", () => {
 });
 
 describe("小红书", () => {
+  it("页面指明的笔记与网址不同，不把错误的封面和摘要当成公开预览", async () => {
+    const result = await read(xhs, '<title>推荐笔记</title><link rel="canonical" href="/explore/other">' +
+      '<meta property="og:image" content="https://sns-img.xhscdn.com/other"><meta name="description" content="推荐摘要">');
+    expect(result.error?.code).toBe("PARSE_FAILED");
+  });
+
+  it("同一笔记可更换详情路径，跳到另一篇时不保存推荐笔记", async () => {
+    for (const id of ["abc", "other"]) {
+      const request: HttpRequester = async ({ url }) => url.pathname === "/explore/abc"
+        ? { status: 302, headers: { location: "/discovery/item/" + id }, body: "" }
+        : response('<title>笔记</title><meta property="og:description" content="公开摘要">');
+      const result = await scrapeUrl(xhs, { request, lookup });
+      if (id === "abc") expect(result.data?.excerpt).toBe("公开摘要");
+      else expect(result.error?.code).toBe("PARSE_FAILED");
+    }
+  });
+
   it("跟随短链，忽略非 JSON 的外围状态，只读取匹配 ID 的笔记与配图", async () => {
     const request = vi.fn<HttpRequester>(async ({ url }) => url.hostname === "xhslink.cn" ?
       { status: 302, headers: { location: xhs + "?xsec_token=test" }, body: "" } :
@@ -77,6 +94,54 @@ describe("小红书", () => {
 });
 
 describe("公开 X 推文", () => {
+  it("页面指明的是其他帖子且没有原帖嵌入时不保存预览", async () => {
+    const result = await read(tweet, '<meta property="og:url" content="https://twitter.com/other/status/777">' +
+      '<meta property="og:image" content="https://pbs.twimg.com/media/wrong"><meta property="og:description" content="其他帖子">');
+    expect(result.error?.code).toBe("PARSE_FAILED");
+  });
+
+  it("短链未给出帖子编号时接受目标帖，兼容同帖不同域名的规范网址", async () => {
+    const request = vi.fn<HttpRequester>(async ({ url }) => url.hostname === "t.co"
+      ? { status: 302, headers: { location: tweet }, body: "" }
+      : response('<link rel="canonical" href="https://twitter.com/user/status/42">' +
+        '<article><div data-testid="tweetText">短链正文</div></article>'));
+    const result = await scrapeUrl("https://t.co/test", { lookup, request });
+    expect(result.data?.excerpt).toBe("短链正文");
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("原帖跳到其他帖时只接受原帖的公开嵌入，不混入跳转页的图文", async () => {
+    const request = vi.fn<HttpRequester>(async ({ url }) => {
+      if (url.href === tweet) return { status: 302, headers: { location: "/other/status/777" }, body: "" };
+      if (url.hostname === "publish.x.com") return response(JSON.stringify({
+        url: tweet, html: '<blockquote class="twitter-tweet"><p>原帖子</p></blockquote>',
+      }), "application/json");
+      return response('<meta property="og:image" content="https://pbs.twimg.com/media/wrong">' +
+        '<article><a href="/other/status/777"><time>10</time></a><div data-testid="tweetText">其他帖子</div></article>');
+    });
+    const { data } = await scrapeUrl(tweet, { lookup, request });
+    expect(data).toMatchObject({ excerpt: "原帖子", cover_image: null });
+    expect(data?.content).not.toMatch(/其他帖子|wrong/);
+    expect(request.mock.calls[2][0].url.searchParams.get("url")).toBe(tweet);
+  });
+
+  it("同一 ID 在 Twitter 和 X 两种路径间跳转时直接采用原页", async () => {
+    const request = vi.fn<HttpRequester>(async ({ url }) => url.hostname === "twitter.com"
+      ? { status: 302, headers: { location: tweet + "/photo/1" }, body: "" }
+      : response('<article><a href="/user/status/42"><time>10</time></a><div data-testid="tweetText">原帖子</div></article>'));
+    const { data } = await scrapeUrl("https://twitter.com/user/statuses/42", { lookup, request });
+    expect(data?.excerpt).toBe("原帖子");
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([wechat, xhs, "https://xhslink.cn/o/abc"])("其他平台文章跳到 X 时不误收新帖 %s", async (link) => {
+    const request = vi.fn<HttpRequester>(async ({ url }) => url.href === link
+      ? { status: 302, headers: { location: tweet }, body: "" }
+      : response('<article><div data-testid="tweetText">其他帖子</div></article>'));
+    expect((await scrapeUrl(link, { lookup, request })).error?.code).toBe("PARSE_FAILED");
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   it("优先匹配时间戳，保留换行和表情；引用中的图片不混入，同图不同尺寸只收一张", async () => {
     const reply = '<article><a href="/user/status/42">引用</a><a href="/other/status/7"><time>12</time></a>' +
       '<div data-testid="tweetText">回复</div></article>';

@@ -8,7 +8,7 @@ import {
   safeFetchHtml,
   type HttpRequester,
 } from "./safe-fetch";
-import { fetchXPost, isXPost, parseXPage } from "./x-post";
+import { fetchXPost, parseXPage, xPostId } from "./x-post";
 import { wechatPictureUrls, xhsDetailMap } from "./social-state";
 import { readingPlatform } from "@/lib/reading/platform";
 import { PUBLIC_PREVIEW_MARKER } from "@/lib/reading/source";
@@ -67,7 +67,7 @@ export async function scrapeUrl(
     html = result.html;
     finalUrl = result.finalUrl;
   } catch (error) {
-    if (error instanceof SafeFetchError && error.code === "HTTP_ERROR" && isXPost(new URL(url))) {
+    if (error instanceof SafeFetchError && error.code === "HTTP_ERROR" && xPostId(new URL(url))) {
       const post = await fetchXPost(new URL(url), { ...options, userAgent, timeout: end - Date.now() });
       if (post) return finishArticle(post, new URL(url));
     }
@@ -84,12 +84,26 @@ export async function scrapeUrl(
   }
 
   try {
-    const $ = cheerio.load(html);
     const original = new URL(url);
-    if (isXPost(original) || isXPost(finalUrl)) {
-      const postUrl = isXPost(original) ? original : finalUrl;
-      const page = isXPost(finalUrl) && finalUrl.pathname.split(/\/statuses?\//i)[1]?.split("/")[0] ===
-        postUrl.pathname.split(/\/statuses?\//i)[1]?.split("/")[0] ? parseXPage($, finalUrl) : null;
+    // 已知原文平台或条目编号时，失效跳转不能把其它文章的内容存到原链接下。
+    const platform = readingPlatform(original.hostname);
+    if (platform === "wechat" && readingPlatform(finalUrl.hostname) !== platform) {
+      return unavailable("微信公众号未返回原文，可能需要在微信内验证");
+    }
+    if (platform === "xiaohongshu") {
+      const noteId = xiaohongshuNoteId(original);
+      if (readingPlatform(finalUrl.hostname) !== platform || (noteId && noteId !== xiaohongshuNoteId(finalUrl))) {
+        return unavailable("小红书笔记当前不可访问");
+      }
+    }
+    const $ = cheerio.load(html);
+    const requestedPost = xPostId(original);
+    const finalPost = xPostId(finalUrl);
+    if (requestedPost || finalPost) {
+      const postUrl = requestedPost ? original : finalUrl;
+      const samePost = finalPost && (!requestedPost || requestedPost === finalPost) &&
+        !declaresDifferentItem($, finalUrl, finalPost, xPostId);
+      const page = samePost ? parseXPage($, finalUrl) : null;
       const data = page && !page.previewOnly ? page :
         await fetchXPost(postUrl, { ...options, userAgent, timeout: end - Date.now() }) ?? page;
       if (!data) return unavailable("X 暂未提供这条推文的公开内容");
@@ -100,12 +114,6 @@ export async function scrapeUrl(
       }
       return finishArticle(data, postUrl);
     }
-    if (readingPlatform(original.hostname) === "xiaohongshu" && readingPlatform(finalUrl.hostname) !== "xiaohongshu") {
-      return unavailable("小红书笔记当前不可访问");
-    }
-    if (original.hostname === "mp.weixin.qq.com" && finalUrl.hostname !== original.hostname) {
-      return unavailable("微信公众号未返回原文，可能需要在微信内验证");
-    }
     return finishArticle(parseHtml(html, finalUrl, $), finalUrl);
   } catch {
     return unavailable("无法解析页面内容");
@@ -114,6 +122,21 @@ export async function scrapeUrl(
 
 function unavailable(message: string): { error: ScrapeError } {
   return { error: { code: "PARSE_FAILED", message } };
+}
+
+/** 页面未跳转也可能只返回推荐内容。只在明确提供了同平台的另一条编号时排除。 */
+function declaresDifferentItem(
+  $: cheerio.CheerioAPI, url: URL, expected: string, identify: (candidate: URL) => string | null | undefined,
+) {
+  for (const el of $('head link[rel~="canonical"][href], head meta[property="og:url"][content]').toArray()) {
+    const value = $(el).attr(el.name === "link" ? "href" : "content");
+    if (!value) continue;
+    try {
+      const id = identify(new URL(value, url));
+      if (id && id !== expected) return true;
+    } catch { /* 无效的元数据不能用于判断条目归属 */ }
+  }
+  return false;
 }
 
 function finishArticle(result: ScrapeResult, url: URL): { data: ScrapeResult } | { error: ScrapeError } {
@@ -523,18 +546,19 @@ function extractYoutubeId(url: URL): string | null {
   );
 }
 
+function xiaohongshuNoteId(url: URL): string | undefined {
+  if (!isXiaohongshuHostname(url.hostname)) return undefined;
+  return url.pathname.match(/\/(?:explore|discovery\/item|user\/profile\/[^/]+)\/([^/?]+)/i)?.[1];
+}
+
 function parseXiaohongshu(
   html: string,
   $: cheerio.CheerioAPI,
   url: URL
 ): ScrapeResult | null {
-  if (!isXiaohongshuHostname(url.hostname)) return null;
-
-  if (/^\/(?:404|explore|login|website-login|error|captcha)\/?$/i.test(url.pathname)) return null;
+  const noteId = xiaohongshuNoteId(url);
+  if (!noteId || declaresDifferentItem($, url, noteId, xiaohongshuNoteId)) return null;
   const state = xhsDetailMap(html);
-  const noteId =
-    url.pathname.match(/\/(?:explore|discovery\/item|user\/profile\/[^/]+)\/([^/?]+)/i)?.[1] || "";
-  if (!noteId) return null;
   const note = findXiaohongshuNote(state, noteId);
   if (!note) return parseXiaohongshuMeta($, url, noteId);
 
