@@ -44,8 +44,9 @@ export function useNoteGroups(enabled = true) {
   const reload = useCallback(async () => {
     const current = ++readId.current;
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user;
     if (!user || current !== readId.current) return;
     setUserId(user.id);
     let result: NoteGroupsState | null = null;

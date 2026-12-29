@@ -5,7 +5,7 @@ import { prefetchAiAvailability } from "@/hooks/use-ai-availability";
 import "katex/dist/katex.min.css";
 import { useEditor, EditorContent, BubbleMenu, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import UniqueID from "@tiptap/extension-unique-id";
+import { seedEditorContent, upgradedInitialIds } from "./initial-block-ids";
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCursor from "@tiptap/extension-collaboration-cursor";
 import type { HocuspocusProvider } from "@hocuspocus/provider";
@@ -83,7 +83,7 @@ import { showPrompt } from "@/components/ui/prompt-dialog";
 import { cn } from "@/lib/utils";
 import { buildEditorExtensions } from "./editor-extensions";
 import { useEditorUpload } from "./use-editor-upload";
-import { BLOCK_ID_TYPES, findBlockById, isSameNodeSnapshot, moveBlockTransaction, nodeText, replaceAt } from "./block-utils";
+import { findBlockById, moveBlockTransaction, nodeText, replaceAt } from "./block-utils";
 import { BlockCommandMenu } from "./block-command-menu";
 import { BlockActionMenu, type EditorSkillAction } from "./block-action-menu";
 import { EditorDialogs } from "./editor-dialogs";
@@ -332,7 +332,6 @@ export function TipTapEditor({
   onFocusTitleRef.current = onFocusTitle;
   const onEditorReadyRef = useRef(onEditorReady);
   onEditorReadyRef.current = onEditorReady;
-  const initialContentRef = useRef(content);
   const onUpdateRef = useRef(onUpdate);
   onUpdateRef.current = onUpdate;
   const internalLinkStatesRef = useRef(internalLinkStates);
@@ -377,7 +376,10 @@ export function TipTapEditor({
   const pluginContexts = usePluginStore((state) => state.contexts);
 
   // 声明须在 useEditor 之前：播种锁参与 attributes 的 aria-readonly 渲染快照
-  const [collabSeedBlocked, setCollabSeedBlocked] = useState(false);
+  // 首帧就锁住等待播种的房间，避免先短暂放开输入再由 effect 收回。
+  const [collabSeedBlocked, setCollabSeedBlocked] = useState(() =>
+    !!collab?.seedContent && collab.provider.document.getXmlFragment("default").length === 0
+  );
 
   // R09：扩展装配抽离至 editor-extensions.ts；依赖保持 [collab, disableTaskItemToggle]，
   // 数组引用稳定，不会重建编辑器
@@ -413,14 +415,15 @@ export function TipTapEditor({
     content: collab ? null : content,
     immediatelyRender: false,
     onUpdate: ({ editor, transaction }) => {
-      // 仅用于强制 NodeView 刷新的无内容变化事务，不触发上层 onUpdate/自动保存
-      if (transaction.getMeta("breadcrumb:storage-refresh")) return;
+      // setEditable 也会 emit update 让 NodeView 感知权限，但不能把它当输入保存空文档。
+      if (!transaction.docChanged || transaction.getMeta("breadcrumb:storage-refresh")) return;
       // 来源分类抽为纯函数（B05）：y-sync 协作事务（远端协作者的变更推入）=
       // remote-sync，不进 Undo、不生成 task mutation、不标脏（ADR 0003）
       const source = resolveTransactionSource(transaction);
+      if (source === "user" && !editor.isEditable) return;
       onUpdateRef.current(editor.getJSON(), source);
     },
-    editable,
+    editable: editable && !collabSeedBlocked,
     editorProps: {
       attributes: {
         // 正文 16px（sm 以下 prose-sm）：与阅读页 17px/1.8 有意区分——编辑态需要操作密度
@@ -428,6 +431,22 @@ export function TipTapEditor({
         // aria-readonly 渲染快照：editor 创建（含协作重建）瞬间的初值；切换由
         // 下方 setEditable effect 内的 syncEditorAriaReadonly 保证任意时刻一致
         ...editorTextboxAria(editable && !collabSeedBlocked),
+      },
+      // 原生 selectionchange 晚于鼠标松开。若这时收到他人的光标装饰，视图会用旧选区
+      // 重绘，导致点击首段后仍在末段输入。单击普通正文时先同步落点，其余交互交回插件。
+      handleClick: (view, pos, event) => {
+        if (!collab || !view.editable || view.composing || !view.hasFocus() ||
+            event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey ||
+            !(event.target instanceof Element) ||
+            !event.target.closest("p,h1,h2,h3,h4,h5,h6") ||
+            event.target.closest('a,button,input,[contenteditable="false"]')) return false;
+        const { state } = view;
+        if (!state.doc.resolve(pos).parent.isTextblock) return false;
+        const selection = TextSelection.create(state.doc, pos);
+        if (!selection.eq(state.selection)) {
+          view.dispatch(state.tr.setSelection(selection).setMeta("pointer", true));
+        }
+        return false;
       },
       // B04：键盘分派共用菜单的块动作，实时读取编辑器与弹层状态，不重建 editor。
       handleKeyDown: (view, event) => {
@@ -496,17 +515,19 @@ export function TipTapEditor({
   useEffect(() => {
     if (!collab || !editor) return;
     const provider = collab.provider;
+    const fragment = provider.document.getXmlFragment("default");
     const controller = createCollabSeedController({
       editor: {
         get isEmpty() {
-          return editor.isEmpty;
+          return fragment.length === 0;
         },
         get isDestroyed() {
           return editor.isDestroyed;
         },
-        setContent: (content, emitUpdate) => {
-          // 第二参 false = 不产生 onUpdate（不标脏、不触发保存）
-          editor.commands.setContent(content as never, emitUpdate);
+        setContent: (snapshot) => {
+          const assignedIds = seedEditorContent(editor, snapshot);
+          // 只有获得租约、且确实补了 ID 的客户端才保存迁移；已有编号的快照无需重写。
+          if (assignedIds) onUpdateRef.current(editor.getJSON(), "hydrate");
         },
         onUpdate: (fn) => {
           editor.on("update", fn);
@@ -574,68 +595,14 @@ export function TipTapEditor({
     editor.view.dispatch(editor.state.tr.setMeta("breadcrumb:storage-refresh", true));
   }, [editor, noteId, noteTitle, noteTree]);
 
-  // UniqueID 负责后续事务；历史 JSON 初始化时不会产生事务，因此这里主动补齐并保存。
-  // 协作模式必须等首次同步后再补：同步前文档为空，此刻补齐会把空文档经
-  // onUpdate('hydrate') 上抛，随后的快照保存会把房间/DB 内容清掉。
+  // 普通文档在创建视图前已补齐 ID。仅对可编辑实例提交一次初始化升级。
+  // 协作播种在 grant 内处理，其他客户端不得把刚同步的远端内容作为本地迁移再次落库。
+  const hydratedEditor = useRef<Editor | null>(null);
   useEffect(() => {
-    if (!editor) return;
-    let seedWaitRetries = 0;
-    let seedWaitTimer: ReturnType<typeof setTimeout> | null = null;
-    const runBackfill = () => {
-      if (editor.isDestroyed) return;
-      // 协作模式下文档为空：先等播种租约流程把 DB 内容写入房间（setContent
-      // 整体替换文档，先补 id 是给空文档发更新，白白广播空状态，还会让服务端
-      // onChange 把播种阶段标记结束 → 租约 deny → 真内容永远无法播种，空 ydoc
-      // 落库还会借新鲜度规则遮蔽 notes.content）。seedContent 是页面异步 DB 加载
-      // 的产物，可能晚于 WS synced 就绪：null 只说明「还没加载完」，不代表不会
-      // 播种——同样必须等待，不能落到空文档回填。
-      if (collab && editor.isEmpty && seedWaitRetries < 8) {
-        seedWaitRetries += 1;
-        seedWaitTimer = setTimeout(runBackfill, 1000);
-        return;
-      }
-      // 协作等待封顶后仍为空 = 播种失败/被拒：空文档既不能写进房间（更新会
-      // 把播种阶段标记结束），更不能上抛 hydrate 保存——保存链会把空文档写回
-      // notes.content，反向覆盖真实内容（A04 实测的丢数据路径）。用户开始输入
-      // 后新块由 appendTransaction 自动补 id，无需在此兜底；非协作维持旧行为。
-      if (collab && editor.isEmpty) return;
-      let transaction = editor.state.tr;
-      editor.state.doc.descendants((node, pos) => {
-        if (BLOCK_ID_TYPES.includes(node.type.name) && !node.attrs.id) {
-          const id = typeof crypto.randomUUID === "function"
-            ? crypto.randomUUID()
-            : `block-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-          transaction = transaction.setNodeMarkup(pos, undefined, { ...node.attrs, id });
-        }
-      });
-      if (transaction.docChanged) {
-        // 系统操作（补 block id）：打 hydrate meta，使 onUpdate 读到非 user 来源，
-        // 不激活 legacy / 不进 Undo（见 docs/g0-protocol.md §4）
-        transaction = transaction.setMeta("transactionSource", "hydrate");
-        editor.view.dispatch(transaction);
-        onUpdateRef.current(editor.getJSON(), "hydrate");
-        return;
-      }
-      const upgraded = editor.getJSON();
-      if (!isSameNodeSnapshot(upgraded, initialContentRef.current)) {
-        onUpdateRef.current(upgraded, "hydrate");
-      }
-    };
-    if (!collab) {
-      runBackfill();
-      return;
-    }
-    const provider = collab.provider;
-    if (provider.isSynced) {
-      runBackfill();
-    } else {
-      provider.on("synced", runBackfill);
-    }
-    return () => {
-      provider.off("synced", runBackfill);
-      if (seedWaitTimer) clearTimeout(seedWaitTimer);
-    };
-  }, [editor, collab]);
+    if (!editor || editor.isDestroyed || collab || !editable || hydratedEditor.current === editor) return;
+    hydratedEditor.current = editor;
+    if (upgradedInitialIds(editor)) onUpdateRef.current(editor.getJSON(), "hydrate");
+  }, [editor, collab, editable]);
 
   // R09：上传与插入抽离至 use-editor-upload（含编辑器销毁守卫：切页/关页后不再插入）
   const { insertImage, uploadImage, insertFiles, insertFilesRef, uploadAttachment, addImageUrl } =

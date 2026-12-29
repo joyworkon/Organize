@@ -88,18 +88,21 @@ const { instances, providerCtor, MockProvider } = vi.hoisted(() => {
 vi.mock("@hocuspocus/provider", () => ({
   HocuspocusProvider: MockProvider,
 }));
+const presence = vi.hoisted(() => ({
+  notify: () => {},
+  states: new Map<number, { user: { name: string; color: string }; cursor: number }>(),
+}));
 vi.mock("y-protocols/awareness", () => ({
   Awareness: class {
     clientID = 1;
-    on() {}
+    on(event: string, handler: () => void) {
+      if (event === "change") presence.notify = handler;
+    }
     getStates() {
-      return new Map();
+      return presence.states;
     }
     setLocalStateField() {}
   },
-}));
-vi.mock("yjs", () => ({
-  Doc: class {},
 }));
 
 const getSession: Mock = vi.fn();
@@ -155,6 +158,7 @@ async function settle() {
 describe("useNoteCollab 会话与 token（072 + A05）", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    presence.states.clear();
     providerCtor.mockClear();
     instances.length = 0;
     authStateHandlers.length = 0;
@@ -198,6 +202,41 @@ describe("useNoteCollab 会话与 token（072 + A05）", () => {
     await expect(opts.token()).resolves.toBe("jwt-1");
     getSession.mockResolvedValue({ data: { session: { access_token: "jwt-2" } } });
     await expect(opts.token()).resolves.toBe("jwt-2");
+  });
+
+  it("光标变化不重绘整个页面，加入、改名、离开才刷新出席栏", async () => {
+    const { out, unmount } = renderHook({ noteId: NOTE_ID, enabled: true, displayName: "甲" });
+    await settle();
+    const move = (cursor: number, name = "乙") => {
+      presence.states.set(2, { user: { name, color: "blue" }, cursor });
+      act(() => presence.notify());
+    };
+    move(1);
+    expect(out.current?.peers).toEqual([{ clientId: 2, user: { name: "乙", color: "blue" } }]);
+    const before = out.current;
+    for (let i = 2; i < 22; i++) move(i);
+    expect(out.current).toBe(before);
+    move(22, "丙");
+    expect(out.current?.peers[0].user.name).toBe("丙");
+    presence.states.clear();
+    act(() => presence.notify());
+    expect(out.current?.peers).toEqual([]);
+    unmount();
+  });
+
+  it("查询会话已超时降级，迟到的成功结果也不能再创建连接", async () => {
+    let finish!: () => void;
+    getSession.mockReturnValueOnce(new Promise((resolve) => {
+      finish = () => resolve({ data: { session: { access_token: "late" } } });
+    }));
+    const { out, unmount } = renderHook({ noteId: NOTE_ID, enabled: true, displayName: "甲" });
+    act(() => vi.advanceTimersByTime(10_001));
+    expect(out.current?.status).toBe("error");
+    finish();
+    await settle();
+    expect(providerCtor).not.toHaveBeenCalled();
+    expect(out.current?.provider).toBeNull();
+    unmount();
   });
 
   it("禁用时不连接", () => {

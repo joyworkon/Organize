@@ -267,12 +267,14 @@ function NoteEditorContent({ noteId, invalidateRef }: {
   // content state 覆盖成空文档，不能用作空房间播种源）
   const [seedContent, setSeedContent] = useState<Record<string, unknown> | null>(null);
   const cursor = useMemo(() => ({ name: "用户", color: collab.selfColor }), [collab.selfColor]);
+  // 只读成员无法播种。空房间先展示 DB 快照，等编辑者写入首份内容再接管实时视图。
+  const canSeed = (noteRole === "editor" || noteRole === "owner") && !collab.readOnly;
+  const liveProvider = canSeed || collab.hasRoomContent ? collab.provider : null;
   const editorCollab = useMemo(
-    () =>
-      collab.provider
-        ? { provider: collab.provider, user: cursor, seedContent }
-        : null,
-    [collab.provider, cursor, seedContent]
+    () => liveProvider
+      ? { provider: liveProvider, user: cursor, seedContent: canSeed ? seedContent : null }
+      : null,
+    [liveProvider, cursor, seedContent, canSeed]
   );
   const collabConnectedRef = useRef(false);
   useEffect(() => {
@@ -281,7 +283,8 @@ function NoteEditorContent({ noteId, invalidateRef }: {
   // 会话定形门控（A05 设计 §3.4 D4/D6）：协作配置时，首次同步未完成（或已降级）
   // 前不得放行编辑与草稿恢复——此窗口输入会随编辑器实例重建丢失，恢复草稿会把
   // 本地内容插进未同步的空 ydoc 造成翻倍。降级后单向回本地乐观锁链。
-  const collabResolved = !collabConfigured || collab.resolved;
+  const waitingForSeed = !!(liveProvider && canSeed && seedContent && !collab.hasRoomContent);
+  const collabResolved = !collabConfigured || (collab.resolved && !waitingForSeed);
   // 资料只影响光标昵称。使用本地会话，与建立协作连接时的身份保持一致。
   useEffect(() => {
     if (!collabConfigured) return;
@@ -358,7 +361,7 @@ function NoteEditorContent({ noteId, invalidateRef }: {
     noteId,
     accountId,
     draftRef,
-    getRole: () => noteRoleRef.current,
+    getRole: () => collab.readOnly ? "viewer" : noteRoleRef.current,
     isCollabActive: () => collabConnectedRef.current,
     isOnline: () => isOnline(),
     isTaskNoteLinkEnabled,
@@ -376,7 +379,7 @@ function NoteEditorContent({ noteId, invalidateRef }: {
     onSaved: (info) => appEvents.emit("note:saved", info),
   });
   // R08.5：角色能力集中派生（真实权限收口仍在保存 RPC / RLS）
-  const capabilities = deriveNotePageCapabilities(noteRole);
+  const capabilities = deriveNotePageCapabilities(collab.readOnly ? "viewer" : noteRole);
   // 统一派生的保存 UI 状态（旧名保留为派生常量，页面 JSX 无需改写）
   const saving = sessionUi?.phase === "saving";
   const saveError = sessionUi?.saveError ?? "";
@@ -402,13 +405,12 @@ function NoteEditorContent({ noteId, invalidateRef }: {
   }, [collabConfigured, collab.status, showToast]);
 
   const treeReadId = useRef(0);
-  const loadNoteTree = useCallback(async () => {
+  const loadNoteTree = useCallback(async (event?: Event) => {
     const currentRead = ++treeReadId.current;
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
-    const { data, error } = await readNoteTree(supabase, user.id);
+    // 页面已读取当前会话。树只取该账号的元数据，实际可见性仍由 RLS 控制。
+    const userId = userIdRef.current;
+    if (!userId) return;
+    const { data, error } = await readNoteTree(supabase, userId, event);
     if (treeReadId.current !== currentRead) return;
     // 失败不吞成 null：保留上次成功快照（allNotesRef 读取，避免闭包旧值），
     // 错误交给 NoteChildPages 展示 + 重试，丢弃判定同时把 hasChildren 视为「不确定 → 保留」
@@ -448,6 +450,16 @@ function NoteEditorContent({ noteId, invalidateRef }: {
       setNoteRoleUnverified(result.unverified);
     });
   }, [noteId, resolveCollabRole]);
+
+  // 只读成员被授予编辑权限时，原页面的 resource_role 仍是 viewer。先向数据库
+  // 核对新角色再开放输入，保留当前文档和光标，避免要求协作者刷新整页。
+  const wasReadOnly = useRef(false);
+  useEffect(() => {
+    if (wasReadOnly.current && !collab.readOnly && collab.provider && collab.synced) {
+      retryLoadNoteRole();
+    }
+    wasReadOnly.current = collab.readOnly;
+  }, [collab.provider, collab.readOnly, collab.synced, retryLoadNoteRole]);
 
   // 加载笔记
   useEffect(() => {
@@ -647,30 +659,37 @@ function NoteEditorContent({ noteId, invalidateRef }: {
   }, [online, loadFailure]);
 
   useEffect(() => {
-    const reload = () => void loadNoteTree();
+    const reload = (event: Event) => void loadNoteTree(event);
     window.addEventListener("organize:notes-changed", reload);
     return () => window.removeEventListener("organize:notes-changed", reload);
   }, [loadNoteTree]);
 
+  // 本地按键和 Yjs 远端输入都会产生新文档。仅依赖去重后的目标集合，不按全文重发 RPC。
+  const linkTargets = useMemo(() => {
+    const links = extractLinksFromContent(content);
+    const notes = links.filter((link) => link.type === "note").map((link) => link.url).sort();
+    const articles = links.filter((link) => link.type === "reading").map((link) => link.url).sort();
+    return notes.length || articles.length
+      ? JSON.stringify({ p_note_ids: notes, p_reading_item_ids: articles })
+      : null;
+  }, [content]);
+
   useEffect(() => {
     let active = true;
-    const links = extractLinksFromContent(content);
-    const noteIds = links.filter((link) => link.type === "note").map((link) => link.url);
-    const readingIds = links.filter((link) => link.type === "reading").map((link) => link.url);
-    if (noteIds.length === 0 && readingIds.length === 0) {
-      contentLinkStatesRef.current = {};
-      setContentLinkStates(contentLinkStatesRef.current);
+    if (!linkTargets) {
+      if (Object.keys(contentLinkStatesRef.current).length > 0) {
+        contentLinkStatesRef.current = {};
+        setContentLinkStates(contentLinkStatesRef.current);
+      }
       setContentLinkStatesLoadError(null);
-      return () => {
-        active = false;
-      };
+      return;
     }
 
+    // 切回本页时重新核对目标是否已移入垃圾箱或恢复。
+    const refresh = () => setContentLinkStatesLoadAttempt((attempt) => attempt + 1);
+    window.addEventListener("focus", refresh);
     void supabase
-      .rpc("get_note_content_link_states", {
-        p_note_ids: noteIds,
-        p_reading_item_ids: readingIds,
-      })
+      .rpc("get_note_content_link_states", JSON.parse(linkTargets))
       .then(({ data, error }) => {
         if (!active) return;
         const plan = nextContentLinkStatesAfterLoad<InternalLinkStateRow>(
@@ -695,8 +714,9 @@ function NoteEditorContent({ noteId, invalidateRef }: {
 
     return () => {
       active = false;
+      window.removeEventListener("focus", refresh);
     };
-  }, [content, supabase, contentLinkStatesLoadAttempt]);
+  }, [linkTargets, supabase, contentLinkStatesLoadAttempt]);
 
   // G2 反向同步（任务→笔记）：R08 抽离至 useLinkedTaskSync——
   // 无引用笔记不产生 3 秒轮询；不可见暂停、聚焦/可见立即同步、请求不重叠
@@ -990,7 +1010,11 @@ function NoteEditorContent({ noteId, invalidateRef }: {
     const editor = editorRef.current;
     if (id === "blank") {
       setStarterDismissed(true);
-      if (editor && !editor.isDestroyed) editor.commands.focus("start");
+      if (editor && !editor.isDestroyed && editor.isEditable) {
+        // TipTap 的 focus 等到下一帧才聚焦。面板移除后立即输入时，首个字符会落入标题。
+        editor.commands.focus("start");
+        editor.view.focus();
+      }
       return;
     }
     if (!editor || editor.isDestroyed || !editor.isEditable) return;
@@ -1473,7 +1497,8 @@ function NoteEditorContent({ noteId, invalidateRef }: {
 
   const handleContentUpdate = (newContent: Record<string, unknown>, source: TransactionSource) => {
     setContent(newContent);
-    if (recoveryDraft || !capabilities.canEdit) return;
+    // 只读期间同步到的正文也需更新内存快照，防止升级为 editor 后仅改标题却写回过时正文。
+    if (recoveryDraft || (!capabilities.canEdit && source !== "remote-sync")) return;
     // 来源与标脏/排空判定内聚在保存会话：remote-sync 不标脏不排队（CRDT 收敛语义）
     saveSession?.setContent(newContent, source);
     if (source !== "remote-sync") {
@@ -1718,10 +1743,10 @@ function NoteEditorContent({ noteId, invalidateRef }: {
           // 纯属性无行为影响，产品逻辑不读它
           !collabConfigured
             ? "off"
-            : collab.synced
-              ? "ready"
-              : collab.status === "error"
-                ? "degraded"
+            : collab.status === "error"
+              ? "degraded"
+              : collab.synced && !waitingForSeed
+                ? "ready"
                 : "pending"
         }
       >

@@ -95,6 +95,7 @@ test("starter panel: blank option dismisses and focuses the editor", async ({ pa
   // 直接书写：焦点已在正文
   await page.keyboard.insertText("直接写的内容");
   await expect(editor).toContainText("直接写的内容");
+  await expect(page.locator("textarea.note-title")).toHaveValue("");
 });
 
 test("starter panel: viewer does not see it", async ({ page }) => {

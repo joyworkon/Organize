@@ -2,7 +2,10 @@
   "name": "organize",
   "private": true,
   "scripts": {
-    "dev": "turbo dev",
+    "local": "node apps/web/scripts/local-web.mjs",
+    "local:collab": "node apps/web/scripts/local-web.mjs --collab",
+    "dev": "pnpm --filter @organize/web dev",
+    "dev:collab": "node apps/web/scripts/local-web.mjs --dev --collab",
     "build": "turbo build",
     "lint": "turbo lint",
     "test": "turbo test",

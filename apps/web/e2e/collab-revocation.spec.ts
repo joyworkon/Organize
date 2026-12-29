@@ -144,8 +144,64 @@ test.describe.serial("A05 存量连接撤权（真实后端）", () => {
       return !!el && (el.classList?.contains("ProseMirror") || !!el.closest?.(".ProseMirror"));
     });
     if (!focused) throw new Error("click never focused the editor; typing would be lost");
+    await page.keyboard.press("End");
     await page.keyboard.type(text);
   }
+
+  test("仅查看成员先打开空房间可以读原文，编辑者随后进入可立即播种并实时同步", async ({ browser }) => {
+    const ctxA = await browser.newContext();
+    const ctxB = await browser.newContext();
+    const pageA = await ctxA.newPage();
+    const pageB = await ctxB.newPage();
+    try {
+      await rest("DELETE", `note_ydocs?note_id=eq.${seed.revocationNoteId}`);
+      await rest("PATCH", `resource_acl?workspace_id=eq.${WORKSPACE_ID}&resource_id=eq.${seed.revocationNoteId}`,
+        { access_role: "viewer" });
+      await login(pageB, seed.userB.email, seed.userB.password);
+      await openNote(pageB);
+      await expect(pageB.locator(".ProseMirror")).not.toBeEditable();
+      await expect(pageB.locator(".ProseMirror")).toContainText("原始快照");
+      await login(pageA, seed.userA.email, seed.userA.password);
+      await openNote(pageA);
+      await expect(pageA.locator(".ProseMirror")).toContainText("原始快照");
+      await typeInFirstParagraph(pageA, t("仅查看成员也能收到"));
+      await expect(pageB.locator(".ProseMirror")).toContainText(t("仅查看成员也能收到"));
+      await expect(pageB.locator(".ProseMirror")).not.toBeEditable();
+      // 恢复编辑权限后无需刷新。客户端重新核对 resource_role，保留原房间内容。
+      await rest("PATCH", `resource_acl?workspace_id=eq.${WORKSPACE_ID}&resource_id=eq.${seed.revocationNoteId}`,
+        { access_role: "editor" });
+      await expect(pageB.locator(".ProseMirror")).toBeEditable({ timeout: 12_000 });
+      const newTitle = t("只改标题");
+      const titleSave = pageB.waitForResponse((response) =>
+        response.url().endsWith("/rpc/save_note_with_tasks_v2") &&
+        response.request().method() === "POST" &&
+        response.request().postDataJSON()?.p_title === newTitle
+      );
+      await pageB.locator("textarea.note-title").fill(newTitle);
+      const response = await titleSave;
+      expect(response.ok()).toBe(true);
+      expect((await response.json()).status).toBe("ok");
+      expect(JSON.stringify(response.request().postDataJSON().p_content)).toContain(t("仅查看成员也能收到"));
+      await expect(pageB.locator(".collaboration-cursor__label").first()).toHaveCSS("pointer-events", "none");
+      await typeInFirstParagraph(pageB, t("已获编辑权限"));
+      await expect(pageA.locator(".ProseMirror")).toContainText(t("已获编辑权限"));
+      // A 仍持有初始标题。继续写正文不得把 B 的改名或页面属性覆盖掉。
+      const bodySave = pageA.waitForResponse((r) =>
+        r.url().endsWith("/rpc/save_note_with_tasks_v2") && r.request().method() === "POST" &&
+        JSON.stringify(r.request().postDataJSON().p_content).includes(t("继续写正文"))
+      );
+      await typeInFirstParagraph(pageA, t("继续写正文"));
+      const body = await bodySave;
+      expect((await body.json()).status).toBe("ok");
+      expect(body.request().postDataJSON().p_title).toBeNull();
+      expect(body.request().postDataJSON().p_note_snapshot).toEqual({});
+      await pageA.reload();
+      await expect(pageA.locator("textarea.note-title")).toHaveValue(newTitle);
+    } finally {
+      await Promise.all([ctxA.close(), ctxB.close()]);
+      await restoreAccess();
+    }
+  });
 
   test("editor→viewer 降级：存量连接免重连变只读，撤权后输入不再到达属主", async ({ browser }) => {
     const ctxA = await browser.newContext();
@@ -167,13 +223,10 @@ test.describe.serial("A05 存量连接撤权（真实后端）", () => {
       `resource_acl?workspace_id=eq.${WORKSPACE_ID}&resource_type=eq.note&resource_id=eq.${seed.revocationNoteId}`,
       { access_role: "viewer" }
     );
-    // 等 ≥2 个重验周期（CI 间隔 3s，留余量）
-    await pageB.waitForTimeout(8_000);
-
-    // 降级后：B 本地仍可输入（连接未断、既有内容在），但内容不再到达 A
-    await typeInFirstParagraph(pageB, t("降级后不可达"));
-    await pageA.waitForTimeout(3_000);
-    await expect(pageA.locator(".ProseMirror")).not.toContainText(t("降级后不可达"));
+    // 服务端直接通知已有会话。界面同步变为只读，不再接受最终无法保存的输入。
+    await expect(pageB.locator(".ProseMirror")).not.toBeEditable({ timeout: 12_000 });
+    await typeInFirstParagraph(pageA, t("降级后仍可读"));
+    await expect(pageB.locator(".ProseMirror")).toContainText(t("降级后仍可读"));
     // 连接保持（降级不关闭）：页面不降级、此前内容仍在
     await expect(pageB.locator(".ProseMirror")).toContainText(t("降级前可达"));
     await expect(pageB.getByText("实时协作不可用")).toHaveCount(0);
@@ -225,6 +278,7 @@ test.describe.serial("A05 存量连接撤权（真实后端）", () => {
     // 已有内容保持展示
     await expect(page.locator(".ProseMirror")).toContainText("属主播种内容");
     expect(contentBefore.includes("属主播种内容")).toBe(true);
+    await expect(page.locator(".ProseMirror")).not.toBeEditable();
     await ctx.close();
   });
 });

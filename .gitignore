@@ -6,6 +6,8 @@ node_modules/
 
 # next.js
 .next/
+.next-local/
+.next-local.lock
 out/
 
 # production

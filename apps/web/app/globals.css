@@ -1155,6 +1155,38 @@
 
 /* ------------------------- 编辑器 Notion 风格 ------------------------- */
 
+/* 协作者姓名是光标装饰。默认的块级标签会撑开正文，点到它再输入可能丢失首字。 */
+.organize-editor .collaboration-cursor__caret {
+  position: relative;
+  margin-inline: -1px;
+  border-inline-width: 1px;
+  border-inline-style: solid;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  word-break: normal;
+}
+
+.organize-editor .collaboration-cursor__label {
+  position: absolute;
+  z-index: 1;
+  bottom: 100%;
+  inset-inline-start: -1px;
+  max-width: 10rem;
+  padding: 1px 5px;
+  border-radius: 4px 4px 4px 0;
+  /* 叠加在插件为每位协作者分配的颜色上，保证浅色光标的姓名也能读清。 */
+  background-image: linear-gradient(rgb(0 0 0 / 45%), rgb(0 0 0 / 45%));
+  color: white;
+  font: 500 12px/1.4 var(--font-sans, sans-serif);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* N01：Typography 变量跟随主题 token。
    prose 默认变量是固定浅色灰（正文 #374151），在暗色纸面上对比度仅 1.69:1；
    这里整体重映射到语义 token（hsl(var(--…)) 自带明暗两套值），

@@ -75,7 +75,11 @@ export interface NoteCollab {
   provider: HocuspocusProvider | null;
   /** 同房间其他协作者（不含自己） */
   peers: CollabPeer[];
-  /** 首次同步至少完成过一次（内容可信）。降级后保持 true：已同步的内容仍可用，分享编辑器据此继续 HTTP 保存兜底 */
+  /** 房间已收到正文（包括刻意保留的空段落）。未播种的只读访客先展示 DB 快照。 */
+  hasRoomContent: boolean;
+  /** 握手或重验时服务端限定只读。只收紧页面权限，不能据此提升 DB 角色。 */
+  readOnly: boolean;
+  /** 首次同步至少完成过一次。降级后保持 true，是否仍允许写入另看 provider / readOnly。 */
   synced: boolean;
   connected: boolean;
   status: CollabStatus;
@@ -114,6 +118,8 @@ export function useNoteCollab({
   const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
   const [peers, setPeers] = useState<CollabPeer[]>([]);
   const [synced, setSynced] = useState(false);
+  const [readOnly, setReadOnly] = useState(false);
+  const [hasRoomContent, setHasRoomContent] = useState(false);
   const [connected, setConnected] = useState(false);
   const [status, setStatus] = useState<CollabStatus>(enabled ? "connecting" : "off");
   const [selfColor, setSelfColor] = useState("");
@@ -158,6 +164,7 @@ export function useNoteCollab({
     }
     let cancelled = false;
     let active: HocuspocusProvider | null = null;
+    let stopWatchingRoom: (() => void) | undefined;
     let authRetries = 0;
     let settled = false; // 首次同步完成或降级：门控定时器终结（一次性）
     let dead = false; // 降级/卸载：此后不再任何重试（单向）
@@ -194,8 +201,11 @@ export function useNoteCollab({
       dead = true;
       settled = true;
       clearTimers();
+      stopWatchingRoom?.();
       active?.destroy();
       active = null;
+      awarenessRef.current = null;
+      setPeers([]);
       setProvider(null);
       setStatus("error");
       setConnected(false);
@@ -219,7 +229,7 @@ export function useNoteCollab({
           data: { session },
         } = await supabase.auth.getSession();
         // 无会话（理论上到不了这——middleware 已拦截）：立即降级而非挂等门控
-        if (cancelled) return;
+        if (cancelled || dead) return;
         if (!session?.access_token) {
           degrade();
           return;
@@ -228,7 +238,7 @@ export function useNoteCollab({
         // 本地 Auth 偶发 15s+ 不返回，会把 provider 创建连同页面门控一起挂死）
         myColor = colorFromUserId(session.user?.id ?? "");
       }
-      if (cancelled) return;
+      if (cancelled || dead) return;
 
       const wsUrl = process.env.NEXT_PUBLIC_COLLAB_WS_URL!;
       setSelfColor(myColor);
@@ -251,6 +261,7 @@ export function useNoteCollab({
         document: ydoc,
         awareness,
         onStatus: ({ status: wsStatus }) => {
+          if (cancelled || dead) return;
           setConnected(wsStatus === "connected");
           // 首次同步完成前如实反映握手阶段；降级后不再翻回（单向转换）
           setStatus((prev) =>
@@ -283,14 +294,35 @@ export function useNoteCollab({
           }
         },
       });
-      if (cancelled) {
+      if (cancelled || dead) {
         p.destroy();
         return;
       }
       active = p;
 
+      // synced 也可能只同步到一个尚待播种的空房间。仅观察到第一次实际内容即退订。
+      const fragment = ydoc.getXmlFragment("default");
+      const onContent = () => {
+        if (cancelled || dead || fragment.length === 0) return;
+        setHasRoomContent(true);
+        stopWatchingRoom?.();
+        stopWatchingRoom = undefined;
+      };
+      stopWatchingRoom = () => fragment.unobserve(onContent);
+      fragment.observe(onContent);
+      onContent();
+
+      p.on("stateless", ({ payload }: { payload: string }) => {
+        if (cancelled || dead) return;
+        try {
+          const msg = JSON.parse(payload);
+          if (msg?.t === "access" && typeof msg.readOnly === "boolean") setReadOnly(msg.readOnly);
+        } catch { /* 非权限消息不影响会话 */ }
+      });
       // 重新通过鉴权：清空失败计数与看门狗（瞬时过期自愈后不再带着历史包袱）
       p.on("authenticated", () => {
+        if (cancelled || dead) return;
+        setReadOnly(p.authorizedScope === "readonly");
         authRetries = 0;
         if (authWatchdog) {
           clearTimeout(authWatchdog);
@@ -313,20 +345,30 @@ export function useNoteCollab({
       // 让出席栏在编辑器扩展就绪前也能显示自己
       awareness.setLocalStateField("user", { name: displayNameRef.current, color: myColor });
 
+      // Awareness 也广播选区和光标坐标。光标由编辑器插件实时绘制，页面只订阅头像栏用到的字段。
+      let lastPeers: CollabPeer[] = [];
       const updatePeers = () => {
+        if (cancelled || dead) return;
         const states = awareness.getStates();
         const list: CollabPeer[] = [];
         states.forEach((state, clientId) => {
           if (state.user && clientId !== awareness.clientID) {
-            list.push({ clientId, user: state.user });
+            const { name, color } = state.user;
+            list.push({ clientId, user: { name, color } });
           }
         });
+        if (list.length === lastPeers.length && list.every(({ clientId, user }, i) =>
+          clientId === lastPeers[i].clientId && user.name === lastPeers[i].user.name &&
+          user.color === lastPeers[i].user.color
+        )) return;
+        lastPeers = list;
         setPeers(list);
       };
       awareness.on("change", updatePeers);
       updatePeers();
 
       p.on("synced", () => {
+        if (cancelled || dead) return;
         closeRetries = 0;
         if (settled) return;
         settled = true;
@@ -339,17 +381,20 @@ export function useNoteCollab({
       });
       awarenessRef.current = awareness;
       setProvider(p);
-    })();
+    })().catch(degrade);
 
     return () => {
       cancelled = true;
       settled = true;
       dead = true;
       clearTimers();
+      stopWatchingRoom?.();
       active?.destroy();
       setProvider(null);
       setPeers([]);
       setSynced(false);
+      setReadOnly(false);
+      setHasRoomContent(false);
       setConnected(false);
       awarenessRef.current = null;
     };
@@ -369,6 +414,8 @@ export function useNoteCollab({
   return {
     provider,
     peers,
+    hasRoomContent,
+    readOnly,
     synced,
     connected,
     status,

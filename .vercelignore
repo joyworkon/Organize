@@ -2,6 +2,9 @@
 # 若被上传会在构建期把错误的 NEXT_PUBLIC_* 烧进产物
 .env*
 *.env
+.next-local/
+.next-local.lock
+.tmp-e2e/
 
 # Supabase 本地栈与链接凭据（含 .temp 内的 pooler 连接串）。
 # 必须用前导斜杠锚定根目录：裸写 `supabase` 会按 gitignore 语义

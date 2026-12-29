@@ -85,6 +85,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    // 公开的中文字体按字形分片。每片都经过 getUser 会拖慢首屏，未登录时还会跳回登录页。
+    "/((?!_next/static|_next/image|favicon.ico|fonts/misans/[^/]+\\.woff2$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

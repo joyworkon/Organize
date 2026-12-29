@@ -350,7 +350,8 @@ test.describe.serial("同步块双浏览器可靠性（真实后端）", () => {
       page2.getByRole("heading", { name: "离线暂不可读" }).or(page2.getByRole("heading", { name: "笔记加载失败" }))
     ).toBeVisible({ timeout: 15_000 });
     await expect(page2.locator(".tiptap.organize-editor")).toHaveCount(0);
-    await expect(page2.getByRole("button", { name: "重试", exact: true })).toBeVisible();
+    // 断网时侧栏的协作入口也可重试，这里只验证正文的恢复操作。
+    await expect(page2.getByRole("main").getByRole("button", { name: "重试", exact: true })).toBeVisible();
 
     // 回网重开：远端内容渲染；本地草稿与远端不同 → 恢复对话框弹出（模态）。
     // 选「使用服务器版本」关闭它：本卡验证的是块 pending 的独立收敛（块同步

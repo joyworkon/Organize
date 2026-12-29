@@ -63,6 +63,8 @@ for (const theme of ["light", "dark"]) {
 }
 
 test("day and week drag a range, type title, Enter creates precisely there", async ({ page }) => {
+  // mock 的健身任务取当前时间。固定到中午，避免早上运行时 09:00 命中既有任务。
+  await page.clock.setFixedTime(new Date(2026, 9, 21, 12));
   await openCalendar(page);
   for (const mode of ["日", "周"]) {
     await page.getByRole("button", { name: mode, exact: true }).click();
@@ -132,6 +134,7 @@ test("crowded month +N transfers to anchored creation without losing title focus
 
 
 test("15-minute selection keeps the live title visible without enlarging its range", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 9, 21, 12));
   await openCalendar(page);
   await page.getByRole("button", { name: "日", exact: true }).click();
   const surface = page.locator('[data-time-grid-day]:visible');

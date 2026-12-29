@@ -1,5 +1,17 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // 日常本机版使用独立产物，避免 next dev / CI 构建清掉快速启动缓存。
+  ...(process.env.ORGANIZE_LOCAL_BUILD === "1" ? {
+    distDir: ".next-local",
+    typescript: { tsconfigPath: "tsconfig.local.json" },
+  } : {}),
+  async headers() {
+    // 只有文件名带内容哈希的公共字体可以跨导航和发布版本长期复用。
+    return [{
+      source: "/fonts/misans/:file([a-z]+\\.[0-9a-f]{16}\\.\\d+\\.woff2)",
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+    }];
+  },
   transpilePackages: [
     "@organize/shared",
     "@organize/plugin-sdk",

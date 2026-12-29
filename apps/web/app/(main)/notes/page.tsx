@@ -1,6 +1,6 @@
 "use client";
 
-import { collectNoteRows, readNoteTree } from "@/lib/notes/checked-pages";
+import { collectNoteRows } from "@/lib/notes/checked-pages";
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -93,7 +93,6 @@ import {
   type SortField,
   type SortOrder,
 } from "./page-utils";
-import { nextNoteTreeAfterLoad } from "@/lib/notes/note-tree-load";
 import { favoriteIdsAfterLoad, favoriteIdsAfterToggle } from "@/lib/notes/favorites-state";
 
 export default function NotesPage() {
@@ -120,8 +119,6 @@ function NotesList({ session }: { session: ListSession | null }) {
   const [importOpen, setImportOpen] = useState(false);
   const [mdImportOpen, setMdImportOpen] = useState(false);
   const [allNotes, setAllNotes] = useState<NoteTreeItem[]>([]);
-  /** 笔记树加载失败：移动对话框据此提示候选可能不完整并提供重试，不冒充「没有别的页面」 */
-  const [allNotesLoadError, setAllNotesLoadError] = useState<string | null>(null);
   const [moveDialogNoteId, setMoveDialogNoteId] = useState<string | null>(null);
 
   const selection = useSelection<NoteWithTags>();
@@ -208,6 +205,10 @@ function NotesList({ session }: { session: ListSession | null }) {
       if (reqIdRef.current !== myReqId) return;
       const serverIds = new Set(data.map((note) => note.id));
       const pending = pendingCreatesAsNotes(user.id).filter((note) => !serverIds.has(note.id));
+      // 摘要分页已核对全量，移动候选复用本次服务端快照，排除尚未落库的离线创建项。
+      setAllNotes(data.map(({ id, title, icon, parent_note_id, updated_at, is_pinned }) => ({
+        id, title, icon: icon ?? null, parent_note_id: parent_note_id ?? null, updated_at, is_pinned,
+      })));
       setNotes([...pending, ...data]);
       setLoadError(null);
       setLoading(false);
@@ -272,41 +273,11 @@ function NotesList({ session }: { session: ListSession | null }) {
     void fetchNotes();
   }, [fetchNotes]);
 
-  /** 笔记树上次成功快照：loadAllNotes 读它避免闭包旧值（详情页 allNotesRef 同款做法） */
-  const allNotesRef = useRef<NoteTreeItem[]>([]);
   useEffect(() => {
-    allNotesRef.current = allNotes;
-  }, [allNotes]);
-
-  const treeReadId = useRef(0);
-  const loadAllNotes = useCallback(async () => {
-    const currentRead = ++treeReadId.current;
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
-    const { data, error } = await readNoteTree(supabase, user.id);
-    if (treeReadId.current !== currentRead) return;
-    // 失败不吞成空数组：保留上次成功快照，错误交给 NoteMoveDialog 展示 + 重试，
-    // 否则候选列表被清空，像是「没有别的页面」
-    const plan = nextNoteTreeAfterLoad({ previous: allNotesRef.current, data, error });
-    setAllNotes(plan.notes);
-    // 列表页语境是「笔记树加载失败」；helper 默认文案「子页面加载失败」是详情页语境
-    setAllNotesLoadError(plan.loadError ? "笔记树加载失败" : null);
-  }, [supabase]);
-
-  useEffect(() => {
-    void loadAllNotes();
-  }, [loadAllNotes]);
-
-  useEffect(() => {
-    const reload = () => {
-      void loadAllNotes();
-      void fetchNotes();
-    };
+    const reload = () => void fetchNotes();
     window.addEventListener("organize:notes-changed", reload);
     return () => window.removeEventListener("organize:notes-changed", reload);
-  }, [loadAllNotes, fetchNotes]);
+  }, [fetchNotes]);
 
   const exitSelection = useCallback(() => {
     clear();
@@ -1132,8 +1103,8 @@ function NotesList({ session }: { session: ListSession | null }) {
           noteTitle={moveTargetNote.title || "无标题笔记"}
           currentParentId={moveTargetNote.parent_note_id ?? null}
           notes={allNotes}
-          loadError={allNotesLoadError}
-          onRetry={() => void loadAllNotes()}
+          loadError={listError ? "笔记树加载失败" : null}
+          onRetry={() => void fetchNotes()}
           onConfirm={(parentId) =>
             handleConfirmMove(
               moveTargetNote.id,

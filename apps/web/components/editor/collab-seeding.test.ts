@@ -148,30 +148,62 @@ describe("createCollabSeedController", () => {
     expect(h.ed.setContentCalls).toHaveLength(1);
   });
 
-  it("seed-wait：2.5s 重问，至多 3 次后封顶（首问 + 3 次重问 = 4 次）", () => {
+  it("对方领租约后掉线：合并重复 wait，并能在服务端 8 秒租约过期后接手", () => {
     vi.useFakeTimers();
     try {
       const h = createHarness(SEED, true);
-      h.pv.receive({ t: "seed-wait" });
-      h.pv.receive({ t: "seed-wait" });
-      h.pv.receive({ t: "seed-wait" });
-      // 封顶后多余的 wait 不再安排重试
-      h.pv.receive({ t: "seed-wait" });
-      h.pv.receive({ t: "seed-wait" });
-      vi.advanceTimersByTime(2_500 * 5);
-      expect(h.pv.sentPayloads).toHaveLength(4);
-      expect(h.pv.sentPayloads.every((p) => p === JSON.stringify({ t: "seed-req" }))).toBe(true);
+      for (let count = 1; count <= 4; count++) {
+        h.pv.receive({ t: "seed-wait" });
+        h.pv.receive({ t: "seed-wait" });
+        vi.advanceTimersByTime(2_500);
+        expect(h.pv.sentPayloads).toHaveLength(1 + count);
+      }
+      h.pv.receive({ t: "seed-grant" });
+      expect(h.ed.setContentCalls).toHaveLength(1);
+      expect(h.blockedStates.at(-1)).toBe(false);
+      h.ed.state.isEmpty = true;
+      h.pv.markSynced();
+      h.pv.receive({ t: "seed-grant" });
+      expect(h.ed.setContentCalls).toHaveLength(1);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("seed-deny：立即解除阻塞；观察窗后仍为空才报 onDenyTimeout，且只报一次", () => {
+  it("播种结束后，远端更新不再检查空文档或反复切换锁定状态", () => {
+    const h = createHarness(SEED, true);
+    h.ed.state.isEmpty = false;
+    h.ed.emitDocUpdate();
+    for (let i = 0; i < 20; i++) h.ed.emitDocUpdate();
+    expect(h.blockedStates).toEqual([true, false]);
+  });
+
+  it("对方迟迟没有播种：重问有上限，锁定时仍提醒刷新，稍后内容到达可解锁", () => {
+    vi.useFakeTimers();
+    try {
+      const h = createHarness(SEED, true);
+      for (let i = 0; i < 8; i++) {
+        h.pv.receive({ t: "seed-wait" });
+        vi.advanceTimersByTime(2_500);
+      }
+      vi.advanceTimersByTime(12_000);
+      expect(h.pv.sentPayloads).toHaveLength(5);
+      expect(h.blockedStates.at(-1)).toBe(true);
+      expect(h.onDenyTimeout).toHaveBeenCalledTimes(1);
+      h.ed.state.isEmpty = false;
+      h.ed.emitDocUpdate();
+      expect(h.blockedStates.at(-1)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("seed-deny：空房间仍锁编辑，观察窗后仍为空才报 onDenyTimeout，且只报一次", () => {
     vi.useFakeTimers();
     try {
       const h = createHarness(SEED, true);
       h.pv.receive({ t: "seed-deny" });
-      expect(h.blockedStates.at(-1)).toBe(false);
+      expect(h.blockedStates.at(-1)).toBe(true);
       expect(h.ed.setContentCalls).toEqual([]);
       expect(h.onDenyTimeout).not.toHaveBeenCalled();
 

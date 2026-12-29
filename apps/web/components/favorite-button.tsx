@@ -38,7 +38,8 @@ export function FavoriteButton({
   const loadFavorite = useCallback(async (): Promise<boolean> => {
     setIsLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { session } } = await supabase.auth.getSession();
+      const user = session?.user;
       if (!user) return true;
       const { data, error } = await supabase
         .from("favorites")

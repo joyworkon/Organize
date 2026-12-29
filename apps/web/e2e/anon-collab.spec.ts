@@ -86,6 +86,7 @@ test.describe("072 匿名公开链接实时协同", () => {
     await expect(pageB.locator(".ProseMirror")).toContainText("访客B的输入B1");
 
     await contextA.close();
+    await contextB.close();
   });
 
   test("public_read 链接不可编辑（保持静态只读页）", async ({ browser }) => {
@@ -97,5 +98,31 @@ test.describe("072 匿名公开链接实时协同", () => {
     await expect(page.locator(".ProseMirror")).toHaveCount(0);
     await expect(page.locator("article")).toContainText("属主播种内容");
     await context.close();
+  });
+
+  test("访客改写原文中间也会更新只读快照，离页不重复保存旧正文", async ({ page, context }) => {
+    const saves: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().endsWith("/save")) saves.push(request.postData() ?? "");
+    });
+    await openEditor(page, editUrl());
+    const editor = page.locator(".ProseMirror");
+    await expect(editor).toBeEditable();
+    await expect(editor).toContainText("属主播种内容");
+    const token = "inline-" + Date.now();
+    await editor.locator("p").first().click();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.insertText(token);
+    await expect(editor).toContainText(token);
+    const read = await context.newPage();
+    // 只读页不接入 Y.Doc。这里实际验证 notes.content，不能靠刷新编辑页回放 blob 蒙混过关。
+    await expect.poll(async () => {
+      await read.goto(readUrl());
+      return read.locator("article").textContent();
+    }, { timeout: 12_000, intervals: [500, 1000, 1500] }).toContain(token);
+    expect(saves).toHaveLength(1);
+    await page.goto("about:blank");
+    expect(saves).toHaveLength(1);
   });
 });

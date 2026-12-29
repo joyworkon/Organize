@@ -19,9 +19,9 @@ const CACHE_PREFIX = "organize-";
 const STATIC_CACHE = `organize-static-${BUILD_VERSION}`; // 导航 HTML（跟随构建版本）
 const RUNTIME_CACHE = `organize-runtime-${BUILD_VERSION}`; // /_next/static 构建产物
 const OFFLINE_URL = "/offline.html";
-// 预缓存最小壳：/ （未登录时 middleware 会重定向 /login，最终响应照样入缓存）
-// 与零依赖的静态离线说明页（纯 HTML 无 JS，离线回退不需要任何 chunk）
-const PRECACHE_URLS = ["/", OFFLINE_URL];
+// 安装只取公开静态页。首页依赖鉴权，本机从 127.0.0.1 重定向到 localhost/login
+// 时甚至会跨源，导致 addAll 整批失败。首页与其它页面统一在实际导航时缓存。
+const PRECACHE_URLS = [OFFLINE_URL];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -100,19 +100,18 @@ self.addEventListener("fetch", (event) => {
   // 2) 构建产物（URL 带内容哈希，天然版本隔离）：cache-first。caches.match 不限定
   //    缓存名，跨版本命中——未刷新的旧标签页仍能取到旧版本缓存里的旧 chunk。
   //    404 等错误响应原样透传，不伪造成功。
-  if (
-    url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/fonts/")
-  ) {
+  const isFont = url.pathname.startsWith("/fonts/");
+  if (url.pathname.startsWith("/_next/static/") || isFont) {
+    // 旧版中间件可能将未登录的字体请求重定向到 HTML，不能跨版本沿用错误响应。
+    const usable = (response) => response && response.ok &&
+      (!isFont || (!response.redirected && !response.headers.get("content-type")?.includes("text/html")));
     event.respondWith(
-      caches.match(request).then(
-        (cached) =>
-          cached ||
-          fetch(request).then((response) => {
-            if (response.ok) putClone(RUNTIME_CACHE, request, response.clone());
-            return response;
-          })
-      )
+      caches.match(request).then(async (cached) => {
+        if (usable(cached)) return cached;
+        const response = await fetch(request);
+        if (usable(response)) putClone(RUNTIME_CACHE, request, response.clone());
+        return response;
+      })
     );
     return;
   }
