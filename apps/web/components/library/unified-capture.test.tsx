@@ -210,3 +210,29 @@ describe("统一输入框重试时保留保存意图", () => {
     expect(textarea.value).toBe("");
   });
 });
+
+it("分享文案直接收录，已存、重复与补全分别定位到对应文章", async () => {
+  mocks.collect.mockResolvedValueOnce({ status: "saved", itemId: "first", imageCount: 4, title: "雨中" });
+  const field = await type("小林发布了一篇小红书笔记 https://xhslink.cn/o/abc，复制本条信息");
+  await submit(field);
+  expect(mocks.collect).toHaveBeenCalledWith("https://xhslink.cn/o/abc", { expectedUserId: "user-a" });
+  expect(container.textContent).toContain("4 张图");
+  expect(container.querySelector('a[href="/library/first"]')?.textContent).toBe("去阅读");
+  mocks.collect.mockResolvedValueOnce({ status: "duplicate", itemId: "first" })
+    .mockResolvedValueOnce({ status: "saved-link-only", itemId: "second", message: "暂时无法访问" });
+  await submit(await type("https://xhslink.cn/o/abc\nhttps://test.org/2"));
+  expect(container.querySelector('a[href="/library/first"]')?.textContent).toBe("查看原条目");
+  expect(container.querySelector('a[href="/library/second"]')?.textContent).toBe("补全正文");
+  expect(container.textContent).toContain("暂时无法访问");
+});
+
+it("单独收录链接不会丢掉个人备注", async () => {
+  mocks.collect.mockResolvedValueOnce({ status: "saved", itemId: "read-1" });
+  const raw = "明天写读后感 https://example.org/article";
+  const field = await type(raw);
+  const button = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "单独收录链接");
+  await act(async () => button!.click());
+  expect(mocks.collect).toHaveBeenCalledOnce();
+  expect(mocks.submitMemo).not.toHaveBeenCalled();
+  expect(field.value).toBe(raw);
+});

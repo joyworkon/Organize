@@ -3,14 +3,15 @@
  *
  * 分类口径（与速记 5000 字上限、物料 4 万字符上限的既定限制对齐）：
  * - 空白 → empty（调用方忽略）
- * - 整条 = 单个 URL → url（走 collectReadingItem，含抓取/去重/仅存链接降级）
+ * - 整条 = 单个 URL、裸域名或平台分享口令 → url（走 collectReadingItem，含抓取/去重/仅存链接降级）
  * - 多个 URL 且剥离 URL 后只剩空白 → urls（逐条 collect）
  * - 文字夹带 URL → memo-with-urls（完整文字存速记，不丢上下文；链接另行逐条 collect）
  * - 无 URL 且 ≤5000 字 → memo
  * - 无 URL 且 >5000 字 → text-material（确定性切块转 MaterialResult，走 collect 物料分支；
  *   >4 万字符由 textToMaterialResult 明确报错，不截断）
  */
-import { EXPLICIT_HTTP_URL, extractAllUrls } from "@/lib/inbox/batch-import";
+import { isShareMessage } from "@/lib/reading/platform";
+import { EXPLICIT_HTTP_URL, linkList, extractAllUrls } from "@/lib/inbox/batch-import";
 
 export const CAPTURE_MEMO_MAX_LENGTH = 5000;
 
@@ -34,9 +35,13 @@ export function classifyCapture(raw: string): CaptureClassification {
   const text = raw.trim();
   if (!text) return { kind: "empty" };
 
+  const unique = linkList(text);
+  if (unique) {
+    return unique.length === 1 ? { kind: "url", url: unique[0] } : { kind: "urls", urls: unique };
+  }
   const urls = extractAllUrls(text);
   if (urls.length > 0) {
-    if (isBlankWithoutUrls(text)) {
+    if (isBlankWithoutUrls(text) || (urls.length === 1 && isShareMessage(text, urls[0]))) {
       return urls.length === 1 ? { kind: "url", url: urls[0] } : { kind: "urls", urls };
     }
     // 完整文字存速记，链接另存（调用方提供「另存其中链接」动作）

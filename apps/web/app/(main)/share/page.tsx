@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,48 +24,38 @@ function ShareContent() {
   const searchParams = useSearchParams();
 
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "duplicate" | "error">("idle");
-  const [title, setTitle] = useState("");
-  const [linkOnly, setLinkOnly] = useState(false);
+  const [result, setResult] = useState<CollectResult | null>(null);
+  const latest = useRef(0);
+  const sharedUrl = searchParams.get("url") || searchParams.get("text") || "";
 
   useEffect(() => {
-    // 从 URL 参数获取分享的链接（text 参数可能是「看看这篇 https://…」形态，服务内会规范化提取）
-    const sharedUrl = searchParams.get("url") || searchParams.get("text") || "";
-    if (sharedUrl) {
-      void handleSave(sharedUrl);
+    let disposed = false;
+    let unsubscribe: (() => void) | undefined;
+    const save = async (input: string) => {
+      if (disposed || !input) return;
+      const generation = ++latest.current;
+      setStatus("saving");
+      const collected = await collectReadingItem(input);
+      if (disposed || generation !== latest.current) return;
+      setResult(collected);
+      setStatus(collected.status === "saved-link-only" ? "saved" : collected.status);
+    };
+    if (sharedUrl) void save(sharedUrl);
+    const app = (window as any).Capacitor?.Plugins?.App;
+    if (app?.addListener) {
+      void Promise.resolve().then(() => app.addListener("appUrlOpen", (event: { url: string }) => {
+        void save(event.url);
+      })).then((listener) => {
+        if (disposed) void listener?.remove();
+        else unsubscribe = () => { void listener?.remove(); };
+      }).catch(() => undefined);
     }
+    return () => { disposed = true; unsubscribe?.(); };
+  }, [sharedUrl]);
 
-    // 监听 Capacitor App 的 share 事件（仅在移动端环境）
-    if (typeof window !== "undefined" && (window as any).Capacitor) {
-      try {
-        const capApp = (window as any).Capacitor.Plugins?.App;
-        if (capApp) {
-          capApp.addListener("appUrlOpen", (event: any) => {
-            const sharedUrl = event.url;
-            if (sharedUrl) {
-              void handleSave(sharedUrl);
-            }
-          });
-        }
-      } catch {
-        // 非 Capacitor 环境，忽略
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- handleSave 非 memoized，加入会触发重渲染循环；此 effect 按设计只在 url 变化时跑
-  }, [searchParams]);
-
-  const handleSave = async (sharedUrl: string) => {
-    setStatus("saving");
-    // 收集语义统一走 collectReadingItem：规范化、抓取（失败仅存链接）、去重、事件
-    const result: CollectResult = await collectReadingItem(sharedUrl);
-    if (result.status === "error") {
-      setStatus("error");
-      return;
-    }
-    setTitle(result.title || sharedUrl);
-    setLinkOnly(result.status === "saved-link-only");
-    setStatus(result.status === "duplicate" ? "duplicate" : "saved");
-  };
-
+  const title = result?.title || result?.url;
+  const linkOnly = result?.status === "saved-link-only";
+  const goToItem = () => router.push(result?.itemId ? "/library/" + result.itemId : "/library");
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
@@ -90,13 +80,13 @@ function ShareContent() {
           {status === "saved" && (
             <div className="flex flex-col items-center gap-2">
               <Check className="h-8 w-8 text-success" />
-              <p className="text-sm font-medium">已保存到稍后读</p>
+              <p className="text-sm font-medium">{result?.previewOnly ? "已保存公开预览" : "已保存到稍后读"}</p>
               <p className="text-xs text-muted-foreground line-clamp-2">{title}</p>
               {linkOnly && (
-                <p className="text-xs text-warning">正文抓取失败，仅存链接</p>
+                <p className="text-xs text-warning">{result?.message || "正文抓取失败"}，仅存链接</p>
               )}
-              <Button size="sm" onClick={() => router.push("/library")}>
-                查看稍后读
+              <Button size="sm" onClick={goToItem}>
+                查看文章
               </Button>
             </div>
           )}
@@ -106,15 +96,15 @@ function ShareContent() {
               <Check className="h-8 w-8 text-warning" />
               <p className="text-sm font-medium">该链接已在稍后读中</p>
               <p className="text-xs text-muted-foreground line-clamp-2">{title}</p>
-              <Button size="sm" onClick={() => router.push("/library")}>
-                查看稍后读
+              <Button size="sm" onClick={goToItem}>
+                查看文章
               </Button>
             </div>
           )}
 
           {status === "error" && (
             <div className="flex flex-col items-center gap-2">
-              <p className="text-sm text-destructive">保存失败</p>
+              <p className="text-sm text-destructive">{result?.message || "保存失败"}</p>
               <Button size="sm" variant="outline" onClick={() => router.push("/library")}>
                 手动添加
               </Button>

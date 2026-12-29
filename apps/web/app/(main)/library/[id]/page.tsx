@@ -2,6 +2,9 @@
 
 import { isDigestUrl, isInternalUrn, readingSourceLabel } from "@/lib/reading/source";
 import { bionicProcessText } from "@/lib/reading/bionic";
+import { ArticleSourceTools } from "@/components/reading/article-source-tools";
+import { ArticlePictures } from "@/components/reading/article-pictures";
+import { AddToCanvasButton } from "@/components/library/add-to-canvas-dialog";
 import { DigestEditor } from "@/components/reading/digest-editor";
 
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
@@ -143,7 +146,6 @@ export default function ReadingDetailPage() {
   const consumedLink = useRef<string | null>(null);
   const locatedHighlight = useRef(false);
   const [importSource, setImportSource] = useState<string | null>(null);
-  const [isRefetching, setIsRefetching] = useState(false);
   const [scrollProgress, setScrollProgress] = useState<number | null>(null);
 
   const [item, setItem] = useState<ReadingItem | null>(null);
@@ -278,7 +280,6 @@ export default function ReadingDetailPage() {
     setScrollProgress(null);
     setFocusMode(false);
     setEditingDigest(false);
-    setIsRefetching(false);
     manualOverride.current = false;
     setSavingStatus(false);
     canWriteStateRef.current = false;
@@ -631,61 +632,6 @@ export default function ReadingDetailPage() {
     }
   }, [fullWidth, itemId, supabase]);
 
-  // 抓取失败（只存了链接）的条目：在阅读页直接重新抓取，而不是只显示「无法提取正文内容」
-  const handleRefetch = useCallback(async () => {
-    if (item?.id !== itemId || !canWriteStateRef.current || isRefetching || isInternalUrn(item.url)) return;
-    const generation = articleGeneration.current;
-    setIsRefetching(true);
-    try {
-      const res = await fetch("/api/scrape", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: item.url, force: true }),
-      });
-      const data = await res.json().catch(() => null);
-      if (generation !== articleGeneration.current) return;
-      if (!res.ok || typeof data?.content !== "string" || readingBodyKind(data.content) === "empty") {
-        toast({
-          title: "仍然无法抓取正文",
-          description: data?.error || "该网站可能需要登录或禁止抓取，可以点「原文」在浏览器中阅读",
-          variant: "destructive",
-        });
-        return;
-      }
-      const patch: Record<string, unknown> = { content: data.content, excerpt: data.excerpt ?? null };
-      if (data.cover_image) patch.cover_image = data.cover_image;
-      // 标题仍是 URL（抓取失败时的占位）才用抓到的标题覆盖，用户改过的标题不动
-      if (data.title && (!item.title?.trim() || item.title === item.url)) patch.title = data.title;
-      // 等待抓取期间，另一台设备也可能补全正文。允许无关的阅读状态变动，
-      // 但要核对将覆盖的字段，再用刚读取的版本做条件写，避免把正文放进过滤 URL。
-      const { data: latest, error } = await supabase.from("reading_items")
-        .select("url, title, content, excerpt, cover_image, updated_at")
-        .eq("id", itemId).is("deleted_at", null).maybeSingle();
-      if (generation !== articleGeneration.current) return;
-      if (error) throw error;
-      if (!latest || latest.url !== item.url || latest.content !== item.content
-        || latest.excerpt !== item.excerpt || latest.title !== item.title || latest.cover_image !== item.cover_image) {
-        toast({ title: "文章已更新，请刷新后查看" });
-        return;
-      }
-      const query = supabase.from("reading_items").update(patch).eq("id", itemId).is("deleted_at", null);
-      const result = await (latest.updated_at == null ? query.is("updated_at", null)
-        : query.eq("updated_at", latest.updated_at)).select("id").maybeSingle();
-      if (generation !== articleGeneration.current) return;
-      if (result.error || !result.data) {
-        toast(result.error ? { title: "保存抓取结果失败，请重试", variant: "destructive" }
-          : { title: "文章已更新，请刷新后查看" });
-        return;
-      }
-      setItem((prev) => prev?.id === itemId ? ({ ...prev, ...patch } as ReadingItem) : prev);
-      toast({ title: "已重新抓取正文" });
-    } catch {
-      if (generation === articleGeneration.current) toast({ title: "重新抓取失败，请重试", variant: "destructive" });
-    } finally {
-      if (generation === articleGeneration.current) setIsRefetching(false);
-    }
-  }, [isRefetching, item, itemId, supabase]);
-
   const handleConvertHighlight = useCallback(async (
     highlightId: string,
     targetType: "note" | "task",
@@ -861,6 +807,11 @@ export default function ReadingDetailPage() {
   const urlTitle = !isInternalUrn(item.url) && (!item.title?.trim() || item.title === item.url);
   const displayTitle = urlTitle ? readingSourceLabel(item.url) || "已保存链接" : item.title || "无标题";
   const sourceText = urlTitle ? item.url : readingSourceLabel(item.url);
+  const updateSource = (patch: Partial<ReadingItem>) => {
+    setItem((previous) => previous?.id === item.id ? { ...previous, ...patch } : previous);
+  };
+  const sourceTools = !isInternalUrn(item.url) && <ArticleSourceTools key={item.id + canWriteState} item={item} empty={bodyKind === "empty"}
+    canWrite={canWriteState} onChanged={updateSource} />;
 
   const handleRemoveItemTag = async (tagId: string) => {
     await removeItemTag(tagId);
@@ -1088,6 +1039,19 @@ export default function ReadingDetailPage() {
                 标签
               </button>
             </TagSelector>
+            {bodyKind !== "empty" && !editingDigest && (
+              <>
+                <ArticlePictures key={item.id + canWriteState} root={tocRoot} html={renderedContent} itemId={item.id}
+                  canCopy={canWriteState && !isInternalUrn(item.url)}
+                  onCopied={({ content, cover_image }) => updateSource({ content, cover_image })} />
+                <AddToCanvasButton item={{
+                  id: item.id, title: displayTitle, excerpt: item.excerpt, url: item.url, source_type: "reading",
+                  created_at: item.created_at, tags: displayItemTags.map((tag) => tag.name), reading_status: item.reading_status,
+                  reading_progress: item.reading_progress, is_pinned: !!item.is_pinned, is_link_only: false,
+                }} />
+                {sourceTools}
+              </>
+            )}
           </div>
           {itemTagsLoadError && (
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-destructive">
@@ -1133,25 +1097,7 @@ export default function ReadingDetailPage() {
               </div>
             )}
             {bodyKind === "empty" ? (
-              <div role="status" className="mb-4 space-y-2 rounded-xl border bg-muted/30 px-4 py-3 text-sm">
-                {isInternalUrn(item.url) ? <p>这份资料暂无正文。</p> : (
-                  <>
-                    <p>暂无正文。{canWriteState && item.reading_status !== "read" ? "读完原文后可手动标记已读。" : "可打开原文阅读。"}</p>
-                    <div className="flex flex-wrap gap-2">
-                      <a className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-11")}
-                        href={item.url} target="_blank" rel="noopener noreferrer">
-                        <ExternalLink className="mr-1.5 h-3.5 w-3.5" />打开原文
-                      </a>
-                      {canWriteState && (
-                        <Button size="sm" className="min-h-11" variant="ghost" disabled={isRefetching} onClick={() => void handleRefetch()}>
-                          {isRefetching && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-                          重新抓取
-                        </Button>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
+              isInternalUrn(item.url) ? <p role="status">这份资料暂无正文。</p> : sourceTools
             ) : (
               <HighlightMenu allowHighlight={canWriteState && bodyKind === "text"} onCreateHighlight={handleCreateHighlight} onReanchor={reanchor ? handleReanchor : undefined}>
                 <div

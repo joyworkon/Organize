@@ -17,84 +17,81 @@ export interface BatchItem {
   note?: string;
 }
 
-export const EXPLICIT_HTTP_URL = /https?:\/\/[^\s<>"'，。；！？、）】》]+/gi;
-const TRAILING_URL_PUNCTUATION = /[\])}>.,;!?，。；！？、）】》]+$/;
+export const EXPLICIT_HTTP_URL = /https?:\/\/[^\s<>"'，。；！？、（）【】《》「」〖〗“”‘’…\u200b-\u200d\ufeff]+/gi;
+const END_MARKS = /[}>.,;!?，。；！？、）】》」〗”’…]+$/u;
+const BARE_HOST = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]+)(?::\d{1,5})?(?:[/?#]|$)/i;
 
-/** 从链接或平台分享文案中提取第一个 URL。 */
+function cleanUrl(candidate: string): string | null {
+  let text = candidate.replace(END_MARKS, "").replace(/&amp;(?=[a-z0-9_-]+=)/gi, "&");
+  // 保留百科条目等路径中配对的括号，仅移除 Markdown/文案多出的右括号。
+  for (const [left, right] of [["(", ")"], ["[", "]"]]) {
+    let extra = text.split(right).length - text.split(left).length;
+    while (extra-- > 0 && text.endsWith(right)) text = text.slice(0, -1);
+  }
+  if (!/^https?:\/\//i.test(text)) {
+    if (!BARE_HOST.test(text)) return null;
+    text = "https://" + text;
+  }
+  try {
+    const parsed = new URL(text);
+    if (!parsed.hostname.includes(".") || parsed.username || parsed.password || text.includes("\\")) return null;
+  } catch { return null; }
+  return text;
+}
+
+/** 完整网址优先，避免分享文案中的版本号、邮箱或站点名抢占目标。 */
 export function extractFirstUrl(raw: string): string | null {
-  return parseBatchUrls(raw)[0] || null;
+  return extractAllUrls(raw)[0] ?? parseBatchUrls(raw)[0] ?? null;
 }
 
-/**
- * 提取文本中出现的全部 http(s) URL（不依赖空白分隔，正文夹带的链接也能提取）。
- * 复用 parseBatchUrls 的规范化逻辑（协议白名单、剥尾部标点、去重保序）。
- */
+/** 从分享文本中提取显式网址，逗号只在下一项也是 URL 时分隔，保留查询签名。 */
 export function extractAllUrls(raw: string): string[] {
-  if (!raw) return [];
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const candidate of raw.match(EXPLICIT_HTTP_URL) ?? []) {
-    const cleaned = candidate.replace(TRAILING_URL_PUNCTUATION, "");
-    try {
-      const parsed = new URL(cleaned);
-      if (!["http:", "https:"].includes(parsed.protocol) || !parsed.hostname.includes(".")) {
-        continue;
-      }
-    } catch {
-      continue;
+  const links = new Set<string>();
+  for (const token of raw?.match(EXPLICIT_HTTP_URL) ?? []) {
+    for (const part of token.split(/[,;](?=https?:\/\/)/i)) {
+      const url = cleanUrl(part);
+      if (url) links.add(url);
     }
-    if (seen.has(cleaned)) continue;
-    seen.add(cleaned);
-    result.push(cleaned);
   }
-  return result;
+  return [...links];
 }
 
-/**
- * 把用户粘贴的文本拆成 URL 列表。
- * - 支持换行 / 逗号 / 空格 / 制表符分隔
- * - 自动 trim，去掉行首项目符号（- * • 等）
- * - 过滤空串和非 http(s) 链接
- * - 去重（保留顺序）
- */
+/** 一整行只有无协议域名时供统一输入框使用。 */
+export function bareLink(raw: string): string | null {
+  if (/\s/.test(raw) || !BARE_HOST.test(raw) ||
+    /^[^/?#]+\.(?:md|txt|ts|tsx|jsx|json|png|jpg|jpeg|gif|svg|css|pdf|docx?|xlsx?|html?|py|csv|mp[34])$/i.test(raw)) return null;
+  return cleanUrl(raw);
+}
+
+/** 连续网址可以混用带协议链接和域名，不能把个人备注当作网址的一部分吞掉。 */
+export function linkList(raw: string): string[] | null {
+  const result = new Set<string>();
+  for (const part of raw.split(/[\s，、；]+|[,;](?=https?:\/\/|(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]|$))/i)) {
+    if (!part) continue;
+    const url = /^https?:\/\//i.test(part)
+      ? (part.match(EXPLICIT_HTTP_URL)?.[0] === part ? cleanUrl(part) : null)
+      : bareLink(part);
+    if (!url) return null;
+    result.add(url);
+  }
+  return result.size ? [...result] : null;
+}
+
+/** 多行/空格/逗号分隔，兼容无协议域名和一整段分享文本，保序去重。 */
 export function parseBatchUrls(raw: string): string[] {
-  if (!raw) return [];
-  const tokens = raw
-    .split(/[\n\r,\t\s]+/)
-    .map((s) => s.trim())
-    .map((s) => s.replace(/^[-*•·]+\s*/, "")) // 去掉行首项目符号
-    .filter(Boolean);
-
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const t of tokens) {
-    const explicitUrls = t.match(EXPLICIT_HTTP_URL);
-    const candidates = explicitUrls?.length ? explicitUrls : [t];
-
-    for (const candidate of candidates) {
-      const cleaned = candidate.replace(TRAILING_URL_PUNCTUATION, "");
-      const hasProtocol = /^https?:\/\//i.test(cleaned);
-      if (!hasProtocol && !cleaned.includes(".")) continue;
-      const normalized = hasProtocol ? cleaned : `https://${cleaned}`;
-
-      try {
-        const parsed = new URL(normalized);
-        if (
-          !["http:", "https:"].includes(parsed.protocol) ||
-          !parsed.hostname.includes(".")
-        ) {
-          continue;
-        }
-      } catch {
-        continue;
+  const links = new Set<string>();
+  for (const token of (raw || "").split(/[\s，]+/)) {
+    for (const part of token.split(/,(?=https?:\/\/|(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]|$))/i)) {
+      const explicit = extractAllUrls(part);
+      if (explicit.length) {
+        for (const url of explicit) links.add(url);
+      } else {
+        const url = bareLink(part.replace(/^[-*•·]+/, ""));
+        if (url) links.add(url);
       }
-
-      if (seen.has(normalized)) continue;
-      seen.add(normalized);
-      result.push(normalized);
     }
   }
-  return result;
+  return [...links];
 }
 
 /**

@@ -37,6 +37,7 @@ export interface RawHttpResponse {
   status: number;
   headers: Record<string, string | undefined>;
   body: string;
+  bytes?: Buffer;
 }
 
 export interface RequestContext {
@@ -45,6 +46,7 @@ export interface RequestContext {
   signal: AbortSignal;
   userAgent: string;
   maxBytes: number;
+  accept: string;
 }
 
 export type HttpRequester = (context: RequestContext) => Promise<RawHttpResponse>;
@@ -62,6 +64,18 @@ export async function safeFetchHtml(
   input: string,
   options: SafeFetchOptions
 ): Promise<{ html: string; finalUrl: URL }> {
+  const { body, finalUrl } = await fetchPublicResource(input, options, "html");
+  return { html: body, finalUrl };
+}
+
+/** 网站 HTML、固定的 X oEmbed 端点和图片副本共用逐跳校验、地址钉扎及响应上限。 */
+export async function fetchPublicResource(
+  input: string,
+  options: SafeFetchOptions,
+  kind: "html" | "json" | "image",
+  allowed?: (url: URL) => boolean,
+) {
+  const accept = { html: "text/html,application/xhtml+xml;q=0.9", json: "application/json", image: "image/jpeg,image/png,image/webp,image/gif" };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeout);
   const requester = options.request ?? requestOnce;
@@ -70,14 +84,17 @@ export async function safeFetchHtml(
     options.allowSyntheticAddresses ??
     process.env.SCRAPER_ALLOW_SYNTHETIC_DNS === "true";
   let currentUrl: string | URL = input;
+  const timedOut = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener("abort", () => reject(new SafeFetchError("TIMEOUT", "请求超时，请稍后重试")), { once: true });
+  });
 
   try {
     for (let redirectCount = 0; ; redirectCount += 1) {
       let target;
       try {
-        target = await validatePublicUrl(currentUrl, options.lookup, {
+        target = await Promise.race([timedOut, validatePublicUrl(currentUrl, options.lookup, {
           allowSyntheticAddresses,
-        });
+        })]);
       } catch (error) {
         if (error instanceof UrlSafetyError) {
           throw new SafeFetchError(error.code, error.message);
@@ -85,13 +102,15 @@ export async function safeFetchHtml(
         throw error;
       }
 
-      const response = await requester({
+      if (allowed && !allowed(target.url)) throw new SafeFetchError("URL_BLOCKED", "不支持该来源地址");
+      const response: RawHttpResponse = await Promise.race([timedOut, requester({
+        accept: accept[kind],
         url: target.url,
         address: target.addresses[0],
         signal: controller.signal,
         userAgent: options.userAgent,
         maxBytes,
-      });
+      })]);
 
       if (isRedirect(response.status)) {
         const location = response.headers.location;
@@ -121,19 +140,20 @@ export async function safeFetchHtml(
         );
       }
 
-      const contentType = response.headers["content-type"]?.toLowerCase() ?? "";
+      const contentType = response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ?? "";
       if (
-        !contentType.startsWith("text/html") &&
-        !contentType.startsWith("application/xhtml+xml")
+        (kind === "html" && !["text/html", "application/xhtml+xml"].includes(contentType)) ||
+        (kind === "json" && contentType !== "application/json") ||
+        (kind === "image" && !accept.image.split(",").includes(contentType))
       ) {
         throw new SafeFetchError("NON_HTML", "目标不是 HTML 页面");
       }
 
-      if (Buffer.byteLength(response.body) > maxBytes) {
+      if ((response.bytes?.length ?? Buffer.byteLength(response.body)) > maxBytes) {
         throw new SafeFetchError("TOO_LARGE", "页面内容超过大小限制");
       }
 
-      return { html: response.body, finalUrl: target.url };
+      return { body: response.body, bytes: response.bytes, contentType, finalUrl: target.url };
     }
   } catch (error) {
     if (error instanceof SafeFetchError) throw error;
@@ -165,7 +185,7 @@ function requestOnce(context: RequestContext): Promise<RawHttpResponse> {
         lookup,
         headers: {
           "User-Agent": context.userAgent,
-          Accept: "text/html,application/xhtml+xml;q=0.9",
+          Accept: context.accept,
           "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
         },
       },
@@ -174,7 +194,7 @@ function requestOnce(context: RequestContext): Promise<RawHttpResponse> {
         const headers = normalizeHeaders(response.headers);
 
         if (isRedirect(status) || status < 200 || status >= 300) {
-          response.resume();
+          response.destroy();
           resolve({ status, headers, body: "" });
           return;
         }
@@ -193,11 +213,9 @@ function requestOnce(context: RequestContext): Promise<RawHttpResponse> {
           chunks.push(buffer);
         });
         response.on("end", () => {
-          resolve({
-            status,
-            headers,
-            body: Buffer.concat(chunks).toString("utf8"),
-          });
+          const bytes = Buffer.concat(chunks);
+          const body = context.accept.startsWith("image/") ? "" : decodePage(bytes, headers["content-type"]);
+          resolve({ status, headers, body, bytes });
         });
         response.on("error", reject);
       }
@@ -220,4 +238,15 @@ function normalizeHeaders(
 
 function isRedirect(status: number): boolean {
   return status >= 300 && status < 400;
+}
+
+/** 少量中文站点仍在 HTTP 或 meta 中声明 GBK / GB2312。 */
+export function decodePage(bytes: Buffer, contentType = ""): string {
+  const declaration = /charset\s*=\s*["']?([\w-]+)/i.exec(contentType) ??
+    /<meta\b[^>]*?charset\s*=\s*["']?([\w-]+)/i.exec(bytes.subarray(0, 4096).toString("latin1"));
+  const charset = declaration?.[1]?.toLowerCase();
+  if (charset && ["gbk", "gb2312", "gb18030", "big5", "shift_jis"].includes(charset)) {
+    try { return new TextDecoder(charset).decode(bytes); } catch { /* Node ICU 不支持时按 UTF-8 读 */ }
+  }
+  return bytes.toString("utf8");
 }

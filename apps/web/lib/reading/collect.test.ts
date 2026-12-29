@@ -373,3 +373,36 @@ describe("collectReadingItem 物料导入", () => {
     expect(stub.insertedPayloads).toHaveLength(0);
   });
 });
+
+describe("多入口同时收集", () => {
+  it("同一账号同一 URL 同时操作只抓取、插入和通知一次", async () => {
+    const { client, insertedPayloads } = createStubClient();
+    createClientMock.mockReturnValue(client);
+    scrapeMock.mockResolvedValue(FIXED_SCRAPE);
+    const { events, off } = registerEventSpy();
+    try {
+      const results = await Promise.all(["https://a.com/post", "粘贴 https://a.com/post。"].map((text) => collectReadingItem(text)));
+      expect(results.map((r) => r.status)).toEqual(["saved", "duplicate"]);
+      expect(results[0].itemId).toBe(results[1].itemId);
+      expect(insertedPayloads).toHaveLength(1);
+      expect(scrapeMock).toHaveBeenCalledOnce();
+      expect(events).toHaveLength(1);
+    } finally { off(); }
+  });
+
+  it("空正文降级，预览与图数只作为本次提示，重试不继承旧结果", async () => {
+    const { client, insertedPayloads } = createStubClient();
+    createClientMock.mockReturnValue(client);
+    scrapeMock.mockResolvedValueOnce({ ...FIXED_SCRAPE, content: "   " })
+      .mockResolvedValueOnce({ ...FIXED_SCRAPE, previewOnly: true, content: '<img src="/a"><img src="/b">' });
+    expect((await collectReadingItem(FIXED_SCRAPE.url)).status).toBe("saved-link-only");
+    expect(insertedPayloads[0]).toMatchObject({ content: null, cover_image: null });
+    expect(await collectReadingItem(FIXED_SCRAPE.url)).toMatchObject({ status: "saved", imageCount: 2, previewOnly: true });
+    expect(insertedPayloads[1]).not.toHaveProperty("previewOnly");
+  });
+
+  it("客户端异常提示未确认，保留再次提交的机会", async () => {
+    createClientMock.mockImplementationOnce(() => { throw new Error("network"); });
+    expect(await collectReadingItem(FIXED_SCRAPE.url)).toMatchObject({ status: "error", errorReason: "save-failed" });
+  });
+});

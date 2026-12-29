@@ -18,3 +18,11 @@ describe("parseBatchUrls", () => {
     ).toEqual(["https://example.com/a", "https://x.com/user/status/1"]);
   });
 });
+
+it("跳过版本号和邮箱，保留签名参数与路径括号，剥离粘贴标点", () => {
+  expect(extractFirstUrl("1.2.3 user@x.com （https://example.org/a_(b)?size=7,9&amp;sig=1+2==）。"))
+    .toBe("https://example.org/a_(b)?size=7,9&sig=1+2==");
+  expect(extractFirstUrl("[示例](https://example.com/a)")).toBe("https://example.com/a");
+  expect(extractFirstUrl("https://user:pass@example.org/")).toBeNull();
+  expect(extractFirstUrl("site.example 版 https://xhslink.cn/o/post")).toBe("https://xhslink.cn/o/post");
+});

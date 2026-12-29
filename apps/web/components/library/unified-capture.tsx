@@ -9,7 +9,7 @@
 // 提交互斥、速记离线队列与幂等 id 全部沿用既有链路（lib/memos/save-memo.ts）。
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Paperclip, PenLine } from "@/components/icons";
+import { Link2, Paperclip, PenLine } from "@/components/icons";
 import { toast, dismiss as dismissToast } from "@/hooks/use-toast";
 import { isImeComposing } from "@/lib/input/submit-guard";
 import { classifyCapture, CAPTURE_MEMO_MAX_LENGTH } from "@/lib/library/classify-capture";
@@ -19,6 +19,11 @@ import { textToMaterialResult } from "@/lib/materials/text-material";
 import { materialFingerprint } from "@/lib/materials/article";
 import { parseMemoTags } from "@/lib/memos/tags";
 import { emitDataChanged } from "@/lib/desktop/notch";
+import { LinkReceipts, type LinkBatch } from "./link-receipts";
+import { readingPlatform, websiteName } from "@/lib/reading/platform";
+import { copyPictures, pictureCopySummary } from "@/lib/reading/copy-pictures";
+import { IMAGE_COPY_HINT } from "@/lib/reading/image-sources";
+import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 
 export interface UnifiedCaptureHandle {
@@ -36,14 +41,6 @@ export interface UnifiedCaptureProps {
 
 /** 文件拖入统一输入框默认保留原件，FileImport 持续监听。 */
 export const IMPORT_FILES_EVENT = "organize:import-files";
-
-function shortUrl(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-}
 
 export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCaptureProps>(
   function UnifiedCapture({ onCaptured, userId: boundUserId, importsOpen, onToggleImports }, ref) {
@@ -77,6 +74,14 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
     const tags = useMemo(() => parseMemoTags(input), [input]);
     const classification = useMemo(() => classifyCapture(input), [input]);
     const isLinkList = classification.kind === "url" || classification.kind === "urls";
+    const links = classification.kind === "url" ? [classification.url]
+      : classification.kind === "urls" || classification.kind === "memo-with-urls" ? classification.urls : [];
+    const showLinks = !legacyActive && !retry && links.length > 0;
+    const [batch, setBatch] = useState<LinkBatch | null>(null);
+    const [copyRequested, setCopyRequested] = useState(false);
+    const collecting = useRef(false);
+    const allowCopy = showLinks && isLinkList && process.env.NEXT_PUBLIC_MOCK_BACKEND !== "true" &&
+      links.some((url) => ["wechat", "xiaohongshu", "x"].includes(readingPlatform(new URL(url).hostname) || ""));
     const expanded = editing || !!input || !!legacy.input || legacyActive;
     const [saving, setSaving] = useState(false);
     const [coarsePointer, setCoarsePointer] = useState(false);
@@ -121,25 +126,48 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
     }, [focusComposer]);
 
     /** 逐条收集；返回是否全部成功（saved / link-only / duplicate）。任一失败时调用方保留原稿 */
-    const collectUrls = useCallback(async (urls: string[]): Promise<boolean> => {
-      let allOk = true;
-      for (const url of urls) {
-        if (!aliveRef.current) return false; // 已换号/卸载：剩余链接不再以旧身份保存
-        const result = await collectReadingItem(url, userId ? { expectedUserId: userId } : {});
-        if (!aliveRef.current) return false;
-        notify({ ...collectResultToast(result), description: shortUrl(url) });
-        if (result.status === "saved" || result.status === "saved-link-only") {
-          onCapturedRef.current?.();
-        } else if (result.status !== "duplicate") {
-          allOk = false;
+    const collectUrls = useCallback(async (urls: string[], backup = false): Promise<boolean> => {
+      if (collecting.current || !aliveRef.current) return false;
+      collecting.current = true;
+      const results: LinkBatch["results"] = [];
+      const update = (activity?: string) => {
+        if (aliveRef.current) setBatch({ total: urls.length, results: [...results], activity });
+      };
+      try {
+        for (const url of urls) {
+          if (!aliveRef.current) return false;
+          update("正在解析 " + websiteName(url));
+          let result = await collectReadingItem(url, userId ? { expectedUserId: userId } : {});
+          if (!aliveRef.current) return false;
+          if (backup && result.status === "saved" && result.itemId && result.imageCount) {
+            update("正文已保存，正在备份配图");
+            try {
+              const copied = await copyPictures(result.itemId);
+              result = { ...result, backup: pictureCopySummary(copied) };
+            } catch (error) {
+              result = { ...result, backup: error instanceof Error ? error.message : "请在文章中重试配图备份" };
+            }
+            if (!aliveRef.current) return false;
+          }
+          results.push({ ...result, url: result.url || url });
+          if (urls.length === 1 || results.length === 1) notify({ ...collectResultToast(result), description: websiteName(url) });
+          if (result.status === "saved" || result.status === "saved-link-only") onCapturedRef.current?.();
         }
-      }
-      return allOk;
+        update();
+        return results.every((result) => result.status !== "error");
+      } finally { collecting.current = false; }
     }, [userId, notify]);
+
+    // 混合内容可先收链接，输入框仍保留个人备注，方便继续编辑或存为速记。
+    const saveLinksOnly = async (urls: string[]) => {
+      if (saving || collecting.current) return;
+      setSaving(true);
+      try { await collectUrls(urls); } finally { setSaving(false); }
+    };
 
     const handleSubmit = async (memoOnly = false) => {
       const rawInput = input;
-      if (!rawInput.trim() || saving) return;
+      if (!rawInput.trim() || saving || collecting.current) return;
       // 旧输入框允许把网址本身存成速记，不能改成抓取网页。
       // 只有纯网址需要恢复「仅存为速记」的选择。混合文字保留另存链接的入口。
       const asMemo = legacyActive || memoOnly || (isLinkList && retry);
@@ -150,7 +178,8 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
           case "url":
           case "urls": {
             // 部分/全部失败时保留完整原稿，重试由 collectReadingItem 去重兜底
-            if (await collectUrls(cls.kind === "url" ? [cls.url] : cls.urls)) {
+            if (await collectUrls(cls.kind === "url" ? [cls.url] : cls.urls, allowCopy && copyRequested)) {
+              setCopyRequested(false);
               clearInputIfSame(rawInput);
             }
             break;
@@ -178,7 +207,7 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
                   <button
                     type="button"
                     className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
-                    onClick={() => { if (aliveRef.current) void collectUrls(cls.urls); }}
+                    onClick={() => { if (aliveRef.current) void saveLinksOnly(cls.urls); }}
                   >
                     另存其中链接
                   </button>
@@ -225,7 +254,7 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
     return (
       <div
         className={cn(
-          "rounded-xl border bg-card px-3 transition-colors focus-within:ring-1 focus-within:ring-ring",
+          "rounded-2xl border bg-card px-3 transition-colors focus-within:ring-2 focus-within:ring-ring",
           dragging && "border-primary bg-accent"
         )}
         onDragOver={(event) => {
@@ -255,6 +284,7 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
             onFocus={() => setEditing(true)}
             onChange={(e) => {
               setChoice(legacyActive ? "main" : "library");
+              setCopyRequested(false);
               updateInput(e.target.value);
             }}
             onKeyDown={(e) => {
@@ -273,8 +303,9 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
             }}
             placeholder={legacyActive ? "继续写速记" : "写速记或粘贴链接"}
             aria-label="资料库统一输入"
-            rows={expanded ? 3 : 1}
-            className="min-w-0 flex-1 resize-none bg-transparent py-2.5 text-sm leading-6 outline-none placeholder:text-muted-foreground"
+            aria-describedby={showLinks ? "capture-link-info" : undefined}
+            rows={expanded ? (showLinks ? 2 : 3) : 1}
+            className="min-w-0 flex-1 resize-none bg-transparent py-2.5 text-base leading-6 outline-none placeholder:text-muted-foreground focus-visible:!outline-none md:text-sm"
           />
           {onToggleImports && (
             <button type="button" className={cn(
@@ -287,7 +318,22 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
           )}
         </div>
         {expanded && (
-          <div className="flex flex-wrap items-center justify-end gap-2 pb-2">
+          <div className={cn("flex flex-wrap items-center justify-end gap-2 pb-2", showLinks && "border-t pt-2")}>
+          {showLinks && (
+          <div className="mr-auto flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-5 text-muted-foreground">
+            <span id="capture-link-info" className="inline-flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
+              <Link2 className="h-4 w-4 shrink-0" />
+              {links.length === 1 ? websiteName(links[0]) : links.length + " 个链接"}
+              {isLinkList ? " · 保存时提取正文和配图" : " · 默认保留全文为速记"}
+            </span>
+            {allowCopy && (
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 md:min-h-8">
+                <Checkbox disabled={saving} checked={copyRequested} onCheckedChange={(value) => setCopyRequested(value === true)} />
+                同时备份配图
+              </label>
+            )}
+          </div>
+          )}
             {(legacy.input || legacyActive) && (
               <div className="mr-auto flex flex-wrap items-center gap-2 text-xs">
                 {legacyActive && <span className="text-muted-foreground">原速记草稿 · 仅存速记</span>}
@@ -300,12 +346,12 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
                 </button>
               </div>
             )}
-            {tags.length > 0 && (
+            {tags.length > 0 && !isLinkList && (
               <span className="mr-auto min-w-0 truncate text-xs text-muted-foreground">
                 {tags.map((tag) => `#${tag}`).join(" ")}
               </span>
             )}
-            {input.length > CAPTURE_MEMO_MAX_LENGTH * 0.9 && (
+            {input.length > CAPTURE_MEMO_MAX_LENGTH * 0.9 && (!isLinkList || legacyActive) && (
               <span className="text-[11px] text-muted-foreground">
                 {input.length > CAPTURE_MEMO_MAX_LENGTH && !legacyActive
                   ? "超长文本将作为物料保存（上限 4 万字符）"
@@ -318,17 +364,25 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
                 仅存为速记
               </button>
             )}
+            {showLinks && !isLinkList && (
+              <button type="button" className="min-h-11 rounded-lg px-2 text-sm text-muted-foreground hover:bg-accent md:min-h-8"
+                disabled={saving} onClick={() => void saveLinksOnly(links)}>
+                单独收录链接
+              </button>
+            )}
             <MemoSaveActions
               input={input}
               retry={retry}
-              label={isLinkList && !legacyActive ? "保存到稍后读" : "保存"}
+              label={isLinkList && !legacyActive ? "保存到稍后读" : showLinks ? "保存速记" : "保存"}
               draftFailed={draftFailed}
               saving={saving}
               disabled={legacyActive && input.trim().length > CAPTURE_MEMO_MAX_LENGTH}
               onSave={() => void handleSubmit()}
             />
+            {allowCopy && copyRequested && <p className="w-full text-xs leading-5 text-muted-foreground">{IMAGE_COPY_HINT}</p>}
           </div>
         )}
+        {batch && <LinkReceipts batch={batch} close={() => setBatch(null)} />}
       </div>
     );
   }

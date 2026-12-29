@@ -28,6 +28,7 @@
  */
 import { extractFirstUrl } from "@/lib/inbox/batch-import";
 import { scrapeUrl } from "@/lib/scraper/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { appEvents } from "@/lib/plugin/events";
 import type { MaterialResult } from "@organize/plugin-sdk";
@@ -51,6 +52,10 @@ export interface CollectResult {
   message?: string;
   /** 正文已保存、标签部分失败时明确提示，重试导入只补标签不重复建条目。 */
   warning?: string;
+  imageCount?: number;
+  previewOnly?: boolean;
+  /** 仅用于本次结果提示，不向数据库增加字段。 */
+  backup?: string;
 }
 
 export interface MaterialCollectInput {
@@ -60,7 +65,20 @@ export interface MaterialCollectInput {
   sources: string[];
 }
 
-export async function collectReadingItem(rawInput: string | MaterialCollectInput, options: { expectedUserId?: string } = {}): Promise<CollectResult> {
+// 同一页面多入口（包括系统分享的重复事件）只启动一次抓取和写入。跨标签仍由数据库查询去重。
+const pendingLinks = new Map<string, Promise<CollectResult>>();
+
+type Options = { expectedUserId?: string };
+
+export async function collectReadingItem(rawInput: string | MaterialCollectInput, options: Options = {}): Promise<CollectResult> {
+  try {
+    return await collect(rawInput, options);
+  } catch {
+    return { status: "error", itemId: null, url: null, title: null, errorReason: "save-failed", message: "无法确认保存结果，请检查网络后重试" };
+  }
+}
+
+async function collect(rawInput: string | MaterialCollectInput, options: Options): Promise<CollectResult> {
   let article: ReturnType<typeof materialResultToArticle> | null = null;
   if (typeof rawInput !== "string") {
     try {
@@ -98,6 +116,25 @@ export async function collectReadingItem(rawInput: string | MaterialCollectInput
     };
   }
 
+  if (article) return saveArticle(supabase, user, normalizedUrl, article);
+  const key = JSON.stringify([user.id, normalizedUrl]);
+  const pending = pendingLinks.get(key);
+  if (pending) {
+    const result = await pending;
+    if (result.status === "error") return result;
+    return { status: "duplicate", itemId: result.itemId, url: normalizedUrl, title: result.title };
+  }
+  const request = saveArticle(supabase, user, normalizedUrl, null);
+  pendingLinks.set(key, request);
+  try { return await request; } finally { pendingLinks.delete(key); }
+}
+
+async function saveArticle(
+  supabase: SupabaseClient,
+  user: { id: string },
+  normalizedUrl: string,
+  article: ReturnType<typeof materialResultToArticle> | null,
+): Promise<CollectResult> {
   // 去重：限定当前用户 + 规范化 URL 精确匹配（RLS 只暴露活跃行，is 条件显式表达语义）
   const { data: existingRows, error: queryError } = await supabase
     .from("reading_items")
@@ -139,14 +176,17 @@ export async function collectReadingItem(rawInput: string | MaterialCollectInput
   }
 
   // 抓取失败 → 冻结语义：仅存链接，不中断
+  let scrapeFailure: string | undefined;
   let scraped: Awaited<ReturnType<typeof scrapeUrl>> | null = null;
   try {
     if (article) {
       scraped = { url: normalizedUrl, title: article.title, content: article.content, excerpt: article.excerpt, cover_image: null, site_name: null, author: null, published_time: null };
     } else {
-    scraped = await scrapeUrl(normalizedUrl);
+      scraped = await scrapeUrl(normalizedUrl);
+      if (!scraped?.content?.trim()) throw new Error("网页没有可读取的正文");
     }
-  } catch {
+  } catch (error) {
+    scrapeFailure = error instanceof Error && /^[\u4e00-\u9fff]/.test(error.message) ? error.message : "网站暂时无法访问";
     scraped = null;
   }
 
@@ -189,6 +229,11 @@ export async function collectReadingItem(rawInput: string | MaterialCollectInput
     url: normalizedUrl,
     title,
     ...(warning ? { warning } : {}),
+    ...(scrapeFailure ? { message: scrapeFailure } : {}),
+    ...(scraped && !article ? {
+      imageCount: (scraped.content.match(/<img\b/gi) ?? []).length,
+      previewOnly: scraped.previewOnly,
+    } : {}),
   };
 }
 
@@ -199,7 +244,7 @@ export function collectResultToast(result: CollectResult): {
 } {
   switch (result.status) {
     case "saved":
-      return { title: "已保存到稍后读" };
+      return { title: result.previewOnly ? "已保存公开预览，正文可能不完整" : "已保存到稍后读" };
     case "saved-link-only":
       return { title: "已保存（正文抓取失败，仅存链接）" };
     case "duplicate":

@@ -5630,6 +5630,7 @@ mark.hl-purple { background-color: rgb(221 214 254 / 0.7); color: inherit; paddi
   overflow-wrap: anywhere;
 }
 
+.reader-content img:not(a img, button img) { cursor: zoom-in; }
 .reader-content img {
   max-width: 100%;
   height: auto;

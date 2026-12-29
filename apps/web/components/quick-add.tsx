@@ -13,7 +13,9 @@ import { quickAddDueDate } from "@/lib/tasks/workspace";
 import { enqueueMemoCreate, makeMemoCreateOp } from "@/lib/offline/memo-queue";
 import { browserMemoStorage, loadMemoDraft, saveMemoDraft, clearMemoDraft } from "@/lib/memos/draft";
 import { emitDataChanged } from "@/lib/desktop/notch";
-import { collectReadingItem, collectResultToast } from "@/lib/reading/collect";
+import { extractFirstUrl } from "@/lib/inbox/batch-import";
+import { collectNotice } from "@/components/reading/collect-notice";
+import { collectReadingItem } from "@/lib/reading/collect";
 import { isImeComposing } from "@/lib/input/submit-guard";
 import { isOnline } from "@/lib/offline/network";
 import { isNetworkSaveError } from "@/lib/offline/note-sync";
@@ -99,7 +101,7 @@ export function QuickAdd() {
     const handleQuickSave = () => openPanel();
     const handleShare = (event: Event) => {
       const text = (event as CustomEvent<{ text?: string }>).detail?.text || "";
-      const url = text.match(/https?:\/\/[^\s"'）)]+/i)?.[0];
+      const url = extractFirstUrl(text);
       if (!url || submittingRef.current) return;
       setDrafts((previous) => ({ ...previous, url }));
       openPanel("url");
@@ -149,8 +151,10 @@ export function QuickAdd() {
     setIsSubmitting(true);
     try {
       if (mode === "url") {
-        const result = await collectReadingItem(text);
-        toast(collectResultToast(result));
+        const account = userIdRef.current;
+        const result = await collectReadingItem(text, account ? { expectedUserId: account } : {});
+        if (account && userIdRef.current !== account) return;
+        toast(collectNotice(result));
         if (result.status === "error") return;
       } else if (mode === "task") {
         const result = await createQuickTask(supabase, { title: text, ...taskContext.current });

@@ -59,3 +59,32 @@ describe("classifyCapture 统一输入分流", () => {
     expect(classifyCapture("ftp://example.com/file")).toEqual({ kind: "memo", text: "ftp://example.com/file" });
   });
 });
+
+describe("粘贴分享文案", () => {
+  it.each([
+    ["14 作者发布了一篇小红书笔记，快来看吧！ https://xhslink.cn/o/123，复制本条信息，打开〖小红书〗App查看精彩内容！", "https://xhslink.cn/o/123"],
+    ["微信公众号：好文章（https://mp.weixin.qq.com/s/123）", "https://mp.weixin.qq.com/s/123"],
+    ["作者 on X: “帖子” https://x.com/name/status/42", "https://x.com/name/status/42"],
+    ["example.com/paper", "https://example.com/paper"],
+  ])("提取 %s", (raw, url) => {
+    expect(classifyCapture(raw)).toEqual({ kind: "url", url });
+  });
+
+  it("多行域名与完整网址混排、去重", () => {
+    expect(classifyCapture("example.com/a\nhttps://b.org/c https://example.com/a")).toEqual({
+      kind: "urls", urls: ["https://example.com/a", "https://b.org/c"],
+    });
+  });
+
+  it.each(["main.ts", "1.2.3", "name@example.com", "readme.md", "备注.xlsx"])("不误收 %s", (text) => {
+    expect(classifyCapture(text)).toEqual({ kind: "memo", text });
+  });
+
+  it.each([
+    "这是我在 X 上的灵感 https://x.com/name/status/42",
+    "下个月再看\n小林发布了一篇小红书笔记 https://xhslink.com/o/1",
+    "去小红书逛逛 https://xiaohongshu.com.fake.example/post",
+  ])("带个人备注时完整保留 %s", (text) => {
+    expect(classifyCapture(text)).toMatchObject({ kind: "memo-with-urls", text });
+  });
+});

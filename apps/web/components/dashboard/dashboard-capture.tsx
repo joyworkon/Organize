@@ -7,7 +7,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { createClient } from "@/lib/supabase/client";
-import { collectReadingItem, collectResultToast } from "@/lib/reading/collect";
+import { collectNotice } from "@/components/reading/collect-notice";
+import { collectReadingItem } from "@/lib/reading/collect";
 import { createQuickTask } from "@/lib/tasks/quick-create";
 import { CAPTURE_KIND_LABEL, detectCapture } from "@/lib/capture/detect";
 import { isImeComposing } from "@/lib/input/submit-guard";
@@ -100,7 +101,7 @@ export function DashboardCapture({ onAdded }: { onAdded: (task?: import("@organi
       if (kind === "url") {
         const result = await collectReadingItem(value, { expectedUserId: submittedUserId });
         if (!isCurrent()) return;
-        toast(collectResultToast(result));
+        toast(collectNotice(result));
         if (result.status !== "error") {
           clearSubmittedSnapshot();
           if (result.status !== "duplicate") onAdded();

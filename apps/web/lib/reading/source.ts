@@ -1,3 +1,5 @@
+import { websiteName } from "./platform";
+
 /** 无外部网页的导入物料使用稳定 URN；不是可点击的外部 URL，也不送去抓取。 */
 export const MATERIAL_URI_PREFIX = "urn:organize:material:";
 /** 文件导入（阶段 D）的原件指纹 URN；同样不是外部 URL。 */
@@ -16,5 +18,5 @@ export function readingSourceLabel(url: string): string {
   if (isMaterialUrl(url)) return "导入物料";
   if (isImportUrl(url)) return "导入文件";
   if (isDigestUrl(url)) return "整理稿";
-  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
+  return websiteName(url);
 }
