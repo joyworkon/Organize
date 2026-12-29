@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { classifyCapture, CAPTURE_MEMO_MAX_LENGTH } from "./classify-capture";
+import { classifyCapture, CAPTURE_MEMO_MAX_LENGTH, instantPasteUrls } from "./classify-capture";
+
+it("即时粘贴只收录完整链接和平台分享文本，避免把文件名、普通文字送去抓取", () => {
+  expect(instantPasteUrls("小林发布了一篇小红书笔记 https://xhslink.com/o/1\nhttps://x.com/a/status/42")).toEqual([
+    "https://xhslink.com/o/1", "https://x.com/a/status/42",
+  ]);
+  expect(instantPasteUrls("https://example.org/a https://example.org/a")).toEqual(["https://example.org/a"]);
+  for (const text of ["example.org", "draft.key", "example.org/a https://example.com", "❤️ https://example.org/a",
+    "明天再读 https://x.com/a/status/42", "https://mp.weixin.qq.com/s/1\n#读书"]) {
+    expect(instantPasteUrls(text)).toEqual([]);
+  }
+});
 
 describe("classifyCapture 统一输入分流", () => {
   it("空白与纯标点 → empty", () => {

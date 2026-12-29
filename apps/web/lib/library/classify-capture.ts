@@ -15,6 +15,17 @@ import { EXPLICIT_HTTP_URL, linkList, extractAllUrls } from "@/lib/inbox/batch-i
 
 export const CAPTURE_MEMO_MAX_LENGTH = 5000;
 
+/** 即时收录比手动确认更保守。无协议域名、文件名和夹带个人文字的输入留在编辑框。 */
+export function instantPasteUrls(raw: string): string[] {
+  const explicit = new Set(extractAllUrls(raw));
+  if (!explicit.size) return [];
+  // 表情或标点也可能是个人批注。允许常规的分隔符，其余保留手动确认。
+  if (isBlankWithoutUrls(raw) && !linkList(raw.trim())) return [];
+  const capture = classifyCapture(raw);
+  const urls = capture.kind === "url" ? [capture.url] : capture.kind === "urls" ? capture.urls : [];
+  return urls.every((url) => explicit.has(url)) ? urls : [];
+}
+
 export type CaptureClassification =
   | { kind: "empty" }
   | { kind: "url"; url: string }

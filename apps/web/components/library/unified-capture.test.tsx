@@ -64,6 +64,51 @@ async function submit(textarea: HTMLTextAreaElement) {
   });
 }
 
+async function paste(text: string, files: File[] = []) {
+  const event = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "clipboardData", { value: { files, getData: () => text } });
+  await act(async () => { container.querySelector("textarea")!.dispatchEvent(event); });
+  return event.defaultPrevented;
+}
+
+it("即时收录需要主动开启，失败保留原稿，不读取文件或已存在的输入，不自动上传图片", async () => {
+  const field = container.querySelector("textarea")!;
+  await act(async () => field.focus());
+  const toggle = container.querySelector<HTMLButtonElement>('[aria-label="粘贴即收录"]')!;
+  const url = "https://mp.weixin.qq.com/s/sample";
+  expect(await paste(url)).toBe(false);
+  await act(async () => toggle.click());
+  expect(await paste(url, [new File(["a"], "example.png")])).toBe(false);
+  expect(await paste("待看 " + url)).toBe(false);
+  expect(mocks.collect).not.toHaveBeenCalled();
+  mocks.collect.mockResolvedValueOnce({ status: "saved", itemId: "saved", imageCount: 3 })
+    .mockResolvedValueOnce({ status: "error", message: "请重试" });
+  const raw = url + "\nhttps://example.com/2";
+  expect(await paste(raw)).toBe(true);
+  expect(mocks.collect).toHaveBeenCalledTimes(2);
+  expect(mocks.collect).toHaveBeenCalledWith(url, { expectedUserId: "user-a" });
+  expect(mocks.copy).not.toHaveBeenCalled();
+  expect(field.value).toBe(raw);
+  expect(await paste(url)).toBe(false);
+  expect(mocks.collect).toHaveBeenCalledTimes(2);
+});
+
+it("即时收录过程中不重复提交，也不会在收到确认时清空新增文字", async () => {
+  const field = container.querySelector("textarea")!;
+  await act(async () => field.focus());
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="粘贴即收录"]')!.click());
+  let resolve!: (value: unknown) => void;
+  mocks.collect.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+  expect(await paste("https://example.org/1")).toBe(true);
+  await submit(field);
+  await type("");
+  expect(await paste("https://example.org/2")).toBe(false);
+  await type("刚记下的灵感");
+  await act(async () => resolve({ status: "saved", itemId: "1" }));
+  expect(mocks.collect).toHaveBeenCalledTimes(1);
+  expect(field.value).toBe("刚记下的灵感");
+});
+
 describe("UnifiedCapture save failures keep the draft", () => {
   it("明确勾选后只为本批新增的支持平台备份图片，换链接需重新选择", async () => {
     vi.stubEnv("NEXT_PUBLIC_MOCK_BACKEND", "false");

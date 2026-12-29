@@ -142,7 +142,7 @@ function LibraryPageInner({ userId }: { userId: string }) {
             ? collectionId
               ? "搜索集合内容"
               : "搜索已加载集合（名称）"
-            : "搜索资料库（标题 / 正文 / 标签）";
+            : "搜索资料库标题、正文或标签";
 
   return (
     <div className="space-y-2 md:space-y-4">

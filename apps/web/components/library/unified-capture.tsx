@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Link2, Paperclip, PenLine } from "@/components/icons";
 import { toast, dismiss as dismissToast } from "@/hooks/use-toast";
 import { isImeComposing } from "@/lib/input/submit-guard";
-import { classifyCapture, CAPTURE_MEMO_MAX_LENGTH } from "@/lib/library/classify-capture";
+import { classifyCapture, CAPTURE_MEMO_MAX_LENGTH, instantPasteUrls } from "@/lib/library/classify-capture";
 import { collectReadingItem, collectResultToast } from "@/lib/reading/collect";
 import { useMemoComposer, MemoSaveActions } from "./memo-submission";
 import { textToMaterialResult } from "@/lib/materials/text-material";
@@ -85,6 +85,10 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
     const showLinks = !legacyActive && !retry && links.length > 0;
     const [batch, setBatch] = useState<LinkBatch | null>(null);
     const [copyRequested, setCopyRequested] = useState(false);
+    // 只在当前账号本次打开的资料库生效，不主动读取剪贴板，也不恢复到下次访问。
+    const [instantPaste, setInstantPaste] = useState(false);
+    const pasteOption = useRef<HTMLLabelElement>(null);
+    const canEnablePaste = !!userId && !input && !retry && !legacyActive && !legacy.input;
     const collecting = useRef(false);
     const allowCopy = showLinks && isLinkList && process.env.NEXT_PUBLIC_MOCK_BACKEND !== "true" &&
       links.some(supportsBackup);
@@ -97,7 +101,8 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
     // 从而丢掉这次点击。点击已派发后再收起空输入区，Esc 也可主动收起。
     useEffect(() => {
       if (!editing) return;
-      const close = () => {
+      const close = (event: MouseEvent) => {
+        if (event.target instanceof Node && pasteOption.current?.contains(event.target)) return;
         if (document.activeElement !== composerRef.current) setEditing(false);
       };
       document.addEventListener("click", close, true);
@@ -170,6 +175,13 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
       }
     }, [userId, notify]);
 
+    // 失败保留完整草稿。收录期间用户续写的内容不应被完成回调抹掉。
+    const saveLinkDraft = async (raw: string, urls: string[], backup = false) => {
+      if (await collectUrls(urls, backup) && aliveRef.current && clearInputIfSame(raw)) {
+        setCopyRequested(false);
+      }
+    };
+
     // 混合内容可先收链接，输入框仍保留个人备注，方便继续编辑或存为速记。
     const saveLinksOnly = async (urls: string[]) => {
       if (saving || collecting.current) return;
@@ -189,11 +201,7 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
         switch (cls.kind) {
           case "url":
           case "urls": {
-            // 部分/全部失败时保留完整原稿，重试由 collectReadingItem 去重兜底
-            if (await collectUrls(cls.kind === "url" ? [cls.url] : cls.urls, allowCopy && copyRequested)) {
-              setCopyRequested(false);
-              clearInputIfSame(rawInput);
-            }
+            await saveLinkDraft(rawInput, cls.kind === "url" ? [cls.url] : cls.urls, allowCopy && copyRequested);
             break;
           }
           case "memo":
@@ -294,6 +302,19 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
             ref={composerRef}
             value={input}
             onFocus={() => setEditing(true)}
+            onPaste={(event) => {
+              if (!instantPaste || !canEnablePaste || saving || collecting.current ||
+                  event.currentTarget.value || event.clipboardData.files.length) return;
+              const raw = event.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
+              const urls = instantPasteUrls(raw);
+              if (!urls.length) return;
+              event.preventDefault();
+              setChoice("library");
+              setCopyRequested(false);
+              updateInput(raw);
+              setSaving(true);
+              void saveLinkDraft(raw, urls).finally(() => setSaving(false));
+            }}
             onChange={(e) => {
               setChoice(legacyActive ? "main" : "library");
               setCopyRequested(false);
@@ -313,10 +334,10 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
                 void handleSubmit();
               }
             }}
-            placeholder={legacyActive ? "继续写速记" : "写速记或粘贴链接"}
+            placeholder={legacyActive ? "继续写速记" : instantPaste && canEnablePaste ? "粘贴链接即收录" : "写速记或粘贴链接"}
             aria-label="资料库统一输入"
             aria-describedby={showLinks ? "capture-link-info" : undefined}
-            rows={expanded ? (showLinks ? 2 : 3) : 1}
+            rows={expanded ? (showLinks || (canEnablePaste && instantPaste) ? 2 : 3) : 1}
             className="min-w-0 flex-1 resize-none bg-transparent py-2.5 text-base leading-6 outline-none placeholder:text-muted-foreground focus-visible:!outline-none md:text-sm"
           />
           {onToggleImports && (
@@ -331,6 +352,16 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
         </div>
         {expanded && (
           <div className={cn("flex flex-wrap items-center justify-end gap-2 pb-2", showLinks && "border-t pt-2")}>
+          {canEnablePaste && (
+            <label ref={pasteOption} className="mr-auto inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs md:min-h-8">
+              <Checkbox aria-label="粘贴即收录" checked={instantPaste} disabled={saving}
+                onCheckedChange={(value) => {
+                  setInstantPaste(value === true);
+                  composerRef.current?.focus({ preventScroll: true });
+                }} />
+              粘贴即收录
+            </label>
+          )}
           {showLinks && (
           <div className="mr-auto flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-5 text-muted-foreground">
             <span id="capture-link-info" className="inline-flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
@@ -392,6 +423,11 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
               onSave={() => void handleSubmit()}
             />
             {allowCopy && copyRequested && <p className="w-full text-xs leading-5 text-muted-foreground">{IMAGE_COPY_HINT}</p>}
+            {canEnablePaste && instantPaste && (
+              <p className="w-full text-xs leading-5 text-muted-foreground">
+                仅限本页空输入框。粘贴完整网址或平台分享文案会直接保存，图片保留原链接。
+              </p>
+            )}
           </div>
         )}
         {batch && <LinkReceipts batch={batch} close={() => setBatch(null)} />}
