@@ -6,6 +6,7 @@ import { TipTapEditor, type TransactionSource } from "@/components/editor/tiptap
 import { useNoteCollab } from "@/hooks/use-note-collab";
 
 const SAVE_THROTTLE_MS = 3000;
+const MAX_SAVE_RETRIES = 2;
 
 interface PublicShareEditorProps {
   token: string;
@@ -35,14 +36,6 @@ interface PublicShareEditorProps {
  */
 const EMPTY_DOC = { type: "doc", content: [] } as Record<string, unknown>;
 
-/** 从 TipTap JSON 提取纯文本（播种判定用） */
-function docText(node: Record<string, unknown>): string {
-  if (typeof node.text === "string") return node.text;
-  const content = node.content;
-  if (!Array.isArray(content)) return "";
-  return content.map((c) => docText(c as Record<string, unknown>)).join("");
-}
-
 export default function PublicShareEditor({
   token,
   noteId,
@@ -68,39 +61,42 @@ export default function PublicShareEditor({
     [collab.selfColor]
   );
 
+  const liveProvider = collab.synced && (!collab.readOnly || collab.hasRoomContent) ? collab.provider : null;
+  const binding = useMemo(() => liveProvider
+    ? { provider: liveProvider, user: collabUser, seedContent: collab.readOnly ? null : seedContent }
+    : null, [liveProvider, collabUser, seedContent, collab.readOnly]);
+
   const lastJsonRef = useRef<Record<string, unknown> | null>(null);
+  const pendingRef = useRef(false);
   const savingRef = useRef(false);
-  const forbiddenRef = useRef(false);
-  // 083 每日写入额度用尽：与「权限被收回」是两回事——权限还在，只是今天写不动了。
-  // 一旦收到就该停掉后续保存尝试，否则每次编辑都白打一次请求
-  const quotaRef = useRef(false);
-  // 播种判定：属主有内容时，快照必须仍包含种子文本才允许落库——协作编辑器在
-  // 播种完成前是空文档，期间任何 user 来源事务（链接刷新 dispatch 等）产生的
-  // 空/半空文档绝不能写快照（会把 DB 内容清掉）。
-  // seedContent 为 null（本来就是空笔记）则不设此门。
-  const seedText = useMemo(() => (seedContent ? docText(seedContent) : ""), [seedContent]);
-  const [dirty, setDirty] = useState(false);
+  const writableRef = useRef(false);
+  const syncedRef = useRef(false);
+  // null 表示没有定时保存，0 是首轮。用轮次区分同步失败后的重试，避免 React
+  // 合并同一批次中的 false → true，导致 effect 不再调度。
+  const [saveAttempt, setSaveAttempt] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [revoked, setRevoked] = useState(false);
   const [quotaBlocked, setQuotaBlocked] = useState(false);
 
-  const shouldSave = useCallback(
-    (json: Record<string, unknown> | null): json is Record<string, unknown> =>
-      !!json &&
-      !forbiddenRef.current &&
-      !quotaRef.current &&
-      (!seedText || docText(json).includes(seedText)),
-    [seedText]
-  );
+  // 等实际同步/播种完成再收本地变更。用正文是否仍包含原文来判断会误拦正常改写。
+  const editable = !!binding && (!seedContent || collab.hasRoomContent) && !collab.readOnly && !revoked;
+  writableRef.current = editable && !quotaBlocked;
+  syncedRef.current = collab.connectionSynced;
 
-  const flushSave = useCallback(async () => {
+  const flushSave = useCallback(async (attempt: number) => {
     const json = lastJsonRef.current;
-    // synced 前不上抛快照：Y.Doc 未同步/未播种时的空文档会把 DB 内容清掉
-    // （与 notes 页「协作模式必须等首次同步后再补」同一合同）
-    if (!shouldSave(json) || savingRef.current || !collab.synced) return;
+    if (!json || !pendingRef.current || !writableRef.current || !syncedRef.current || savingRef.current) return;
+    pendingRef.current = false;
+    setSaveAttempt(null);
     savingRef.current = true;
     setSaving(true);
+    const retry = () => {
+      // 新输入已有自己的保存计划。仅对传输失败和服务端暂时不可用做有限重试。
+      if (pendingRef.current || !writableRef.current) return;
+      pendingRef.current = true;
+      if (attempt < MAX_SAVE_RETRIES) setSaveAttempt(attempt + 1);
+    };
     try {
       const res = await fetch(`/api/public-share/${token}/save`, {
         method: "POST",
@@ -110,66 +106,90 @@ export default function PublicShareEditor({
       const data = (await res.json().catch(() => ({}))) as { status?: string; error?: string };
       if (data.status === "forbidden") {
         // 权限已被实时收回（改回只读/关闭/过期）：立即停写并置只读
-        forbiddenRef.current = true;
+        writableRef.current = false;
         setRevoked(true);
         return;
       }
       if (data.status === "quota_exceeded") {
         // 083 每日写入额度用尽。**不能**置只读——权限并未被收回，谎称收回会让
         // 访客以为分享者关掉了链接。如实提示并停掉后续尝试即可（额度次日重置）
-        quotaRef.current = true;
+        writableRef.current = false;
         setQuotaBlocked(true);
         return;
       }
-      if (!res.ok) {
+      if (!res.ok || data.status !== "ok") {
+        if (res.status >= 500 || res.status === 408) retry();
         setNotice(data.error || "快照保存失败，内容仍在实时会话中");
+      } else {
+        setNotice(null);
       }
     } catch {
+      retry();
       setNotice("快照保存失败，内容仍在实时会话中");
     } finally {
       savingRef.current = false;
       setSaving(false);
     }
-  }, [token, collab.synced, shouldSave]);
+  }, [token]);
 
-  // 协作会话在线时 Y.Doc 是事实源：节流把最新 JSON 覆盖写到快照通道
+  // 在途保存期间的输入保留在下一轮，不能在前一轮结束前清掉。
   useEffect(() => {
-    if (!dirty || !enabled) return;
-    const timer = setTimeout(() => {
-      setDirty(false);
-      void flushSave();
-    }, SAVE_THROTTLE_MS);
+    if (saveAttempt === null || saving || !editable || quotaBlocked || !collab.connectionSynced) return;
+    const delay = SAVE_THROTTLE_MS * Math.max(1, saveAttempt);
+    const timer = setTimeout(() => void flushSave(saveAttempt), delay);
     return () => clearTimeout(timer);
-  }, [dirty, enabled, flushSave]);
+  }, [saveAttempt, saving, editable, quotaBlocked, collab.connectionSynced, flushSave]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      if (!pendingRef.current || !writableRef.current) return;
+      setSaveAttempt(0);
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, []);
 
   // 卸载/切页前尽力补一次快照（fetch keepalive，页面关闭也能发出）
   useEffect(() => {
+    // 访客没有账号草稿。断线时禁止提交单方快照，关闭前提醒保留尚未同步的输入。
+    const warnIfDisconnected = (event: BeforeUnloadEvent) => {
+      if (!writableRef.current || syncedRef.current || !pendingRef.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
     const handler = () => {
-      if (!shouldSave(lastJsonRef.current) || !collab.synced) return;
+      if (!writableRef.current || !syncedRef.current || !pendingRef.current || !lastJsonRef.current) return;
+      pendingRef.current = false;
+      setSaveAttempt(null);
       void fetch(`/api/public-share/${token}/save`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: lastJsonRef.current, expected_revision: null }),
         keepalive: true,
-      });
+      }).catch(() => { pendingRef.current = true; });
     };
+    window.addEventListener("beforeunload", warnIfDisconnected);
     window.addEventListener("pagehide", handler);
     return () => {
+      window.removeEventListener("beforeunload", warnIfDisconnected);
       window.removeEventListener("pagehide", handler);
       handler();
     };
-  }, [token, collab.synced, shouldSave]);
+  }, [token]);
 
-  // 只有「用户主动编辑」才标脏快照：hydrate（同步前的空文档/补块 id）与
-  // remote-sync（对端编辑，对端自己会保存）都不写快照——否则同步窗口内的
-  // 空文档会把 DB 内容清掉（notes 页同一合同的镜像）
+  // 只由本地输入排队。等待节流期间若收到对端改动，保存合并后的正文，避免写回旧版本。
   const handleUpdate = useCallback(
     (content: Record<string, unknown>, source: TransactionSource) => {
-      if (source !== "user") return;
+      if (source === "remote-sync") {
+        if (collab.hasRoomContent) lastJsonRef.current = content;
+        return;
+      }
+      if (source !== "user" || !writableRef.current) return;
       lastJsonRef.current = content;
-      setDirty(true);
+      pendingRef.current = true;
+      setSaveAttempt(0);
     },
-    []
+    [collab.hasRoomContent]
   );
 
   // 降级：mock 后端 / WS 未配置 → 只读静态视图（不假成功）
@@ -195,7 +215,7 @@ export default function PublicShareEditor({
       {notice && (
         <Notice tone="warning" text={notice} onClose={() => setNotice(null)} />
       )}
-      {revoked ? (
+      {revoked || collab.readOnly ? (
         <Notice
           tone="warning"
           text="分享者已关闭可编辑权限，当前为只读视图。"
@@ -207,6 +227,9 @@ export default function PublicShareEditor({
           text="今天的编辑次数已达这条链接的上限，改动暂时无法保存（实时会话内仍可编辑）。明天恢复，或请分享者重新分享。"
         />
       ) : null}
+      {editable && !collab.connectionSynced && !quotaBlocked && (
+        <Notice tone="warning" text="正在重新连接。请保持页面打开，连接恢复后再同步这段时间的修改。" />
+      )}
       {!collab.synced && collab.status !== "error" && (
         <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -221,22 +244,12 @@ export default function PublicShareEditor({
       )}
       <div className="relative">
         <TipTapEditor
+          key={binding?.provider.document.clientID ?? "snapshot"}
           noteId={noteId}
-          content={seedContent ?? EMPTY_DOC}
-          editable={collab.synced && !revoked}
+          content={lastJsonRef.current ?? seedContent ?? EMPTY_DOC}
+          editable={editable}
           disableTaskItemToggle
-          collab={
-            // 绑定协作必须等首次同步完成：synced 一到，播种租约请求是房间里的
-            // 第一个动作（UniqueID 的 onCreate 也要等编辑器创建——此时不再有
-            // 「同步即抢跑补 id」把服务端播种阶段提前结束的竞态）
-            collab.provider && collab.synced
-              ? {
-                  provider: collab.provider,
-                  user: collabUser,
-                  seedContent,
-                }
-              : null
-          }
+          collab={binding}
           onUpdate={handleUpdate}
         />
         {saving && (

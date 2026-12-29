@@ -96,6 +96,7 @@ export function getMultiSelectedBlocks(editor: Editor): number[] {
 }
 
 export function setMultiSelectedBlocks(editor: Editor, positions: number[]) {
+  if (!positions.length && !multiSelectKey.getState(editor.state)?.size) return;
   editor.view.dispatch(editor.state.tr.setMeta(multiSelectKey, new Set(positions)));
 }
 

@@ -17,7 +17,7 @@ import { SHARED_NOTE_ROLE_UNVERIFIED_LABEL } from "@/lib/share/shared-notes-role
  * 「与我共享」列表页（P5-02 卡 4）。
  *
  * 数据来自 useSharedNotes：非属主笔记经 064 RLS 直读（不需要专门的列表 RPC），
- * 我的角色逐条取 resource_role()。编辑器为 viewer 时只读、editor 可写
+ * 我的角色由 shared_note_roles 批量返回。编辑器为 viewer 时只读、editor 可写
  * （notes/[id] 页内按角色切换保存 RPC）。
  */
 export default function SharedNotesPage() {

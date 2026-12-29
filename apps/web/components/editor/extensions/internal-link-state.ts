@@ -30,12 +30,19 @@ export const InternalLinkStateDecorations = Extension.create<InternalLinkStateOp
 
   addProseMirrorPlugins() {
     const getStates = this.options.getStates;
+    let lastStates: ReturnType<typeof getStates> | undefined;
+    let hasInvalidLinks = false;
     return [
       new Plugin({
         key: internalLinkStateKey,
         props: {
           decorations(state) {
             const states = getStates();
+            if (states !== lastStates) {
+              lastStates = states;
+              hasInvalidLinks = Object.values(states).some((row) => row.state !== "active");
+            }
+            if (!hasInvalidLinks) return DecorationSet.empty;
             const ranges: LinkRange[] = [];
             state.doc.descendants((node, pos) => {
               if (!node.isText) return true;

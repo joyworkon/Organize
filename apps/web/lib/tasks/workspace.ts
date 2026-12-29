@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction 
 import { createClient } from "@/lib/supabase/client";
 import type { Task, TaskList, TaskWithTags } from "@organize/shared";
 import type { SidebarSelection } from "@/components/tasks/task-sidebar";
-import { EMPTY_WORKSPACE, TaskReadError, fetchTaskWorkspace, type TaskWorkspaceData } from "./repository-load";
+import { EMPTY_WORKSPACE, TaskReadError, fetchTaskWorkspace, type TaskReadTrigger, type TaskWorkspaceData } from "./repository-load";
 export { fetchTaskWorkspace, type TaskWorkspaceData } from "./repository-load";
 
 export function taskDate(task: Task): string | null {
@@ -169,13 +169,13 @@ export function useTaskWorkspaceData(options?: {
   const [error, setError] = useState<string | null>(null);
   const sequence = useRef<symbol | null>(null);
 
-  const refetch = useCallback(async (opts?: { silent?: boolean }) => {
+  const refetch = useCallback(async (opts?: { silent?: boolean; trigger?: TaskReadTrigger }) => {
     if (!enabled) return false;
     const current = Symbol();
     sequence.current = current;
     if (!opts?.silent) setLoading(true);
     try {
-      const next = await fetchTaskWorkspace(supabase, saved.current, includeDependencies);
+      const next = await fetchTaskWorkspace(supabase, saved.current, includeDependencies, opts?.trigger);
       if (current !== sequence.current) return false;
       saved.current = next;
       setData(next);
@@ -215,9 +215,9 @@ export function useTaskWorkspaceData(options?: {
       setLoading(false);
       return;
     }
-    void refetch();
-    const reload = () => { void refetch({ silent: true }); };
-    const retry = () => { void refetch(); };
+    void refetch({ trigger: "mount" });
+    const reload = (trigger: Event) => { void refetch({ silent: true, trigger }); };
+    const retry = (trigger: Event) => { void refetch({ trigger }); };
     window.addEventListener("organize:tasks-changed", reload);
     window.addEventListener("organize:tasks-retry", retry);
     return () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createMockClient } from "@/lib/supabase/mock-client";
 import { fetchTaskWorkspace, TaskReadError } from "./repository-load";
 
@@ -34,6 +34,54 @@ function fixture() {
 }
 
 describe("任务工作台的读取与回退", () => {
+  it("侧栏和主页面同轮只读一次公共表，依赖按需获取，下一轮重新读取", async () => {
+    const { client } = fixture();
+    const from = vi.spyOn(client, "from");
+    const rpc = vi.spyOn(client, "rpc");
+    const [sidebar, page] = await Promise.all([
+      fetchTaskWorkspace(client, undefined, false, "mount"),
+      fetchTaskWorkspace(client, undefined, true, "mount"),
+    ]);
+    expect(sidebar.tasks).toEqual(page.tasks);
+    expect(sidebar.dependencies).toEqual([]);
+    expect(page.dependencies).toHaveLength(1);
+    expect(from.mock.calls.map(([table]) => table).sort()).toEqual(
+      ["tags", "task_dependencies", "task_lists", "task_tags", "tasks"]
+    );
+    expect(rpc).toHaveBeenCalledTimes(1);
+    const change = new Event("organize:tasks-changed");
+    await Promise.all([
+      fetchTaskWorkspace(client, sidebar, false, change),
+      fetchTaskWorkspace(client, page, true, change),
+    ]);
+    expect(rpc).toHaveBeenCalledTimes(2);
+    await fetchTaskWorkspace(client, page, true, "mount");
+    expect(rpc).toHaveBeenCalledTimes(3);
+  });
+
+  it("不复用其他账号、写后事件、手动重试的读取，局部失败分别回退自己的快照", async () => {
+    const { client, failures } = fixture();
+    const first = await fetchTaskWorkspace(client);
+    failures.task_lists = "error";
+    const rpc = vi.spyOn(client, "rpc");
+    const other = { data: { user: { id: "another" } }, error: null };
+    vi.spyOn(client.auth, "getUser").mockResolvedValueOnce(other as Awaited<ReturnType<typeof client.auth.getUser>>);
+    const [switched, sidebar, page] = await Promise.all([
+      fetchTaskWorkspace(client, first, true, "mount"),
+      fetchTaskWorkspace(client, undefined, false, "mount"),
+      fetchTaskWorkspace(client, first, true, "mount"),
+      fetchTaskWorkspace(client, first, false, new Event("organize:tasks-changed")),
+      fetchTaskWorkspace(client, first, true, new Event("organize:tasks-changed")),
+      fetchTaskWorkspace(client, first),
+      fetchTaskWorkspace(client, first),
+    ]);
+    expect(rpc).toHaveBeenCalledTimes(6);
+    expect(switched.ownerId).toBe("another");
+    expect(switched.lists).toEqual([]);
+    expect(sidebar.lists).toEqual([]);
+    expect(page.lists).toBe(first.lists);
+  });
+
   it("读 RPC 的 data、映射分类和标签，恢复与读取并发时每个任务只显示一次", async () => {
     const { client, rows, failures } = fixture();
     const first = await fetchTaskWorkspace(client);

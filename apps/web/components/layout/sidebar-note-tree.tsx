@@ -408,6 +408,7 @@ export function SidebarNoteTree({
                   ) : (
                     <>
                       <Link
+                        prefetch={false}
                         href={`/notes/${note.id}`}
                         onClick={onNavigate}
                         onDragStart={(event) => {
@@ -555,7 +556,7 @@ export function SidebarNoteTree({
           >
             {showAll ? "收起" : `查看更多（${hiddenCount}）`}
           </button>
-          <Link href="/notes" onClick={onNavigate} className="py-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
+          <Link prefetch={false} href="/notes" onClick={onNavigate} className="py-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
             全部笔记
           </Link>
         </div>

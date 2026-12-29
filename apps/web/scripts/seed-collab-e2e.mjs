@@ -50,6 +50,8 @@ const WORKSPACE_ID = "ee000000-0000-4000-8000-000000000002";
 // （PR #313 调查：CI collab.spec:70 两次丢字均伴随污染段落）。隔离后互不影响
 const REVOCATION_NOTE_ID = "ee000000-0000-4000-8000-000000000003";
 
+const LIST_NOTE_ID = "ee000000-0000-4000-8000-000000000004";
+
 const db = createClient(url, serviceKey, {
   auth: { persistSession: false },
   db: { schema: "public" },
@@ -88,7 +90,7 @@ if (noteErr) throw new Error(`note: ${noteErr.message}`);
 // 重跑清理：删固定 UUID 笔记的协作 ydoc 残留（067）。上轮运行落下的 blob 比
 // 本次种子的 notes.updated_at 新时会先回放旧内容而非重新播种，破坏
 // 「每次重跑同一起点」（A04：真实后端 E2E 必须可重复运行）
-for (const noteId of [NOTE_ID, REVOCATION_NOTE_ID]) {
+for (const noteId of [NOTE_ID, REVOCATION_NOTE_ID, LIST_NOTE_ID]) {
   const { error: ydocErr } = await db.from("note_ydocs").delete().eq("note_id", noteId);
   if (ydocErr) throw new Error(`note_ydocs cleanup ${noteId}: ${ydocErr.message}`);
 }
@@ -100,7 +102,7 @@ const { error: revocationNoteErr } = await db.from("notes").upsert(
     title: "撤权端到端验证笔记",
     content: {
       type: "doc",
-      content: [{ type: "paragraph" }, { type: "paragraph" }],
+      content: [{ type: "paragraph", content: [{ type: "text", text: "原始快照" }] }, { type: "paragraph" }],
     },
     content_revision: 0,
   },
@@ -108,23 +110,33 @@ const { error: revocationNoteErr } = await db.from("notes").upsert(
 );
 if (revocationNoteErr) throw new Error(`revocation note: ${revocationNoteErr.message}`);
 
+// 已有块 ID 的清单，含不随输入变化的内链。打开它不应触发任何正文迁移。
+const paragraph = (id, text, marks = []) => ({
+  type: "paragraph", attrs: { id }, content: [{ type: "text", text, marks }],
+});
+const { error: listErr } = await db.from("notes").upsert({
+  id: LIST_NOTE_ID,
+  user_id: userA,
+  title: "协作请求量验证",
+  content_revision: 0,
+  content: { type: "doc", content: [
+    paragraph("start", "输入区"),
+    paragraph("link", "关联笔记", [{ type: "link", attrs: { href: `/notes/${NOTE_ID}` } }]),
+    { type: "bulletList", content: Array.from({ length: 256 }, (_, i) => ({
+      type: "listItem", attrs: { id: `item-${i}` }, content: [paragraph(`p-${i}`, `清单第 ${i + 1} 项`)],
+    })) },
+  ] },
+});
+if (listErr) throw new Error(`list note: ${listErr.message}`);
+
 const { error: aclErr } = await db.from("resource_acl").upsert(
-  [
-    {
-      workspace_id: WORKSPACE_ID,
-      resource_type: "note",
-      resource_id: NOTE_ID,
-      access_role: "editor",
-      created_by: userA,
-    },
-    {
-      workspace_id: WORKSPACE_ID,
-      resource_type: "note",
-      resource_id: REVOCATION_NOTE_ID,
-      access_role: "editor",
-      created_by: userA,
-    },
-  ],
+  [NOTE_ID, REVOCATION_NOTE_ID, LIST_NOTE_ID].map((resource_id) => ({
+    workspace_id: WORKSPACE_ID,
+    resource_type: "note",
+    resource_id,
+    access_role: "editor",
+    created_by: userA,
+  })),
   { onConflict: "workspace_id,resource_type,resource_id" }
 );
 if (aclErr) throw new Error(`acl: ${aclErr.message}`);
@@ -136,6 +148,7 @@ writeFileSync(
     {
       noteId: NOTE_ID,
       revocationNoteId: REVOCATION_NOTE_ID,
+      listNoteId: LIST_NOTE_ID,
       userA: { email: USERS[0].email, password: PASSWORD },
       userB: { email: USERS[1].email, password: PASSWORD },
       // A05-4：撤权 E2E 直删 workspace_members 需要 userB 的 auth uid。

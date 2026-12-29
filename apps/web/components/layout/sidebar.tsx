@@ -108,6 +108,7 @@ export function Sidebar() {
     pathname === "/tasks/lessons";
   const isTaskListContext = isTaskWorkspace && !isGlobalTaskTool;
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [desktop, setDesktop] = useState<boolean | null>(null);
   const menuTriggerRef = useRef<HTMLElement | null>(null);
   const openSearchAfterCloseRef = useRef(false);
   useEffect(() => {
@@ -124,9 +125,13 @@ export function Sidebar() {
   }, [mobileOpen]);
   useEffect(() => {
     const query = window.matchMedia("(min-width: 768px)");
-    const closeOnDesktop = () => { if (query.matches) setMobileOpen(false); };
-    query.addEventListener("change", closeOnDesktop);
-    return () => query.removeEventListener("change", closeOnDesktop);
+    const syncLayout = () => {
+      setDesktop(query.matches);
+      if (query.matches) setMobileOpen(false);
+    };
+    syncLayout();
+    query.addEventListener("change", syncLayout);
+    return () => query.removeEventListener("change", syncLayout);
   }, []);
   const [collapsed, setCollapsed] = useState(false);
   const [notesExpanded, setNotesExpanded] = useState(false);
@@ -140,13 +145,19 @@ export function Sidebar() {
   const [noteTreeError, setNoteTreeError] = useState<string | null>(null);
   const lastNoteRowsRef = useRef<SidebarNoteItem[] | null>(null);
   const [creatingNote, setCreatingNote] = useState(false);
+  // 手机收起抽屉后，不在隐藏的桌面导航里读取整棵树、待办或标签。
+  const visible = desktop === true || mobileOpen;
+  const showSections = visible && (!collapsed || mobileOpen);
+  const showNotes = showSections && notesExpanded;
+  const showTags = showSections && libraryExpanded;
+  const noteGroups = useNoteGroups(showNotes);
   // 资料库分组下的标签快捷列表：展开时拉取，标签增删经 organize:tags-changed 事件刷新
   const { tags: sidebarTags, loadError: sidebarTagsLoadError, refresh: refreshSidebarTags } =
-    useAllTags();
+    useAllTags(showTags);
   const supabase = useMemo(() => createClient(), []);
   // 待办仓库懒加载：tasks/lists 只服务展开后的 TaskSidebar 与建清单（见下方 tasksExpanded 块），
   // 未展开且不在待办路由时不拉全量任务；从 localStorage 恢复展开态后门开，再拉取
-  const tasksFetchEnabled = tasksExpanded || isTaskWorkspace;
+  const tasksFetchEnabled = showSections && (tasksExpanded || isTaskWorkspace);
   const {
     tasks,
     lists,
@@ -160,12 +171,12 @@ export function Sidebar() {
     has: hasSharedNotes,
     loadError: sharedNotesLoadError,
     refresh: refreshSharedNotesPresence,
-  } = useHasSharedNotes();
+  } = useHasSharedNotes(visible);
   const {
     has: hasTeamWorkspaces,
     loadError: teamWorkspacesLoadError,
     refresh: refreshTeamWorkspacesPresence,
-  } = useHasTeamWorkspaces();
+  } = useHasTeamWorkspaces(visible);
 // 一级导航 = 静态项 + 条件项（与我共享 / 协作空间，插在「资料库」之后成组；
 // 两个条件入口各自探测，mock 后端恒隐藏）
 const visibleNavItems = useMemo(() => {
@@ -204,15 +215,16 @@ const visibleNavItems = useMemo(() => {
   }, [isTaskWorkspace, pathname]);
 
   const treeReadId = useRef(0);
-  const loadNoteTree = useCallback(async () => {
+  const loadNoteTree = useCallback(async (event?: Event) => {
     const currentRead = ++treeReadId.current;
     setNotesLoading(true);
     try {
       const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-      const { data, error } = await readNoteTree(supabase, user.id);
+        data: { session },
+      } = await supabase.auth.getSession();
+      const user = session?.user;
+      if (!user || treeReadId.current !== currentRead) return;
+      const { data, error } = await readNoteTree(supabase, user.id, event);
       if (treeReadId.current !== currentRead) return;
       const plan = nextSidebarNoteTreeAfterLoad({
         previous: lastNoteRowsRef.current,
@@ -231,16 +243,16 @@ const visibleNavItems = useMemo(() => {
   }, [supabase]);
 
   useEffect(() => {
-    if (notesExpanded) void loadNoteTree();
-  }, [loadNoteTree, notesExpanded, pathname]);
+    if (showNotes) void loadNoteTree();
+  }, [loadNoteTree, showNotes, pathname]);
 
   useEffect(() => {
-    const reload = () => {
-      if (notesExpanded) void loadNoteTree();
+    const reload = (event: Event) => {
+      if (showNotes) void loadNoteTree(event);
     };
     window.addEventListener("organize:notes-changed", reload);
     return () => window.removeEventListener("organize:notes-changed", reload);
-  }, [loadNoteTree, notesExpanded]);
+  }, [loadNoteTree, showNotes]);
 
   // 树查询失败的一行小字提示 + 重试：树为空时替代「还没有笔记」，树非空时附在旧树下方
   const noteTreeErrorLine = noteTreeError && (
@@ -277,16 +289,12 @@ const visibleNavItems = useMemo(() => {
 
   // 展开资料库分组时拉标签；其他处增删标签后经事件同步
   useEffect(() => {
-    if (libraryExpanded) void refreshSidebarTags();
-  }, [libraryExpanded, refreshSidebarTags]);
-
-  useEffect(() => {
     const reloadTags = () => {
-      if (libraryExpanded) void refreshSidebarTags();
+      if (showTags) void refreshSidebarTags();
     };
     window.addEventListener("organize:tags-changed", reloadTags);
     return () => window.removeEventListener("organize:tags-changed", reloadTags);
-  }, [libraryExpanded, refreshSidebarTags]);
+  }, [showTags, refreshSidebarTags]);
 
   // 快捷列表按总使用量排序，最多展示 20 个，其余走「管理标签」
   const visibleSidebarTags = useMemo(() => {
@@ -368,7 +376,9 @@ const visibleNavItems = useMemo(() => {
     router.refresh();
   };
 
-  const NavContent = ({
+  // 保持子树的组件身份稳定。若把每轮新建的函数当 JSX 组件，任一侧栏状态变化都会
+  // 卸载再挂载整棵树，反复读取分组、重置滚动位置和焦点。
+  const renderNavContent = ({
     compact = false,
     collapsible = false,
     onClose,
@@ -385,6 +395,7 @@ const visibleNavItems = useMemo(() => {
         )}
       >
         <Link
+          prefetch={false}
           href="/"
           className={cn("flex items-center text-lg font-semibold", compact ? "hidden" : "gap-2")}
           title={compact ? "Cairn" : undefined}
@@ -466,6 +477,7 @@ const visibleNavItems = useMemo(() => {
                   )}
                 >
                   <Link
+                    prefetch={false}
                     href="/library"
                     aria-current={isActive ? "page" : undefined}
                     onClick={() => setMobileOpen(false)}
@@ -523,6 +535,7 @@ const visibleNavItems = useMemo(() => {
                         const tagActive = pathname.startsWith("/library") && activeTagId === tag.id;
                         return (
                           <Link
+                            prefetch={false}
                             key={tag.id}
                             // 标签快捷列表语义 = 稍后读标签筛选（阶段 C 起带 view=reading 直达该视图）
                             href={`/library?view=reading&tags=${tag.id}`}
@@ -544,6 +557,7 @@ const visibleNavItems = useMemo(() => {
                       })
                     )}
                     <Link
+                      prefetch={false}
                       href="/tags"
                       onClick={() => setMobileOpen(false)}
                       className="flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
@@ -569,6 +583,7 @@ const visibleNavItems = useMemo(() => {
                   )}
                 >
                   <Link
+                    prefetch={false}
                     href="/tasks?scope=all"
                     aria-current={isActive ? "page" : undefined}
                     onClick={() => {
@@ -638,6 +653,7 @@ const visibleNavItems = useMemo(() => {
                   )}
                 >
                   <Link
+                    prefetch={false}
                     href="/notes"
                     aria-current={isActive ? "page" : undefined}
                     onClick={() => setMobileOpen(false)}
@@ -683,6 +699,7 @@ const visibleNavItems = useMemo(() => {
                       const active = pathname === `/notes/${recent.id}`;
                       return (
                         <Link
+                          prefetch={false}
                           key={recent.id}
                           href={`/notes/${recent.id}`}
                           onClick={() => setMobileOpen(false)}
@@ -713,6 +730,7 @@ const visibleNavItems = useMemo(() => {
                     ) : (
                       <>
                         <SidebarGroupedNotes
+                          noteGroups={noteGroups}
                           nodes={noteTree}
                           allNotes={noteRows}
                           pathname={pathname}
@@ -728,6 +746,7 @@ const visibleNavItems = useMemo(() => {
           }
           return (
             <Link
+              prefetch={false}
               key={item.href}
               href={item.href}
               aria-current={isActive ? "page" : undefined}
@@ -808,7 +827,7 @@ const visibleNavItems = useMemo(() => {
     <>
       {/* 桌面端侧边栏 */}
       <aside className="organize-sidebar-desktop hidden transition-[width] duration-200 md:fixed md:inset-y-0 md:flex md:flex-col md:border-r md:bg-sidebar md:text-sidebar-foreground">
-        <NavContent compact={collapsed} collapsible />
+        {desktop !== false && renderNavContent({ compact: collapsed, collapsible: true })}
       </aside>
 
       <Dialog open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -826,7 +845,7 @@ const visibleNavItems = useMemo(() => {
             <DialogTitle>应用导航</DialogTitle>
             <DialogDescription>工作区、资料标签、笔记目录、任务清单与应用设置</DialogDescription>
           </DialogHeader>
-          <NavContent onClose={() => setMobileOpen(false)} />
+          {renderNavContent({ onClose: () => setMobileOpen(false) })}
         </DialogContent>
       </Dialog>
     </>
@@ -840,18 +859,20 @@ const GROUP_COLLAPSED_KEY = "organize-sidebar-note-groups-collapsed";
  * 每段各自「前 5 篇 + 查看更多」；分组标题可折叠（记住状态），也可以把侧栏里的笔记拖到分组标题上归类。
  */
 function SidebarGroupedNotes({
+  noteGroups,
   nodes,
   allNotes,
   pathname,
   onNavigate,
 }: {
+  noteGroups: ReturnType<typeof useNoteGroups>;
   nodes: NoteTreeNode[];
   /** 全部未删除笔记的扁平行，喂给行内「移动到…」对话框 */
   allNotes: SidebarNoteItem[];
   pathname: string;
   onNavigate: () => void;
 }) {
-  const { supabase, userId, groups, membership, loadError: groupsLoadError } = useNoteGroups();
+  const { supabase, userId, groups, membership, loadError: groupsLoadError } = noteGroups;
   const online = useOnlineStatus();
   // 分组加载失败的一行小字提示：toast 会消失，侧栏静默显示旧分组等于掩盖失败
   const groupsLoadErrorLine = shouldShowGroupsLoadError(groupsLoadError, online) && (

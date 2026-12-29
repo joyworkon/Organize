@@ -43,6 +43,20 @@ export interface NoteSaveConflict {
   actor: ConflictActor;
 }
 
+type PageAttributes = Omit<NoteDraftSnapshot, "content" | "title">;
+
+/** 正文只放 p_content。088 的 p_title=null 和未传的页面属性都保留数据库当前值。 */
+function saveFields(snapshot: NoteDraftSnapshot, baseline: NoteDraftSnapshot | null) {
+  const { content, title, ...page } = snapshot;
+  const attributes: Partial<PageAttributes> = page;
+  if (baseline) {
+    for (const key of Object.keys(page) as (keyof PageAttributes)[]) {
+      if (page[key] === baseline[key]) delete attributes[key];
+    }
+  }
+  return { pContent: content, pTitle: title === baseline?.title ? null : title, pNoteSnapshot: attributes };
+}
+
 /** 保存通道：页面注入 supabase 适配实现；测试注入 fake。 */
 export interface NoteSaveTransport {
   /** 原子保存 RPC（v1 乐观锁 / v2 协作快照），返回 { data, error } 形状 */
@@ -51,10 +65,10 @@ export interface NoteSaveTransport {
     pNoteId: string;
     pContent: unknown;
     pExpectedNoteRevision: number | null;
-    pTitle: string;
+    pTitle: string | null;
     pTaskMutations: unknown[] | null;
     pMutationId: string;
-    pNoteSnapshot: NoteDraftSnapshot;
+    pNoteSnapshot: Partial<PageAttributes>;
   }): Promise<{
     data: {
       status?: string;
@@ -181,6 +195,9 @@ export function createNoteSaveSession(deps: NoteSaveSessionDeps): NoteSaveSessio
   // 旧会话的排空循环此时必须立即失效——即使 destroy 尚未执行（兜底 flush 在途中）。
   // 页面内的就地修改（Object.assign / 属性赋值）保持同一对象身份，不受影响。
   let boundDraft = draftRef.current;
+  // 协作快照没有 revision 拦截。记住上次确认的页面属性，避免仅改正文时把
+  // 别人修改的标题、封面等覆盖回本地旧值。只保存标量，不额外持有大文档。
+  let savedPage: NoteDraftSnapshot | null = null;
   const draftOwnershipLost = () => draftRef.current !== boundDraft;
   let dirty = false;
   let revision = 0;
@@ -293,12 +310,10 @@ export function createNoteSaveSession(deps: NoteSaveSessionDeps): NoteSaveSessio
     const { data: result, error: rpcErr } = await transport.save({
       rpcName,
       pNoteId: noteId,
-      pContent: snapshot.content,
+      ...saveFields(snapshot, collabActive ? savedPage : null),
       pExpectedNoteRevision: collabActive ? null : revision,
-      pTitle: snapshot.title,
       pTaskMutations: mutations.mutations.length > 0 ? mutations.mutations : null,
       pMutationId: mutationId,
-      pNoteSnapshot: snapshot,
     }).catch((error: unknown) => ({ data: null, error }));
     if (probe) {
       const saveOk = !rpcErr && result?.status === "ok";
@@ -379,6 +394,7 @@ export function createNoteSaveSession(deps: NoteSaveSessionDeps): NoteSaveSessio
     clearRetry();
     ui.offlinePending = false;
     revision = result.note_revision;
+    savedPage = { ...snapshot, content: null };
     setSaveError("");
     ui.lastSavedAt = new Date();
     conflict = null;
@@ -435,6 +451,7 @@ export function createNoteSaveSession(deps: NoteSaveSessionDeps): NoteSaveSessio
       boundDraft = draftRef.current;
       Object.assign(draftRef.current, draft);
       revision = baseRevision;
+      savedPage = { ...draft, content: null };
       dirty = false;
       lastSource = "user";
       notifyUi();
@@ -511,6 +528,14 @@ export function createNoteSaveSession(deps: NoteSaveSessionDeps): NoteSaveSessio
         }
         let lastRound: Awaited<ReturnType<typeof runSaveRound>> | null = null;
         while (dirty) {
+          // 上一轮 RPC / 补交创建等待期间连接或权限可能变化。此时保留新输入等下一次同步。
+          if (!deps.isOnline()) {
+            persistDraft();
+            ui.offlinePending = true;
+            return { status: "offline-pending" };
+          }
+          const role = deps.getRole();
+          if (!role || role === "viewer") return { status: "not-needed" };
           lastRound = await runSaveRound();
           if (lastRound.kind !== "ok") break;
         }

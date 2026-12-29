@@ -36,3 +36,40 @@ export function sharedNotesRoleLoadError(
     ? SHARED_NOTES_ROLE_LOAD_ERROR_MESSAGE
     : null;
 }
+
+type RoleRpc = (
+  name: string, params: Record<string, unknown>
+) => PromiseLike<{ data: unknown; error: { code?: string } | null }>;
+
+/**
+ * 104 每批上限 100。按请求 ID 顺序返回，权限已变化而缺失的行不冒充已验证。
+ * 旧库才逐条读 063，避免网络或权限错误时把一次失败放大成一百次重试。
+ */
+export async function loadSharedNoteRoles(rpc: RoleRpc, ids: string[]): Promise<ResolvedSharedNoteRole[]> {
+  const roles = new Map<string, unknown>();
+  let legacy = false;
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    const batch = ids.slice(offset, offset + 100);
+    if (!legacy) {
+      try {
+        const { data, error } = await rpc("shared_note_roles", { p_note_ids: batch });
+        legacy = error?.code === "PGRST202" || error?.code === "42883";
+        if (!error && Array.isArray(data)) {
+          for (const row of data) {
+            if (typeof row?.note_id === "string") roles.set(row.note_id, row.access_role);
+          }
+        }
+      } catch { /* 该批按未验证展示，保留其它批次 */ }
+    }
+    if (!legacy) continue;
+    for (let i = 0; i < batch.length; i += 6) {
+      await Promise.all(batch.slice(i, i + 6).map(async (id) => {
+        try {
+          const { data, error } = await rpc("resource_role", { p_resource_type: "note", p_resource_id: id });
+          if (!error) roles.set(id, data);
+        } catch { /* 单行失败不影响其它笔记 */ }
+      }));
+    }
+  }
+  return ids.map((id) => resolveSharedNoteRole({ data: roles.get(id), error: null }));
+}

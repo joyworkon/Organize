@@ -2,7 +2,6 @@
 
 import { useState, useRef, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { markdownToTiptapDoc } from "@/lib/import/markdown-to-tiptap";
 import { toast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -111,6 +110,7 @@ export function MarkdownImportDialog({
     setImporting(true);
     setError(null);
     try {
+      const { markdownToTiptapDoc } = await import("@/lib/import/markdown-to-tiptap");
       let doc: Record<string, unknown>;
       let autoTitle: string;
       let truncated = false;

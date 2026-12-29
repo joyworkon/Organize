@@ -171,6 +171,7 @@ export function NoteTabsBar() {
                 )}
               >
                 <Link
+                  prefetch={false}
                   href={`/notes/${tab.id}`}
                   draggable={false}
                   className="flex min-w-0 flex-1 items-center gap-1.5"

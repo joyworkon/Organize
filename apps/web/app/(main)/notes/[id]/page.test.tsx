@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   collabReady: true, noteId: "A", userId: "user-1", getSession: vi.fn(), readNote: vi.fn(),
   listeners: [] as ((event: string, session: { user: { id: string } } | null) => void)[],
   save: vi.fn(),
+  update: vi.fn(),
 }));
 const tocSpy = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
@@ -35,11 +36,20 @@ vi.mock("@/lib/supabase/client", () => {
       },
     },
     from: query,
-    rpc: (...args: unknown[]) => { state.save(...args); return Promise.resolve({ data: { status: "ok", note_revision: 1 }, error: null }); },
+    rpc: (...args: unknown[]) => {
+      state.save(...args);
+      const data = args[0] === "get_note_content_link_states" ? [] : { status: "ok", note_revision: 1 };
+      return Promise.resolve({ data, error: null });
+    },
   };
   return { createClient: () => client };
 });
-vi.mock("@/components/editor/tiptap-editor", () => ({ TipTapEditor: ({ noteTitle }: { noteTitle: string }) => <div data-editor>{noteTitle}</div> }));
+vi.mock("@/components/editor/tiptap-editor", () => ({
+  TipTapEditor: ({ noteTitle, onUpdate }: { noteTitle: string; onUpdate: typeof state.update }) => {
+    state.update = onUpdate;
+    return <div data-editor>{noteTitle}</div>;
+  },
+}));
 vi.mock("@/components/tags/use-tags", () => ({ useAllTags: () => ({ tags: [], refresh: vi.fn() }), useResourceTags: () => ({ tags: [], addTag: vi.fn(), removeTag: vi.fn() }) }));
 vi.mock("@/hooks/use-note-collab", () => ({ useNoteCollab: () => ({ peers: [], resolved: state.collabReady }), colorFromUserId: () => "gray" }));
 vi.mock("@/hooks/use-linked-task-sync", () => ({ useLinkedTaskSync: () => {} }));
@@ -91,6 +101,31 @@ describe("note page load reliability", () => {
   });
   afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
   const render = async () => { await act(async () => root.render(<NoteEditorPage />)); };
+
+  it("只在内链目标变化时读状态，远端连续输入不发重复请求、不保存", async () => {
+    const body = (text: string, href: string) => ({
+      type: "doc",
+      content: [{
+        type: "paragraph", content: [{ type: "text", text, marks: [{ type: "link", attrs: { href } }] }],
+      }],
+    });
+    state.readNote.mockResolvedValue({ data: { ...note("A"), content: body("初始", "/notes/B") }, error: null });
+    await render();
+    for (const text of ["改", "改名", "改名字"]) {
+      await act(async () => { state.update(body(text, "/notes/B#block"), "remote-sync"); });
+    }
+    expect(state.save).toHaveBeenCalledTimes(1);
+    expect(state.save).toHaveBeenCalledWith("get_note_content_link_states", {
+      p_note_ids: ["B"], p_reading_item_ids: [],
+    });
+    await act(async () => { state.update(body("文章", "/library/C"), "remote-sync"); });
+    expect(state.save).toHaveBeenCalledTimes(2);
+    expect(state.save).toHaveBeenLastCalledWith("get_note_content_link_states", {
+      p_note_ids: [], p_reading_item_ids: ["C"],
+    });
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    expect(state.save).toHaveBeenCalledTimes(3);
+  });
 
   it.each([
     { target: "A", action: "", focusTitle: true },

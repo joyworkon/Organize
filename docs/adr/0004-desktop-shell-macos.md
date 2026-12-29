@@ -49,9 +49,9 @@ ROADMAP P4-01 要求桌面端先做有时限的真机验证、结论写成 ADR�
 
 ## 已知坑
 
-1. **turbo 双启动**：`desktop/package.json` 的 `dev` 是 turbo 任务，根目录
-   `pnpm dev` 会同时起 web dev 和 `tauri dev`（后者又拉起第二个 web dev，
-   端口竞争）。桌面端开发一律用 `pnpm --filter @organize/desktop dev`。
+1. **turbo 双启动**。直接执行 `turbo dev` 会同时启动 Web 和 Tauri，Tauri 会再启动
+   一份 Web，导致端口竞争。根目录 `pnpm dev` 已改为仅启动 Web。桌面开发时先停止
+   单独启动的 Web，再用 `pnpm --filter @organize/desktop dev`。
 2. `tauri.conf.json` 的 `$schema` 曾指向第三方 fork，已改官方
    `https://schema.tauri.app/config/2`；改生产域名时须同步
    `capabilities/default.json` 的 `remote.urls`，两处缺一不可。

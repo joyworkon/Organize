@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --turbopack",
+    "dev:webpack": "next dev",
     "build": "node scripts/gen-sw.mjs && next build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -11,7 +12,7 @@
     "lint": "next lint",
     "e2e": "playwright test",
     "e2e:sw": "playwright test -c playwright.sw.config.ts",
-    "clean": "rm -rf .next node_modules"
+    "clean": "rm -rf .next .next-local node_modules"
   },
   "dependencies": {
     "@capacitor/local-notifications": "^6",

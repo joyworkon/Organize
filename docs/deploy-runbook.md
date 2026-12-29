@@ -4,7 +4,7 @@
 
 ## 1. 首次部署（staging 先行）
 
-1. **Supabase 云项目**：创建项目 → `supabase link` → `supabase db push` 应用全部迁移（001–062）→ `supabase test db` 在云库跑一遍 pgTAP（应 16 文件 / 177 断言全过）。注意云端池（6543，transaction 模式）会让 `set role` 类测试报 "No plan found"，必须用 5432 直连（`--db-url postgresql://postgres:<db密码>@db.<ref>.supabase.co:5432/postgres`）。
+1. **Supabase 云项目**。先备份并在独立测试库验证所有迁移与 pgTAP。确认目标项目后用 `supabase link` 和 `supabase db push` 顺序应用仓库迁移。本次包含 102 的笔记摘要、103 的速记搜索与 104 的共享权限批量查询。需要 `set role` 的测试请使用 5432 直连。
 2. **Vercel**：导入仓库，Framework=Next.js，Node 22；按 `.env.production.example` 配置环境变量（`NEXT_PUBLIC_MOCK_BACKEND` 严禁设置）。
    - 注意：`NEXT_PUBLIC_*` 在 edge middleware 里是**构建期内联**的，运行时改环境变量不会翻转已构建产物——必须先在平台配好 env 再触发构建。
    - Monorepo：项目设置 Root Directory=`apps/web`，Install=`pnpm install`，Build=`pnpm --filter @organize/web build`，Output=`.next`；根目录不要放 `vercel.json`（配置已烧进项目设置，两处并存会互相打架）。
@@ -21,7 +21,8 @@
    否则限额按实例数放大。故障策略与设计见 `docs/anon-rate-limit-design.md`。
 6. **Cron**：配置 repo variable `TASK_REMINDER_BASE_URL` 与 secret `CRON_SECRET`；手动触发「Task reminder cron」工作流，应 HTTP 200。
    - 307 = `/api/cron/` 未豁免鉴权重定向；401 = `CRON_SECRET` 两边不一致；503 = VAPID 或 service role key 未配（`/api/health` 的 `envWarnings` 不会提示 VAPID，只在此处暴露）；500 = 数据库侧领取 RPC 报错（看 Vercel function logs 的 `Reminder claim failed:`；真实案例：061 修复的 PL/pgSQL 变量歧义 42702）。
-6. **验收**：真实后端下按人工清单过一遍——注册/登录（含邮件确认与找回密码）、粘贴 URL 保存并核对抓取正文、笔记编辑后整页刷新回读、完成任务、备份导出→空账号恢复并逐表核对。
+7. **实时协作**。单独部署常驻的 `apps/collab-server`，填好与 Web 对应的 `SUPABASE_URL` 和 `SUPABASE_ANON_KEY`，提供 WSS 入口。在 Web 构建前配置 `NEXT_PUBLIC_COLLAB_WS_URL`。按[协作上线检查](content-open-performance.md#协作上线检查)验证真实网络、权限与断线重连。
+8. **验收**。在真实后端验证注册/登录（含邮件确认与找回密码）、粘贴 URL 保存并核对抓取正文、笔记编辑后整页刷新回读、完成任务、备份导出→空账号恢复并逐表核对。
    - CI 的 Playwright smoke（`apps/web/e2e/smoke.spec.ts`）是 **mock 专属**：硬编码种子账号、断言 mock 抓取器从 URL slug 生成的标题、依赖内存库整页 reload 即重置的语义，仅改 `playwright.config.ts` 的 env 无法指向真实后端。需要自动化覆盖真实后端时，另写一个用 Supabase admin API 建测试用户的 spec。
 
 ## 2. 数据库迁移与回滚
@@ -138,9 +139,10 @@ publish 作业判定三个条件：repo variable `WEB_PROD_URL` 已设置、fron
 1. **生产 Web 部署 + 真实域名**（multi-platform-plan M0）：Vercel 部署 `apps/web`，
    绑定自有域名；`GET /api/health` 返回 ok。
 2. 配 repo variable：`gh variable set WEB_PROD_URL --body "https://<真实域名>"`。
-3. 三处同步切真实域名（缺一不可，见 ADR 0004 已知坑 2）：
-   `tauri.conf.json` 的 `build.frontendDist`、`capabilities/default.json` 的
-   `remote.urls`、（Auth 回调白名单）。
+3. 同步替换 `desktop/src-tauri/tauri.conf.json` 中的 `build.frontendDist`、
+   `desktop/src-tauri/capabilities/default.json` 中的 `remote.urls`、
+   `mobile/capacitor.config.ts` 中的 `server.url` 和 Auth 回调白名单。
+   重新同步移动端原生项目。确认两端加载自有域名后再登录测试，桌面发布门不会检查移动端配置。
 4. 重打 tag（如 `desktop-v0.2.1`）走一遍发布，确认 publish 门转绿、Release 公开。
 
 ### 6.5 SmartScreen / 代码签名（人工采购项）

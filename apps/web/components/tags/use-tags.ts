@@ -46,7 +46,7 @@ export { RESOURCE_ENDPOINT };
  * 加载当前用户的全部标签（带使用计数），用于筛选器、选择器下拉。
  * 刷新由父组件控制（通过返回的 refresh 方法）。
  */
-export function useAllTags() {
+export function useAllTags(enabled = true) {
   const [tags, setTags] = useState<TagWithCount[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -130,8 +130,8 @@ export function useAllTags() {
   }, [applyOutcome]);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    if (enabled) void refresh();
+  }, [enabled, refresh]);
 
   return { tags, loading, loadError, refresh, setTags };
 }

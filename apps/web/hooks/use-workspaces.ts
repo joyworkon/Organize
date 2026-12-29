@@ -115,7 +115,7 @@ export function useWorkspaces() {
  * 侧边栏「协作空间」条件入口用：只要知道「有没有 team 空间」就够了（limit 1）。
  * mock 后端恒为 false，入口自然隐藏——与「与我共享」入口同一约定。
  */
-export function useHasTeamWorkspaces(): {
+export function useHasTeamWorkspaces(enabled = true): {
   has: boolean;
   loadError: string | null;
   refresh: () => void;
@@ -134,9 +134,10 @@ export function useHasTeamWorkspaces(): {
       let outcome: PresenceLoadOutcome;
       try {
         const {
-          data: { user },
+          data: { session },
           error: authError,
-        } = await supabase.auth.getUser();
+        } = await supabase.auth.getSession();
+        const user = session?.user;
         if (authError) {
           outcome = { ok: false, error: SIDEBAR_HAS_TEAM_WORKSPACES_LOAD_ERROR_HINT };
         } else if (!user) {
@@ -162,11 +163,12 @@ export function useHasTeamWorkspaces(): {
   }, [supabase]);
 
   useEffect(() => {
+    if (!enabled) return;
     refresh();
     return () => {
       requestIdRef.current += 1;
     };
-  }, [refresh]);
+  }, [enabled, refresh]);
 
   return { ...presence, refresh };
 }

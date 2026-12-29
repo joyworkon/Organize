@@ -11,7 +11,7 @@ import {
 import { nextSharedNotesAfterLoad } from "@/lib/share/shared-notes-list-load";
 import { nextSharedNoteOwnerProfilesAfterLoad } from "@/lib/share/shared-notes-owner-names-load";
 import {
-  resolveSharedNoteRole,
+  loadSharedNoteRoles,
   sharedNotesRoleLoadError,
 } from "@/lib/share/shared-notes-role-load";
 
@@ -40,7 +40,7 @@ interface RawNoteRow {
 /**
  * 「与我共享」数据源：非属主笔记里能读到的只有 064 RLS 授权给我的行，
  * 因此 `user_id <> 我` 一次直读就够了——不需要专门的列表 RPC（065 卡面留白的决定）。
- * 我的角色逐条取 resource_role()；属主姓名/头像取 user_profiles
+ * 我的角色经 104 批量取 resource_role()；属主姓名/头像取 user_profiles
  * （能读到笔记 ⇒ 与属主共享至少一个空间 ⇒ 档案可见，064 的可见集设计）。
  */
 export function useSharedNotes(limit = 100) {
@@ -81,35 +81,11 @@ export function useSharedNotes(limit = 100) {
       let nextOwnerNamesError: string | null = null;
       // mock 后端只有一个账号：neq 过滤后天然为空，不额外发角色/档案查询
       if (rows.length > 0) {
-        const withRoles = await Promise.all(
-          rows.map(async (row) => {
-            // 单行失败不拖垮整页：try/catch 包住，错误交给 resolveSharedNoteRole 收敛
-            let roleData: unknown = null;
-            let roleError: unknown = null;
-            try {
-              const { data, error } = await supabase.rpc("resource_role", {
-                p_resource_type: "note",
-                p_resource_id: row.id,
-              });
-              roleData = data;
-              roleError = error;
-            } catch (e) {
-              roleError = e;
-            }
-            // RLS 已保证可见 ⇒ 角色必然非空；失败时防御值取 viewer（宁可错杀为只读），但标 roleUnverified
-            const { myRole, roleUnverified } = resolveSharedNoteRole({
-              data: roleData,
-              error: roleError,
-            });
-            return { row, myRole, roleUnverified };
-          })
-        );
-
         const ownerIds = [...new Set(rows.map((row) => row.user_id))];
-        const { data: profileRows, error: profileErr } = await supabase
-          .from("user_profiles")
-          .select("id, display_name, avatar_url")
-          .in("id", ownerIds);
+        const [roles, { data: profileRows, error: profileErr }] = await Promise.all([
+          loadSharedNoteRoles((name, params) => supabase.rpc(name, params), rows.map((row) => row.id)),
+          supabase.from("user_profiles").select("id, display_name, avatar_url").in("id", ownerIds),
+        ]);
         const ownerOutcome = nextSharedNoteOwnerProfilesAfterLoad({
           previousNotes: lastNotesRef.current,
           data: profileRows,
@@ -118,7 +94,7 @@ export function useSharedNotes(limit = 100) {
         const profiles = ownerOutcome.profiles;
         nextOwnerNamesError = ownerOutcome.loadError;
 
-        assembled = withRoles.map(({ row, myRole, roleUnverified }) => ({
+        assembled = rows.map((row, index) => ({
           id: row.id,
           title: row.title || null,
           icon: row.icon || null,
@@ -126,8 +102,7 @@ export function useSharedNotes(limit = 100) {
           ownerId: row.user_id,
           ownerName: profiles.get(row.user_id)?.display_name ?? null,
           ownerAvatarUrl: profiles.get(row.user_id)?.avatar_url ?? null,
-          myRole,
-          roleUnverified,
+          ...roles[index],
         }));
       }
 
@@ -165,7 +140,7 @@ export function useSharedNotes(limit = 100) {
  * 侧边栏条件入口用：只要知道「有没有」就够了，limit 1 的最轻查询。
  * mock 后端恒为 false（单账号没有共享行），入口自然隐藏。
  */
-export function useHasSharedNotes(): {
+export function useHasSharedNotes(enabled = true): {
   has: boolean;
   loadError: string | null;
   refresh: () => void;
@@ -184,9 +159,10 @@ export function useHasSharedNotes(): {
       let outcome: PresenceLoadOutcome;
       try {
         const {
-          data: { user },
+          data: { session },
           error: authError,
-        } = await supabase.auth.getUser();
+        } = await supabase.auth.getSession();
+        const user = session?.user;
         if (authError) {
           outcome = { ok: false, error: SIDEBAR_HAS_SHARED_NOTES_LOAD_ERROR_HINT };
         } else if (!user) {
@@ -213,11 +189,12 @@ export function useHasSharedNotes(): {
   }, [supabase]);
 
   useEffect(() => {
+    if (!enabled) return;
     refresh();
     return () => {
       requestIdRef.current += 1;
     };
-  }, [refresh]);
+  }, [enabled, refresh]);
 
   return { ...presence, refresh };
 }

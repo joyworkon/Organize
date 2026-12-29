@@ -38,6 +38,7 @@ import {
 } from "./anon-auth-limiter";
 
 const PORT = Number(process.env.PORT ?? 1420);
+const HOST = process.env.COLLAB_HOST || "0.0.0.0";
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
 // 重验间隔（A05-3）：默认 5 分钟；COLLAB_REAUTH_INTERVAL_MS 可覆盖（E2E 用秒级）
@@ -204,6 +205,7 @@ const reauthTimers = new Map<unknown, ReturnType<typeof setInterval>>();
 
 const server = new Server<CollabContext>({
   port: PORT,
+  address: HOST,
 
   async onAuthenticate({ token, documentName, connectionConfig, requestHeaders }) {
     console.log("[auth] begin", documentName, "tokenLen", token?.length);
@@ -269,8 +271,8 @@ const server = new Server<CollabContext>({
     }
   },
 
-  async onChange({ documentName, context, update }) {
-        const state = roomState(documentName);
+  async onChange({ documentName, context }) {
+    const state = roomState(documentName);
     // 任何内容更新都终结播种阶段（含回放后的首次编辑）
     state.lease.markSeeded();
     if (context?.role !== "viewer") {
@@ -331,9 +333,10 @@ const server = new Server<CollabContext>({
     } catch {
       return;
     }
-    if (msg.t !== "seed-req") return;
+    if (msg?.t !== "seed-req") return;
 
-    const decision = roomState(documentName).lease.request();
+    // 只读连接不能把快照写进 Y.Doc，更不能占住首位编辑者的 8 秒播种租约。
+    const decision = connection.readOnly ? "deny" : roomState(documentName).lease.request();
     console.log("[seed]", documentName, decision);
     connection.sendStateless(JSON.stringify({ t: `seed-${decision}` }));
   },
@@ -367,6 +370,7 @@ const server = new Server<CollabContext>({
     context.shareSessionId = decision.identity.anonymous ? (freshShare?.sessionId ?? null) : null;
     connection.readOnly = decision.readOnly;
     if (prevRole !== decision.identity.role) {
+      connection.sendStateless(JSON.stringify({ t: "access", readOnly: connection.readOnly }));
       console.log("[reauth] role change", documentName, `${prevRole} -> ${decision.identity.role}`);
     }
   },
@@ -400,5 +404,6 @@ const server = new Server<CollabContext>({
 });
 
 server.listen().then(() => {
-  console.log(`[collab] listening on ws://0.0.0.0:${PORT}`);
+  process.send?.("collab:ready");
+  console.log(`[collab] listening on ws://${HOST}:${PORT}`);
 });

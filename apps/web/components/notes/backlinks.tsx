@@ -20,6 +20,8 @@ import { BookOpen, ArrowLeftRight, ExternalLink, Loader2 } from "@/components/ic
 import type { ReadingItem } from "@organize/shared";
 import type { HighlightReferenceState } from "@/lib/reading/highlight-references";
 
+type ReadingSource = Pick<ReadingItem, "id" | "title" | "url">;
+
 interface BacklinkNote {
   id: string;
   title: string | null;
@@ -35,7 +37,7 @@ export function Backlinks({ noteId, readingItemId }: BacklinksProps) {
   const supabase = useMemo(() => createClient(), []);
   const [backlinkNotes, setBacklinkNotes] = useState<BacklinkNote[]>([]);
   const [backlinksTruncated, setBacklinksTruncated] = useState(false);
-  const [readingItem, setReadingItem] = useState<ReadingItem | null>(null);
+  const [readingItem, setReadingItem] = useState<ReadingSource | null>(null);
   // 来源阅读真·查无此行（PGRST116 / 空数据无错）才为真；加载失败不算，不得冒充「已失效」
   const [readingMissing, setReadingMissing] = useState(false);
   const [highlightReferences, setHighlightReferences] = useState<HighlightReferenceState[]>([]);
@@ -76,9 +78,10 @@ export function Backlinks({ noteId, readingItemId }: BacklinksProps) {
       setRelatedLoadError(null);
 
       const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!active) return;
+      if (!session?.user) {
         setLoading(false);
         return;
       }
@@ -93,7 +96,7 @@ export function Backlinks({ noteId, readingItemId }: BacklinksProps) {
         readingItemId
           ? supabase
               .from("reading_items")
-              .select("*")
+              .select("id, title, url")
               .eq("id", readingItemId)
               .single()
           : Promise.resolve({ data: null, error: null }),
@@ -123,9 +126,9 @@ export function Backlinks({ noteId, readingItemId }: BacklinksProps) {
 
       // 关联阅读：四分类落状态。failed 不动 readingItem / readingMissing（保留上次所知），
       // 只靠 relatedLoadError 说话；missing 才清 item 并走「已失效 / 已移入垃圾箱」
-      const reading = classifyReadingResult<ReadingItem>({
+      const reading = classifyReadingResult<ReadingSource>({
         readingItemId,
-        data: readingResult.data as ReadingItem | null,
+        data: readingResult.data as ReadingSource | null,
         error: readingResult.error,
       });
       if (reading.kind === "ok") {
@@ -228,6 +231,7 @@ export function Backlinks({ noteId, readingItemId }: BacklinksProps) {
             关联阅读
           </h3>
           <Link
+            prefetch={false}
             href={`/library/${readingItem.id}` + (sources.length === 1 ? "?hl=" + encodeURIComponent(sources[0].highlight_id) : "")}
             className="flex items-start gap-2 p-2 rounded hover:bg-accent transition-colors group"
           >
@@ -253,6 +257,7 @@ export function Backlinks({ noteId, readingItemId }: BacklinksProps) {
             <div className="flex flex-wrap gap-2 px-2">
               {sources.map((source, index) => (
                 <Link
+                  prefetch={false}
                   key={source.highlight_id}
                   href={`/library/${readingItem.id}?hl=${encodeURIComponent(source.highlight_id)}`}
                   className="inline-flex min-h-10 items-center text-sm underline underline-offset-4"
@@ -289,6 +294,7 @@ export function Backlinks({ noteId, readingItemId }: BacklinksProps) {
             {linkedTasks.map((reference) =>
               reference.task_state === "active" && reference.task_id ? (
                 <Link
+                  prefetch={false}
                   key={reference.highlight_id}
                   href={`/tasks/${reference.task_id}`}
                   className="block rounded p-2 text-sm hover:bg-accent hover:text-primary"
@@ -340,6 +346,7 @@ export function Backlinks({ noteId, readingItemId }: BacklinksProps) {
           <div className="space-y-1">
             {backlinkNotes.map((note) => (
               <Link
+                prefetch={false}
                 key={note.id}
                 href={`/notes/${note.id}`}
                 className="flex items-start gap-2 p-2 rounded hover:bg-accent transition-colors group"

@@ -26,85 +26,95 @@ export function useLinkedTaskSync(options: {
   supabase: any;
 }): void {
   const { noteId, enabled, getEditor, supabase } = options;
-  const hasRefsRef = useRef(false);
-  const inFlightRef = useRef(false);
+  // 编辑器会异步挂载/在协作降级后替换。新闭包只更新读取入口，不能重启探测或轮询。
+  const getEditorRef = useRef(getEditor);
+  useEffect(() => { getEditorRef.current = getEditor; }, [getEditor]);
 
   useEffect(() => {
     if (!enabled) return;
+    let active = true;
+    let inFlight = false;
+    let savedDuringRead = false;
+    let hasRefs = false;
+    let retryOnFocus = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
 
-    // 把某 task 状态回写到编辑器里所有同 taskId 的 taskItem（checked = status==='done'）
-    const applyTaskStatus = (taskId: string, status: string) => {
-      const editor = getEditor();
-      if (!editor) return;
-      const checked = status === "done";
-      let changed = false;
-      const tr = editor.state.tr;
-      editor.state.doc.descendants((node, pos) => {
-        if (node.type.name === "taskItem" && node.attrs.taskId === taskId && node.attrs.checked !== checked) {
-          tr.setNodeMarkup(pos, undefined, { ...node.attrs, checked });
-          changed = true;
-        }
-        return true;
-      });
-      if (changed) {
-        // 系统事务：标 remote-sync，不激活、不进 Undo
-        tr.setMeta("transactionSource", "remote-sync");
-        tr.setMeta("addToHistory", false);
-        editor.view.dispatch(tr);
+    const readReferences = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("task_item_refs")
+          .select("task_id, tasks!inner(status)")
+          .eq("note_id", noteId);
+        return error ? null : data as Array<{ task_id: string; tasks?: { status?: string } }> | null;
+      } catch {
+        return null;
       }
     };
 
     const syncFromTasks = async () => {
-      if (inFlightRef.current) return;
-      inFlightRef.current = true;
+      if (!active || inFlight) return;
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      inFlight = true;
       try {
-        const { data: refs } = await supabase
-          .from("task_item_refs")
-          .select("task_id, tasks!inner(status)")
-          .eq("note_id", noteId);
+        // 读失败保留上一次状态，首次探测失败也能在下次聚焦时恢复。
+        const refs = await readReferences();
+        if (!active) return;
+        retryOnFocus = !refs;
         if (!refs) return;
-        hasRefsRef.current = refs.length > 0;
-        for (const ref of refs as Array<{ task_id: string; tasks?: { status?: string } }>) {
-          const status = ref.tasks?.status;
-          if (status) applyTaskStatus(ref.task_id, status);
+        hasRefs = refs.length > 0;
+        const editor = getEditorRef.current();
+        if (!hasRefs || !editor || editor.isDestroyed) return;
+
+        // 一轮只遍历一次文档。改 checked 不改变节点大小，可共用原始位置。
+        const checkedByTask = new Map<string, boolean>();
+        for (const ref of refs) {
+          if (ref.tasks?.status) checkedByTask.set(ref.task_id, ref.tasks.status === "done");
+        }
+        const tr = editor.state.tr;
+        editor.state.doc.descendants((node, pos) => {
+          if (node.type.name !== "taskItem") return;
+          const checked = checkedByTask.get(node.attrs.taskId);
+          if (checked !== undefined && node.attrs.checked !== checked) {
+            tr.setNodeMarkup(pos, undefined, { ...node.attrs, checked });
+          }
+        });
+        if (tr.docChanged) {
+          tr.setMeta("transactionSource", "remote-sync");
+          tr.setMeta("addToHistory", false);
+          editor.view.dispatch(tr);
         }
       } finally {
-        inFlightRef.current = false;
+        inFlight = false;
+        if (active && savedDuringRead) {
+          savedDuringRead = false;
+          void syncFromTasks();
+        } else if (active && hasRefs && document.visibilityState === "visible") {
+          timer = setTimeout(onWake, 3000);
+        }
       }
     };
 
-    // 轮询 tick：仅在页面可见时执行（后台标签页暂停）
-    let timer: ReturnType<typeof setInterval> | null = null;
-    const startPollingIfRefs = () => {
-      if (!hasRefsRef.current || timer) return;
-      timer = setInterval(() => {
-        if (document.visibilityState === "visible") void syncFromTasks();
-      }, 3000);
-    };
+    function onWake() {
+      if (document.visibilityState === "visible" && (hasRefs || retryOnFocus)) void syncFromTasks();
+    }
 
-    // 重新可见 / 聚焦：立即同步一次（有引用时）
-    const onWake = () => {
-      if (document.visibilityState !== "visible") return;
-      if (hasRefsRef.current) void syncFromTasks();
-    };
-
-    // 本笔记保存成功后再探测：编辑期间新建的任务绑定（refs 从无到有）要能被发现
     const offSaved = appEvents.on("note:saved", (payload) => {
       if (payload.noteId !== noteId) return;
-      void syncFromTasks().then(() => startPollingIfRefs());
+      // 在途请求可能早于保存，不能因去重而漏掉刚创建的引用。
+      if (inFlight) savedDuringRead = true;
+      else void syncFromTasks();
     });
-
     document.addEventListener("visibilitychange", onWake);
     window.addEventListener("focus", onWake);
-
-    // 初始探测：有引用才启动轮询；无引用的笔记不产生 3 秒轮询
-    void syncFromTasks().then(() => startPollingIfRefs());
+    void syncFromTasks();
 
     return () => {
-      if (timer) clearInterval(timer);
+      active = false;
+      if (timer !== null) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onWake);
       window.removeEventListener("focus", onWake);
       offSaved();
     };
-  }, [noteId, enabled, getEditor, supabase]);
+  }, [noteId, enabled, supabase]);
 }

@@ -12,6 +12,22 @@ const uid = MOCK_USER.id;
 const stamp = "2026-01-01T01:00:00Z";
 
 describe("分页核对", () => {
+  it("侧栏和正文共用同一次刷新，切账号和下一次保存不复用旧结果", async () => {
+    const client = createMockClient();
+    const requests = vi.spyOn(client, "from");
+    const event = new Event("organize:notes-changed");
+    const first = readNoteTree(client, uid, event);
+    const same = readNoteTree(client, uid, event);
+    const next = readNoteTree(client, uid, new Event("organize:notes-changed"));
+    const other = readNoteTree(client, "other", event);
+    expect(requests).toHaveBeenCalledTimes(3);
+    expect((await first).data).toEqual((await same).data);
+    expect((await other).data).toEqual([]);
+    expect((await next).error).toBeNull();
+    await readNoteTree(client, uid);
+    expect(requests).toHaveBeenCalledTimes(4);
+  });
+
   it("实际返回上限低于请求页长时仍取齐，空库停止", async () => {
     const range = vi.fn(async (from: number) => ({
       data: ids.slice(from, from + 75).map((id) => ({ id })), count: ids.length, error: null,

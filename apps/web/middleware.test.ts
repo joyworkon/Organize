@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { isAuthExemptPath } from "./middleware";
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
+import { config, isAuthExemptPath } from "./middleware";
+
+it("公共字体分片不经鉴权或跳转，正文与 API 仍经中间件", () => {
+  const matches = (url: string) => unstable_doesMiddlewareMatch({ config, url });
+  expect(matches("/fonts/misans/cs.2f934f6a30be65c8.0.woff2")).toBe(false);
+  expect(matches("/fonts/misans/lt.1c8ba56c4cd96839.5.woff2?v=1")).toBe(false);
+  expect(matches("/fonts/misans/private")).toBe(true);
+  expect(matches("/api/download/file.woff2")).toBe(true);
+  expect(matches("/notes/123")).toBe(true);
+});
 
 /**
  * 免登录豁免判定（P2-03）：真实后端下 /api/health 与 /api/cron/* 的调用方

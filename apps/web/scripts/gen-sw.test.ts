@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -22,6 +23,50 @@ function runGen(env: Record<string, string>) {
 }
 
 describe("gen-sw 版本注入", () => {
+  it("未登录的安装过程只依赖公开离线页，不让首页的鉴权重定向阻断接管", async () => {
+    runGen({ SW_BUILD_VERSION: "1700000000002" });
+    type Install = (event: { waitUntil: (work: Promise<void>) => void }) => void;
+    let install: Install | undefined;
+    let finished: Promise<void> | undefined;
+    const requested: string[] = [];
+    runInNewContext(readFileSync(outputPath, "utf8"), {
+      self: { addEventListener(name: string, fn: Install) { if (name === "install") install = fn; } },
+      caches: { open: async () => ({ addAll: async (urls: string[]) => { requested.push(...urls); } }) },
+    });
+    install?.({ waitUntil(work) { finished = work; } });
+    await finished;
+    expect(requested).toEqual(["/offline.html"]);
+  });
+
+  it("旧版把登录页缓存为字体时重新取字库，只缓存真实资源", async () => {
+    const origin = "https://test.local";
+    const request = new Request(origin + "/fonts/misans/cs.2f934f6a30be65c8.0.woff2");
+    const stale = new Response("login", { headers: { "content-type": "text/html" } });
+    const font = new Response("woff", { headers: { "content-type": "font/woff2" } });
+    let reply = font;
+    let saved = 0;
+    type FetchHandler = (event: { request: Request; respondWith: (work: Promise<Response>) => void }) => void;
+    let handle: FetchHandler | undefined;
+    let result: Promise<Response> | undefined;
+    runInNewContext(readFileSync(join(scriptsDir, "sw.template.js"), "utf8"), {
+      URL,
+      self: { location: { origin }, addEventListener(name: string, fn: FetchHandler) { if (name === "fetch") handle = fn; } },
+      caches: { match: async () => stale, open: async () => ({ put: async () => { saved++; } }) },
+      fetch: async () => reply,
+    });
+    const respondWith = (work: Promise<Response>) => { result = work; };
+    handle?.({ request, respondWith });
+    expect(await result).toBe(font);
+    // putClone 异步写缓存，响应发出时可能还未完成。
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(saved).toBe(1);
+    reply = stale;
+    handle?.({ request, respondWith });
+    await result;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(saved).toBe(1);
+  });
+
   it("SW_BUILD_VERSION 注入完整：版本常量注入、占位符无残留", () => {
     const out = runGen({ SW_BUILD_VERSION: "1700000000000" });
     expect(out).toContain("BUILD_VERSION=1700000000000");

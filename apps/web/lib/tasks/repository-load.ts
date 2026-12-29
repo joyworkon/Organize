@@ -35,9 +35,49 @@ async function readTrash(client: Client): Promise<TaskWithTags[]> {
   return data as TaskWithTags[];
 }
 
+// 侧栏和工作台同时挂载或收到同一个更新事件时，共用尚未完成的五项读取。
+// 只共享原始结果，依赖查询和失败时的旧快照仍由各个视图独立处理。
+export type TaskReadTrigger = "mount" | Event;
+
+function readCommonTables(client: Client, userId: string) {
+  return Promise.allSettled([
+    collectRows<Task>(client.from("tasks").select("*", { count: "exact" }).eq("user_id", userId)
+      .is("deleted_at", null).order("is_pinned", { ascending: false }).order("sort_order")
+      .order("created_at", { ascending: false }).order("id", { ascending: false }), "id"),
+    collectRows<TaskList>(client.from("task_lists").select("*", { count: "exact" }).eq("user_id", userId)
+      .is("deleted_at", null).order("sort_order").order("id"), "id"),
+    collectRows<TaskTag>(client.from("task_tags").select("task_id, tag_id", { count: "exact" })
+      .order("task_id").order("tag_id"), (row) => row.task_id + ":" + row.tag_id),
+    collectRows<Tag>(client.from("tags").select("id, name, color", { count: "exact" })
+      .eq("user_id", userId).order("id"), "id"),
+    readTrash(client),
+  ]);
+}
+
+const pendingReads = new WeakMap<Client, {
+  userId: string;
+  trigger: TaskReadTrigger;
+  promise: ReturnType<typeof readCommonTables>;
+}>();
+
+function readTaskTables(client: Client, userId: string, trigger?: TaskReadTrigger) {
+  const pending = pendingReads.get(client);
+  if (pending?.userId === userId && pending.trigger === trigger) return pending.promise;
+  // 手动刷新和写入后的新事件不能被旧请求挡住。
+  if (!trigger) {
+    pendingReads.delete(client);
+    return readCommonTables(client, userId);
+  }
+  const promise = readCommonTables(client, userId).finally(() => {
+    if (pendingReads.get(client)?.promise === promise) pendingReads.delete(client);
+  });
+  pendingReads.set(client, { userId, trigger, promise });
+  return promise;
+}
+
 /** 侧栏、列表、日历和搜索共用读取协议。主表失败整批保留，辅助表按域回退。 */
 export async function fetchTaskWorkspace(
-  client: Client, previous = EMPTY_WORKSPACE, includeDependencies = true
+  client: Client, previous = EMPTY_WORKSPACE, includeDependencies = true, trigger?: TaskReadTrigger
 ): Promise<TaskWorkspaceData> {
   const { data: { user }, error } = await client.auth.getUser();
   if (!user || error) {
@@ -46,22 +86,13 @@ export async function fetchTaskWorkspace(
     throw new TaskReadError(session?.user.id ?? null, "无法确认登录状态，请重试");
   }
   const old = previous.ownerId === user.id ? previous : EMPTY_WORKSPACE;
-  const [active, listsResult, links, labels, dependenciesResult, trash] = await Promise.allSettled([
-    collectRows<Task>(client.from("tasks").select("*", { count: "exact" }).eq("user_id", user.id)
-      .is("deleted_at", null).order("is_pinned", { ascending: false }).order("sort_order")
-      .order("created_at", { ascending: false }).order("id", { ascending: false }), "id"),
-    collectRows<TaskList>(client.from("task_lists").select("*", { count: "exact" }).eq("user_id", user.id)
-      .is("deleted_at", null).order("sort_order").order("id"), "id"),
-    collectRows<TaskTag>(client.from("task_tags").select("task_id, tag_id", { count: "exact" })
-      .order("task_id").order("tag_id"), (row) => row.task_id + ":" + row.tag_id),
-    collectRows<Tag>(client.from("tags").select("id, name, color", { count: "exact" })
-      .eq("user_id", user.id).order("id"), "id"),
-    includeDependencies
+  const [[active, listsResult, links, labels, trash], [dependenciesResult]] = await Promise.all([
+    readTaskTables(client, user.id, trigger),
+    Promise.allSettled([includeDependencies
       ? collectRows<TaskDependency>(client.from("task_dependencies").select("*", { count: "exact" })
           .eq("user_id", user.id).order("task_id").order("depends_on_task_id"),
           (row) => row.task_id + ":" + row.depends_on_task_id)
-      : Promise.resolve([]),
-    readTrash(client),
+      : Promise.resolve([])]),
   ]);
 
   if (active.status === "rejected") throw new TaskReadError(user.id, "任务加载失败");

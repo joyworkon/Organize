@@ -93,6 +93,49 @@ describe("note-save-session：保存主链", () => {
     expect(input.pExpectedNoteRevision).toBeNull();
   });
 
+  it("协作只写本地改过的页面属性，不把正文再传一次或覆盖他人改的标题、封面", async () => {
+    const { deps, transport } = makeDeps({ isCollabActive: () => true });
+    const session = createNoteSaveSession(deps);
+    session.hydrate(draft({ cover_url: "/old", page_template: "default" }), 0);
+    session.setContent({ type: "doc" }, "user");
+    await session.flush();
+    const calls = vi.mocked(transport.save).mock.calls;
+    expect(calls[0][0]).toMatchObject({ pTitle: null, pContent: { type: "doc" } });
+    expect(calls[0][0].pNoteSnapshot).toEqual({});
+    session.patchDraft({ title: "", cover_url: null, page_template: "red-blue" });
+    await session.flush();
+    expect(calls[1][0].pTitle).toBe("");
+    expect(calls[1][0].pNoteSnapshot).toEqual({ cover_url: null, page_template: "red-blue" });
+    session.setContent({ type: "doc", content: [] }, "user");
+    await session.flush();
+    expect(calls[2][0].pTitle).toBeNull();
+    expect(calls[2][0].pNoteSnapshot).toEqual({});
+  });
+
+  it("失败的页面属性变更重试时仍要发送，普通保存保留全部页面设置和乐观锁", async () => {
+    const { deps, transport } = makeDeps();
+    let connected = true;
+    const session = createNoteSaveSession({ ...deps, isCollabActive: () => connected });
+    session.hydrate(draft(), 0);
+    vi.mocked(transport.save).mockResolvedValueOnce({ data: null, error: { message: "failed" } });
+    session.patchDraft({ title: "新标题", icon: "A" });
+    await session.flush();
+    await session.flush();
+    for (const [call] of vi.mocked(transport.save).mock.calls) {
+      expect(call.pTitle).toBe("新标题");
+      expect(call.pNoteSnapshot).toEqual({ icon: "A" });
+    }
+    expect(transport.save).toHaveBeenCalledTimes(2);
+    connected = false;
+    session.setContent({ type: "doc" }, "user");
+    await session.flush();
+    const last = vi.mocked(transport.save).mock.calls[2][0];
+    expect(last.pTitle).toBe("新标题");
+    expect(last.pExpectedNoteRevision).toBe(1);
+    expect(last.pNoteSnapshot).toMatchObject({ icon: "A", full_width: false });
+    expect(last.pNoteSnapshot).not.toHaveProperty("content");
+  });
+
   it("viewer 不写：flush 直接 not-needed，零网络请求", async () => {
     const { deps, transport } = makeDeps();
     const session = createNoteSaveSession({ ...deps, getRole: () => "viewer" });
@@ -224,6 +267,25 @@ describe("note-save-session：冲突", () => {
 });
 
 describe("note-save-session：离线与离线创建", () => {
+  it("上次保存返回前断线，后来的修改暂留本机，重连合并后再发", async () => {
+    let online = true;
+    const { deps, transport } = makeDeps({ isOnline: () => online, isCollabActive: () => online });
+    const session = createNoteSaveSession(deps);
+    session.setContent({ text: "首次" }, "user");
+    const first = session.flush();
+    online = false;
+    session.setContent({ text: "离线" }, "user");
+    expect((await first).status).toBe("offline-pending");
+    expect(transport.save).toHaveBeenCalledTimes(1);
+    expect(session.isDirty()).toBe(true);
+    online = true;
+    session.setContent({ text: "已合并" }, "remote-sync");
+    expect((await session.flush()).status).toBe("saved");
+    expect(vi.mocked(transport.save).mock.calls[1][0]).toMatchObject({
+      pExpectedNoteRevision: null, pContent: { text: "已合并" },
+    });
+  });
+
   it("离线：保留 dirty 并报 offline-pending，不发起请求", async () => {
     const { deps, transport } = makeDeps();
     const session = createNoteSaveSession({ ...deps, isOnline: () => false });
