@@ -1,0 +1,1517 @@
+﻿2026-10-21T19:08:16.7296759Z Current runner version: '2.338.0'
+2026-10-21T19:08:16.7322901Z ##[group]Runner Image Provisioner
+2026-10-21T19:08:16.7323867Z Hosted Compute Agent
+2026-10-21T19:08:16.7324480Z Version: 20261012.601
+2026-10-21T19:08:16.7325097Z Commit: f3dc54e1fb89da6852db922499a0233137369e1d
+2026-10-21T19:08:16.7326299Z Build Date: 2026-10-12T17:48:21Z
+2026-10-21T19:08:16.7327070Z Worker ID: {47777c8e-e732-4113-94c9-85e5d805a687}
+2026-10-21T19:08:16.7327835Z Region: westus2
+2026-10-21T19:08:16.7328386Z Cloud: Azure
+2026-10-21T19:08:16.7328906Z ##[endgroup]
+2026-10-21T19:08:16.7330935Z ##[group]Operating System
+2026-10-21T19:08:16.7331634Z Ubuntu
+2026-10-21T19:08:16.7332241Z 24.04.5
+2026-10-21T19:08:16.7332772Z LTS
+2026-10-21T19:08:16.7333280Z ##[endgroup]
+2026-10-21T19:08:16.7333887Z ##[group]Runner Image
+2026-10-21T19:08:16.7334560Z Image: ubuntu-24.04
+2026-10-21T19:08:16.7335465Z Version: 20261012.334.1
+2026-10-21T19:08:16.7336819Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261012.334/images/ubuntu/Ubuntu2404-Readme.md
+2026-10-21T19:08:16.7338453Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261012.334
+2026-10-21T19:08:16.7339512Z ##[endgroup]
+2026-10-21T19:08:16.7340720Z ##[group]GITHUB_TOKEN Permissions
+2026-10-21T19:08:16.7342978Z Contents: read
+2026-10-21T19:08:16.7343695Z Metadata: read
+2026-10-21T19:08:16.7344340Z Packages: read
+2026-10-21T19:08:16.7344911Z ##[endgroup]
+2026-10-21T19:08:16.7347864Z Secret source: Actions
+2026-10-21T19:08:16.7348920Z Cache mode: write
+2026-10-21T19:08:16.7349708Z Prepare workflow directory
+2026-10-21T19:08:16.7694921Z Prepare all required actions
+2026-10-21T19:08:16.7745104Z Getting action download info
+2026-10-21T19:08:17.1765643Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-10-21T19:08:17.2907952Z Download action repository 'pnpm/action-setup@v4' (SHA:b906affcce14559ad1aafd4ab0e942779e9f58b1)
+2026-10-21T19:08:17.5554265Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-10-21T19:08:17.6484105Z Download action repository 'supabase/setup-cli@v1' (SHA:1dedf2c611547ede7232d26866dd3c56ab903bbb)
+2026-10-21T19:08:17.8595795Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-10-21T19:08:18.0832196Z Complete job name: collab-e2e
+2026-10-21T19:08:18.1740120Z ##[group]Run actions/checkout@v4
+2026-10-21T19:08:18.1741087Z with:
+2026-10-21T19:08:18.1741595Z   repository: joyworkon/Organize
+2026-10-21T19:08:18.1746182Z   token: ***
+2026-10-21T19:08:18.1746712Z   ssh-strict: true
+2026-10-21T19:08:18.1747210Z   ssh-user: git
+2026-10-21T19:08:18.1747702Z   persist-credentials: true
+2026-10-21T19:08:18.1748241Z   clean: true
+2026-10-21T19:08:18.1748738Z   sparse-checkout-cone-mode: true
+2026-10-21T19:08:18.1749305Z   fetch-depth: 1
+2026-10-21T19:08:18.1749785Z   fetch-tags: false
+2026-10-21T19:08:18.1750489Z   show-progress: true
+2026-10-21T19:08:18.1751017Z   lfs: false
+2026-10-21T19:08:18.1751513Z   submodules: false
+2026-10-21T19:08:18.1752011Z   set-safe-directory: true
+2026-10-21T19:08:18.1752567Z   allow-unsafe-pr-checkout: false
+2026-10-21T19:08:18.1753543Z ##[endgroup]
+2026-10-21T19:08:18.2816198Z Syncing repository: joyworkon/Organize
+2026-10-21T19:08:18.2819143Z ##[group]Getting Git version info
+2026-10-21T19:08:18.2820559Z Working directory is '/home/runner/work/Organize/Organize'
+2026-10-21T19:08:18.2822396Z [command]/usr/bin/git version
+2026-10-21T19:08:18.2902435Z git version 2.55.0
+2026-10-21T19:08:18.2924362Z ##[endgroup]
+2026-10-21T19:08:18.2940020Z Temporarily overriding HOME='/home/runner/work/_temp/db0d8735-e2b0-4365-9c43-15811ef99530' before making global git config changes
+2026-10-21T19:08:18.2942771Z Adding repository directory to the temporary git global config as a safe directory
+2026-10-21T19:08:18.2945988Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Organize/Organize
+2026-10-21T19:08:18.3000961Z Deleting the contents of '/home/runner/work/Organize/Organize'
+2026-10-21T19:08:18.3011813Z ##[group]Initializing the repository
+2026-10-21T19:08:18.3013213Z [command]/usr/bin/git init /home/runner/work/Organize/Organize
+2026-10-21T19:08:18.3112111Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-10-21T19:08:18.3114043Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-10-21T19:08:18.3116239Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-10-21T19:08:18.3117588Z hint: call:
+2026-10-21T19:08:18.3118300Z hint:
+2026-10-21T19:08:18.3119205Z hint: 	git config --global init.defaultBranch <name>
+2026-10-21T19:08:18.3120402Z hint:
+2026-10-21T19:08:18.3121632Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-10-21T19:08:18.3123334Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-10-21T19:08:18.3124733Z hint:
+2026-10-21T19:08:18.3125944Z hint: 	git branch -m <name>
+2026-10-21T19:08:18.3126843Z hint:
+2026-10-21T19:08:18.3127960Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-10-21T19:08:18.3129842Z Initialized empty Git repository in /home/runner/work/Organize/Organize/.git/
+2026-10-21T19:08:18.3132912Z [command]/usr/bin/git remote add origin https://github.com/joyworkon/Organize
+2026-10-21T19:08:18.3187879Z ##[endgroup]
+2026-10-21T19:08:18.3189216Z ##[group]Disabling automatic garbage collection
+2026-10-21T19:08:18.3191054Z [command]/usr/bin/git config --local gc.auto 0
+2026-10-21T19:08:18.3226118Z ##[endgroup]
+2026-10-21T19:08:18.3227742Z ##[group]Setting up auth
+2026-10-21T19:08:18.3233756Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-10-21T19:08:18.3281084Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-10-21T19:08:18.3655748Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-10-21T19:08:18.3694550Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-10-21T19:08:18.3939636Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-10-21T19:08:18.3977818Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-10-21T19:08:18.4205115Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-10-21T19:08:18.4250409Z ##[endgroup]
+2026-10-21T19:08:18.4262149Z ##[group]Fetching the repository
+2026-10-21T19:08:18.4265040Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +3bea6700ccd0ea562e30edcfe517ba980ef7c326:refs/remotes/pull/510/merge
+2026-10-21T19:08:19.0836080Z From https://github.com/joyworkon/Organize
+2026-10-21T19:08:19.0837815Z  * [new ref]         3bea6700ccd0ea562e30edcfe517ba980ef7c326 -> pull/510/merge
+2026-10-21T19:08:19.0842321Z ##[endgroup]
+2026-10-21T19:08:19.0844032Z ##[group]Determining the checkout info
+2026-10-21T19:08:19.0846218Z ##[endgroup]
+2026-10-21T19:08:19.0850779Z [command]/usr/bin/git sparse-checkout disable
+2026-10-21T19:08:19.0916621Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-10-21T19:08:19.0948831Z ##[group]Checking out the ref
+2026-10-21T19:08:19.0952064Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/510/merge
+2026-10-21T19:08:19.2520646Z Note: switching to 'refs/remotes/pull/510/merge'.
+2026-10-21T19:08:19.2521648Z 
+2026-10-21T19:08:19.2522422Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-10-21T19:08:19.2524273Z changes and commit them, and you can discard any commits you make in this
+2026-10-21T19:08:19.2526711Z state without impacting any branches by switching back to a branch.
+2026-10-21T19:08:19.2527946Z 
+2026-10-21T19:08:19.2528782Z If you want to create a new branch to retain commits you create, you may
+2026-10-21T19:08:19.2530886Z do so (now or later) by using -c with the switch command. Example:
+2026-10-21T19:08:19.2532365Z 
+2026-10-21T19:08:19.2533184Z   git switch -c <new-branch-name>
+2026-10-21T19:08:19.2534405Z 
+2026-10-21T19:08:19.2534945Z Or undo this operation with:
+2026-10-21T19:08:19.2535950Z 
+2026-10-21T19:08:19.2536448Z   git switch -
+2026-10-21T19:08:19.2537102Z 
+2026-10-21T19:08:19.2538147Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-10-21T19:08:19.2539984Z 
+2026-10-21T19:08:19.2541701Z HEAD is now at 3bea670 Merge a83f46f67a7219e7a8f375140a8b64c9801320be into abae4f8a93f7da1b1b31787b09a0f6d0d0cf5c86
+2026-10-21T19:08:19.2547050Z ##[endgroup]
+2026-10-21T19:08:19.2584874Z [command]/usr/bin/git log -1 --format=%H
+2026-10-21T19:08:19.2613900Z 3bea6700ccd0ea562e30edcfe517ba980ef7c326
+2026-10-21T19:08:19.2958866Z ##[group]Run pnpm/action-setup@v4
+2026-10-21T19:08:19.2960041Z with:
+2026-10-21T19:08:19.2960858Z   version: 9.10.0
+2026-10-21T19:08:19.2961765Z   dest: ~/setup-pnpm
+2026-10-21T19:08:19.2962702Z   run_install: null
+2026-10-21T19:08:19.2963610Z   cache: false
+2026-10-21T19:08:19.2964576Z   cache_dependency_path: pnpm-lock.yaml
+2026-10-21T19:08:19.2966361Z   package_json_file: package.json
+2026-10-21T19:08:19.2967635Z   standalone: false
+2026-10-21T19:08:19.2968577Z ##[endgroup]
+2026-10-21T19:08:19.4451134Z ##[group]Running self-installer...
+2026-10-21T19:08:19.8456984Z (node:2572) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-10-21T19:08:19.8461591Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-10-21T19:08:20.0160448Z Progress: resolved 1, reused 0, downloaded 0, added 0
+2026-10-21T19:08:20.0277927Z Packages: +1
+2026-10-21T19:08:20.0279969Z +
+2026-10-21T19:08:20.4212426Z Progress: resolved 1, reused 0, downloaded 1, added 1, done
+2026-10-21T19:08:20.4631523Z 
+2026-10-21T19:08:20.4632443Z dependencies:
+2026-10-21T19:08:20.4633516Z + pnpm 9.10.0 (12.14.0 is available)
+2026-10-21T19:08:20.4633929Z 
+2026-10-21T19:08:20.4661864Z Done in 854ms
+2026-10-21T19:08:20.4854018Z ##[endgroup]
+2026-10-21T19:08:20.4854767Z Installation Completed!
+2026-10-21T19:08:20.5052929Z ##[group]Run actions/setup-node@v4
+2026-10-21T19:08:20.5053294Z with:
+2026-10-21T19:08:20.5053544Z   node-version: 22
+2026-10-21T19:08:20.5053808Z   cache: pnpm
+2026-10-21T19:08:20.5054066Z   always-auth: false
+2026-10-21T19:08:20.5054373Z   check-latest: false
+2026-10-21T19:08:20.5057596Z   token: ***
+2026-10-21T19:08:20.5057866Z env:
+2026-10-21T19:08:20.5058211Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-10-21T19:08:20.5058584Z ##[endgroup]
+2026-10-21T19:08:20.6545658Z Found in cache @ /opt/hostedtoolcache/node/22.23.3/x64
+2026-10-21T19:08:20.6549191Z (node:2586) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-10-21T19:08:20.6550200Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-10-21T19:08:20.6552551Z ##[group]Environment details
+2026-10-21T19:08:21.0680068Z node: v22.23.3
+2026-10-21T19:08:21.0681177Z npm: 10.9.9
+2026-10-21T19:08:21.0682217Z yarn: 1.22.22
+2026-10-21T19:08:21.0683917Z ##[endgroup]
+2026-10-21T19:08:21.0711795Z [command]/home/runner/setup-pnpm/node_modules/.bin/pnpm store path --silent
+2026-10-21T19:08:21.4940510Z /home/runner/setup-pnpm/node_modules/.bin/store/v3
+2026-10-21T19:08:21.7626496Z Cache hit for: node-cache-Linux-x64-pnpm-2bc90bec7113a092bacab911fbe26ad1dabb999697a4a3d80affcd3408097b05
+2026-10-21T19:08:21.7737041Z (node:2586) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-10-21T19:08:23.0368529Z Received 4194304 of 324757540 (1.3%), 4.0 MBs/sec
+2026-10-21T19:08:24.0394326Z Received 142606336 of 324757540 (43.9%), 67.9 MBs/sec
+2026-10-21T19:08:25.0400756Z Received 307980324 of 324757540 (94.8%), 97.8 MBs/sec
+2026-10-21T19:08:25.2549241Z Received 324757540 of 324757540 (100.0%), 96.3 MBs/sec
+2026-10-21T19:08:25.2550526Z Cache Size: ~310 MB (324757540 B)
+2026-10-21T19:08:25.2588518Z [command]/usr/bin/tar -xf /home/runner/work/_temp/e3c0b6e7-ec53-491b-ba40-45c6ea8a0e1f/cache.tzst -P -C /home/runner/work/Organize/Organize --use-compress-program unzstd
+2026-10-21T19:08:28.2641636Z Cache restored successfully
+2026-10-21T19:08:28.2795595Z Cache restored from key: node-cache-Linux-x64-pnpm-2bc90bec7113a092bacab911fbe26ad1dabb999697a4a3d80affcd3408097b05
+2026-10-21T19:08:28.3011176Z ##[group]Run pnpm install --frozen-lockfile
+2026-10-21T19:08:28.3011595Z [36;1mpnpm install --frozen-lockfile[0m
+2026-10-21T19:08:28.3282859Z shell: /usr/bin/bash -e {0}
+2026-10-21T19:08:28.3283172Z env:
+2026-10-21T19:08:28.3283467Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-10-21T19:08:28.3283831Z ##[endgroup]
+2026-10-21T19:08:28.7957633Z Scope: all 10 workspace projects
+2026-10-21T19:08:28.8718424Z Lockfile is up to date, resolution step is skipped
+2026-10-21T19:08:28.9377629Z Progress: resolved 1, reused 0, downloaded 0, added 0
+2026-10-21T19:08:29.0961249Z Packages: +890
+2026-10-21T19:08:29.0962238Z ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+2026-10-21T19:08:29.9384803Z Progress: resolved 890, reused 890, downloaded 0, added 346
+2026-10-21T19:08:30.5354616Z Progress: resolved 890, reused 890, downloaded 0, added 890, done
+2026-10-21T19:08:31.3234979Z 
+2026-10-21T19:08:31.3236656Z devDependencies:
+2026-10-21T19:08:31.3237493Z + turbo 2.10.5
+2026-10-21T19:08:31.3237910Z 
+2026-10-21T19:08:31.3655756Z Done in 2.9s
+2026-10-21T19:08:31.4167364Z ##[group]Run npx playwright install --with-deps chromium
+2026-10-21T19:08:31.4168120Z [36;1mnpx playwright install --with-deps chromium[0m
+2026-10-21T19:08:31.4251485Z shell: /usr/bin/bash -e {0}
+2026-10-21T19:08:31.4251894Z env:
+2026-10-21T19:08:31.4252310Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-10-21T19:08:31.4252852Z ##[endgroup]
+2026-10-21T19:08:32.8523177Z Installing dependencies...
+2026-10-21T19:08:32.8595566Z Switching to root user to install dependencies...
+2026-10-21T19:08:32.9769598Z Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
+2026-10-21T19:08:33.0024768Z Get:6 https://packages.microsoft.com/ubuntu/24.04/prod noble InRelease [3600 B]
+2026-10-21T19:08:33.1192033Z Get:7 https://packages.microsoft.com/ubuntu/24.04/prod noble/main amd64 Packages [630 kB]
+2026-10-21T19:08:33.1408064Z Get:8 https://packages.microsoft.com/ubuntu/24.04/prod noble/main armhf Packages [12.4 kB]
+2026-10-21T19:08:33.1442742Z Get:9 https://packages.microsoft.com/ubuntu/24.04/prod noble/main arm64 Packages [567 kB]
+2026-10-21T19:08:33.1502964Z Hit:2 http://azure.archive.ubuntu.com/ubuntu noble InRelease
+2026-10-21T19:08:33.1518762Z Get:3 http://azure.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]
+2026-10-21T19:08:33.1583846Z Get:4 http://azure.archive.ubuntu.com/ubuntu noble-backports InRelease [126 kB]
+2026-10-21T19:08:33.1615048Z Get:5 http://azure.archive.ubuntu.com/ubuntu noble-security InRelease [126 kB]
+2026-10-21T19:08:33.2694953Z Get:10 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 Packages [1400 kB]
+2026-10-21T19:08:33.2831676Z Get:11 http://azure.archive.ubuntu.com/ubuntu noble-updates/main Translation-en [309 kB]
+2026-10-21T19:08:33.2840424Z Get:12 http://azure.archive.ubuntu.com/ubuntu noble-updates/universe amd64 Packages [1706 kB]
+2026-10-21T19:08:33.2939877Z Get:13 http://azure.archive.ubuntu.com/ubuntu noble-updates/universe Translation-en [342 kB]
+2026-10-21T19:08:33.2970136Z Get:14 http://azure.archive.ubuntu.com/ubuntu noble-updates/restricted amd64 Packages [1805 kB]
+2026-10-21T19:08:33.3076223Z Get:15 http://azure.archive.ubuntu.com/ubuntu noble-updates/restricted Translation-en [411 kB]
+2026-10-21T19:08:33.3892073Z Get:16 http://azure.archive.ubuntu.com/ubuntu noble-security/main amd64 Packages [1145 kB]
+2026-10-21T19:08:33.3962986Z Get:17 http://azure.archive.ubuntu.com/ubuntu noble-security/main Translation-en [231 kB]
+2026-10-21T19:08:33.3987142Z Get:18 http://azure.archive.ubuntu.com/ubuntu noble-security/universe amd64 Packages [1222 kB]
+2026-10-21T19:08:33.4059402Z Get:19 http://azure.archive.ubuntu.com/ubuntu noble-security/universe Translation-en [246 kB]
+2026-10-21T19:08:33.4528593Z Get:20 http://azure.archive.ubuntu.com/ubuntu noble-security/restricted amd64 Packages [1713 kB]
+2026-10-21T19:08:33.4624738Z Get:21 http://azure.archive.ubuntu.com/ubuntu noble-security/restricted Translation-en [392 kB]
+2026-10-21T19:08:36.6234203Z Fetched 12.5 MB in 1s (8850 kB/s)
+2026-10-21T19:08:37.6458771Z Reading package lists...
+2026-10-21T19:08:37.7362831Z Reading package lists...
+2026-10-21T19:08:37.9749915Z Building dependency tree...
+2026-10-21T19:08:37.9757968Z Reading state information...
+2026-10-21T19:08:38.1232262Z libasound2t64 is already the newest version (1.2.11-1ubuntu0.3).
+2026-10-21T19:08:38.1233105Z libasound2t64 set to manually installed.
+2026-10-21T19:08:38.1234027Z libatk-bridge2.0-0t64 is already the newest version (2.52.0-1build1).
+2026-10-21T19:08:38.1235019Z libatk-bridge2.0-0t64 set to manually installed.
+2026-10-21T19:08:38.1236085Z libatk1.0-0t64 is already the newest version (2.52.0-1build1).
+2026-10-21T19:08:38.1236858Z libatk1.0-0t64 set to manually installed.
+2026-10-21T19:08:38.1237657Z libatspi2.0-0t64 is already the newest version (2.52.0-1build1).
+2026-10-21T19:08:38.1238421Z libatspi2.0-0t64 set to manually installed.
+2026-10-21T19:08:38.1239205Z libcairo2 is already the newest version (1.18.0-3build1).
+2026-10-21T19:08:38.1239968Z libcairo2 set to manually installed.
+2026-10-21T19:08:38.1241361Z libcups2t64 is already the newest version (2.4.7-1.2ubuntu7.14).
+2026-10-21T19:08:38.1242204Z libcups2t64 set to manually installed.
+2026-10-21T19:08:38.1243134Z libdbus-1-3 is already the newest version (1.14.10-4ubuntu4.1).
+2026-10-21T19:08:38.1243950Z libdbus-1-3 set to manually installed.
+2026-10-21T19:08:38.1244771Z libdrm2 is already the newest version (2.4.125-1ubuntu0.1~24.04.2).
+2026-10-21T19:08:38.1245728Z libdrm2 set to manually installed.
+2026-10-21T19:08:38.1246460Z libgbm1 is already the newest version (25.2.8-0ubuntu0.24.04.4).
+2026-10-21T19:08:38.1247115Z libgbm1 set to manually installed.
+2026-10-21T19:08:38.1247760Z libnspr4 is already the newest version (2:4.35-1.1build1).
+2026-10-21T19:08:38.1248170Z libnspr4 set to manually installed.
+2026-10-21T19:08:38.1248569Z libnss3 is already the newest version (2:3.98-1ubuntu0.2).
+2026-10-21T19:08:38.1249774Z libnss3 set to manually installed.
+2026-10-21T19:08:38.1250318Z libpango-1.0-0 is already the newest version (1.52.1+ds-1build1).
+2026-10-21T19:08:38.1250839Z libpango-1.0-0 set to manually installed.
+2026-10-21T19:08:38.1251333Z libx11-6 is already the newest version (2:1.8.7-1ubuntu0.1).
+2026-10-21T19:08:38.1251726Z libx11-6 set to manually installed.
+2026-10-21T19:08:38.1252098Z libxcb1 is already the newest version (1.15-1ubuntu2).
+2026-10-21T19:08:38.1252462Z libxcb1 set to manually installed.
+2026-10-21T19:08:38.1253148Z libxcomposite1 is already the newest version (1:0.4.5-1build3).
+2026-10-21T19:08:38.1253572Z libxcomposite1 set to manually installed.
+2026-10-21T19:08:38.1253987Z libxdamage1 is already the newest version (1:1.1.6-1build1).
+2026-10-21T19:08:38.1254383Z libxdamage1 set to manually installed.
+2026-10-21T19:08:38.1254777Z libxext6 is already the newest version (2:1.3.4-1build2).
+2026-10-21T19:08:38.1255426Z libxext6 set to manually installed.
+2026-10-21T19:08:38.1255842Z libxfixes3 is already the newest version (1:6.0.0-2build1).
+2026-10-21T19:08:38.1256333Z libxfixes3 set to manually installed.
+2026-10-21T19:08:38.1256754Z libxkbcommon0 is already the newest version (1.6.0-1build1).
+2026-10-21T19:08:38.1257372Z libxkbcommon0 set to manually installed.
+2026-10-21T19:08:38.1257787Z libxrandr2 is already the newest version (2:1.5.2-2build1).
+2026-10-21T19:08:38.1258170Z libxrandr2 set to manually installed.
+2026-10-21T19:08:38.1258679Z fonts-noto-color-emoji is already the newest version (2.047-0ubuntu0.24.04.1).
+2026-10-21T19:08:38.1259776Z libfontconfig1 is already the newest version (2.15.0-1.1ubuntu2).
+2026-10-21T19:08:38.1260550Z libfontconfig1 set to manually installed.
+2026-10-21T19:08:38.1261562Z libfreetype6 is already the newest version (2.13.2+dfsg-1ubuntu0.2).
+2026-10-21T19:08:38.1262406Z libfreetype6 set to manually installed.
+2026-10-21T19:08:38.1263186Z fonts-liberation is already the newest version (1:2.1.5-3).
+2026-10-21T19:08:38.1263967Z fonts-liberation set to manually installed.
+2026-10-21T19:08:38.1264737Z The following additional packages will be installed:
+2026-10-21T19:08:38.1265778Z   gir1.2-glib-2.0 libglib2.0-bin libglib2.0-data xfonts-encodings xfonts-utils
+2026-10-21T19:08:38.1266212Z   xserver-common
+2026-10-21T19:08:38.1266450Z Suggested packages:
+2026-10-21T19:08:38.1266692Z   low-memory-monitor
+2026-10-21T19:08:38.1266935Z Recommended packages:
+2026-10-21T19:08:38.1267392Z   fonts-ipafont-mincho fonts-tlwg-loma xfonts-base
+2026-10-21T19:08:38.1782702Z The following NEW packages will be installed:
+2026-10-21T19:08:38.1783391Z   fonts-freefont-ttf fonts-ipafont-gothic fonts-tlwg-loma-otf fonts-unifont
+2026-10-21T19:08:38.1791399Z   fonts-wqy-zenhei xfonts-cyrillic xfonts-encodings xfonts-scalable
+2026-10-21T19:08:38.1792175Z   xfonts-utils
+2026-10-21T19:08:38.1794504Z The following packages will be upgraded:
+2026-10-21T19:08:38.1806259Z   gir1.2-glib-2.0 libglib2.0-0t64 libglib2.0-bin libglib2.0-data
+2026-10-21T19:08:38.1807235Z   xserver-common xvfb
+2026-10-21T19:08:38.2331667Z 6 upgraded, 9 newly installed, 0 to remove and 88 not upgraded.
+2026-10-21T19:08:38.2332393Z Need to get 23.9 MB of archives.
+2026-10-21T19:08:38.2333420Z After this operation, 79.5 MB of additional disk space will be used.
+2026-10-21T19:08:38.2334350Z Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
+2026-10-21T19:08:38.3888899Z Get:2 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-ipafont-gothic all 00303-21ubuntu1 [3513 kB]
+2026-10-21T19:08:39.0450505Z Get:3 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 libglib2.0-data all 2.80.0-6ubuntu3.10 [50.2 kB]
+2026-10-21T19:08:39.1147072Z Get:4 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 libglib2.0-bin amd64 2.80.0-6ubuntu3.10 [97.9 kB]
+2026-10-21T19:08:39.1850563Z Get:5 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 gir1.2-glib-2.0 amd64 2.80.0-6ubuntu3.10 [183 kB]
+2026-10-21T19:08:39.2576327Z Get:6 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 libglib2.0-0t64 amd64 2.80.0-6ubuntu3.10 [1548 kB]
+2026-10-21T19:08:39.3606617Z Get:7 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 fonts-freefont-ttf all 20211204+svn4273-2 [5641 kB]
+2026-10-21T19:08:39.5581495Z Get:8 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-tlwg-loma-otf all 1:0.7.3-1 [107 kB]
+2026-10-21T19:08:39.6273281Z Get:9 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-unifont all 1:15.1.01-1build1 [2993 kB]
+2026-10-21T19:08:39.7361430Z Get:10 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-wqy-zenhei all 0.9.45-8 [7472 kB]
+2026-10-21T19:08:39.9562500Z Get:11 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-encodings all 1:1.0.5-0ubuntu2 [578 kB]
+2026-10-21T19:08:40.0339366Z Get:12 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-utils amd64 1:7.7+6build3 [94.4 kB]
+2026-10-21T19:08:40.1095843Z Get:13 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 xfonts-cyrillic all 1:1.0.5+nmu1 [384 kB]
+2026-10-21T19:08:40.1906575Z Get:14 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-scalable all 1:1.0.3-1.3 [304 kB]
+2026-10-21T19:08:40.2705070Z Get:15 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 xserver-common all 2:21.1.12-1ubuntu1.9 [35.0 kB]
+2026-10-21T19:08:40.3444328Z Get:16 http://azure.archive.ubuntu.com/ubuntu noble-updates/universe amd64 xvfb amd64 2:21.1.12-1ubuntu1.9 [877 kB]
+2026-10-21T19:08:40.6215564Z Fetched 23.9 MB in 2s (11.1 MB/s)
+2026-10-21T19:08:40.6473820Z Selecting previously unselected package fonts-ipafont-gothic.
+2026-10-21T19:08:40.6852143Z (Reading database ... 
+2026-10-21T19:08:40.6852690Z (Reading database ... 5%
+2026-10-21T19:08:40.6853165Z (Reading database ... 10%
+2026-10-21T19:08:40.6853626Z (Reading database ... 15%
+2026-10-21T19:08:40.6854075Z (Reading database ... 20%
+2026-10-21T19:08:40.6854523Z (Reading database ... 25%
+2026-10-21T19:08:40.6854986Z (Reading database ... 30%
+2026-10-21T19:08:40.6855683Z (Reading database ... 35%
+2026-10-21T19:08:40.6856134Z (Reading database ... 40%
+2026-10-21T19:08:40.6856575Z (Reading database ... 45%
+2026-10-21T19:08:40.6856945Z (Reading database ... 50%
+2026-10-21T19:08:40.6890478Z (Reading database ... 55%
+2026-10-21T19:08:40.8292613Z (Reading database ... 60%
+2026-10-21T19:08:41.0211753Z (Reading database ... 65%
+2026-10-21T19:08:41.2285583Z (Reading database ... 70%
+2026-10-21T19:08:41.4304318Z (Reading database ... 75%
+2026-10-21T19:08:41.5770716Z (Reading database ... 80%
+2026-10-21T19:08:41.7845102Z (Reading database ... 85%
+2026-10-21T19:08:41.9495570Z (Reading database ... 90%
+2026-10-21T19:08:42.1407613Z (Reading database ... 95%
+2026-10-21T19:08:42.1408076Z (Reading database ... 100%
+2026-10-21T19:08:42.1408710Z (Reading database ... 203540 files and directories currently installed.)
+2026-10-21T19:08:42.1450895Z Preparing to unpack .../00-fonts-ipafont-gothic_00303-21ubuntu1_all.deb ...
+2026-10-21T19:08:42.1540935Z Unpacking fonts-ipafont-gothic (00303-21ubuntu1) ...
+2026-10-21T19:08:42.3886669Z Preparing to unpack .../01-libglib2.0-data_2.80.0-6ubuntu3.10_all.deb ...
+2026-10-21T19:08:42.3906143Z Unpacking libglib2.0-data (2.80.0-6ubuntu3.10) over (2.80.0-6ubuntu3.9) ...
+2026-10-21T19:08:42.4232202Z Preparing to unpack .../02-libglib2.0-bin_2.80.0-6ubuntu3.10_amd64.deb ...
+2026-10-21T19:08:42.4252064Z Unpacking libglib2.0-bin (2.80.0-6ubuntu3.10) over (2.80.0-6ubuntu3.9) ...
+2026-10-21T19:08:42.4732762Z Preparing to unpack .../03-gir1.2-glib-2.0_2.80.0-6ubuntu3.10_amd64.deb ...
+2026-10-21T19:08:42.4753635Z Unpacking gir1.2-glib-2.0:amd64 (2.80.0-6ubuntu3.10) over (2.80.0-6ubuntu3.9) ...
+2026-10-21T19:08:42.5138919Z Preparing to unpack .../04-libglib2.0-0t64_2.80.0-6ubuntu3.10_amd64.deb ...
+2026-10-21T19:08:42.5200553Z Unpacking libglib2.0-0t64:amd64 (2.80.0-6ubuntu3.10) over (2.80.0-6ubuntu3.9) ...
+2026-10-21T19:08:42.5609712Z Selecting previously unselected package fonts-freefont-ttf.
+2026-10-21T19:08:42.5740681Z Preparing to unpack .../05-fonts-freefont-ttf_20211204+svn4273-2_all.deb ...
+2026-10-21T19:08:42.5747655Z Unpacking fonts-freefont-ttf (20211204+svn4273-2) ...
+2026-10-21T19:08:42.6602142Z Selecting previously unselected package fonts-tlwg-loma-otf.
+2026-10-21T19:08:42.6730930Z Preparing to unpack .../06-fonts-tlwg-loma-otf_1%3a0.7.3-1_all.deb ...
+2026-10-21T19:08:42.6737470Z Unpacking fonts-tlwg-loma-otf (1:0.7.3-1) ...
+2026-10-21T19:08:42.6943631Z Selecting previously unselected package fonts-unifont.
+2026-10-21T19:08:42.7071298Z Preparing to unpack .../07-fonts-unifont_1%3a15.1.01-1build1_all.deb ...
+2026-10-21T19:08:42.7078838Z Unpacking fonts-unifont (1:15.1.01-1build1) ...
+2026-10-21T19:08:42.8124453Z Selecting previously unselected package fonts-wqy-zenhei.
+2026-10-21T19:08:42.8251989Z Preparing to unpack .../08-fonts-wqy-zenhei_0.9.45-8_all.deb ...
+2026-10-21T19:08:42.8346981Z Unpacking fonts-wqy-zenhei (0.9.45-8) ...
+2026-10-21T19:08:43.2902984Z Selecting previously unselected package xfonts-encodings.
+2026-10-21T19:08:43.3028482Z Preparing to unpack .../09-xfonts-encodings_1%3a1.0.5-0ubuntu2_all.deb ...
+2026-10-21T19:08:43.3035568Z Unpacking xfonts-encodings (1:1.0.5-0ubuntu2) ...
+2026-10-21T19:08:43.3311279Z Selecting previously unselected package xfonts-utils.
+2026-10-21T19:08:43.3436836Z Preparing to unpack .../10-xfonts-utils_1%3a7.7+6build3_amd64.deb ...
+2026-10-21T19:08:43.3443343Z Unpacking xfonts-utils (1:7.7+6build3) ...
+2026-10-21T19:08:43.3752728Z Selecting previously unselected package xfonts-cyrillic.
+2026-10-21T19:08:43.3877837Z Preparing to unpack .../11-xfonts-cyrillic_1%3a1.0.5+nmu1_all.deb ...
+2026-10-21T19:08:43.3885700Z Unpacking xfonts-cyrillic (1:1.0.5+nmu1) ...
+2026-10-21T19:08:43.4213005Z Selecting previously unselected package xfonts-scalable.
+2026-10-21T19:08:43.4339489Z Preparing to unpack .../12-xfonts-scalable_1%3a1.0.3-1.3_all.deb ...
+2026-10-21T19:08:43.4347165Z Unpacking xfonts-scalable (1:1.0.3-1.3) ...
+2026-10-21T19:08:43.4695444Z Preparing to unpack .../13-xserver-common_2%3a21.1.12-1ubuntu1.9_all.deb ...
+2026-10-21T19:08:43.4716721Z Unpacking xserver-common (2:21.1.12-1ubuntu1.9) over (2:21.1.12-1ubuntu1.8) ...
+2026-10-21T19:08:43.5062880Z Preparing to unpack .../14-xvfb_2%3a21.1.12-1ubuntu1.9_amd64.deb ...
+2026-10-21T19:08:43.5083310Z Unpacking xvfb (2:21.1.12-1ubuntu1.9) over (2:21.1.12-1ubuntu1.8) ...
+2026-10-21T19:08:43.5619634Z Setting up fonts-wqy-zenhei (0.9.45-8) ...
+2026-10-21T19:08:43.5728710Z Setting up fonts-freefont-ttf (20211204+svn4273-2) ...
+2026-10-21T19:08:43.5744675Z Setting up libglib2.0-0t64:amd64 (2.80.0-6ubuntu3.10) ...
+2026-10-21T19:08:43.5850754Z Setting up libglib2.0-data (2.80.0-6ubuntu3.10) ...
+2026-10-21T19:08:43.5868952Z Setting up fonts-tlwg-loma-otf (1:0.7.3-1) ...
+2026-10-21T19:08:43.5886189Z Setting up xfonts-encodings (1:1.0.5-0ubuntu2) ...
+2026-10-21T19:08:43.5902796Z Setting up gir1.2-glib-2.0:amd64 (2.80.0-6ubuntu3.10) ...
+2026-10-21T19:08:43.5919390Z Setting up fonts-ipafont-gothic (00303-21ubuntu1) ...
+2026-10-21T19:08:43.5984522Z update-alternatives: using /usr/share/fonts/opentype/ipafont-gothic/ipag.ttf to provide /usr/share/fonts/truetype/fonts-japanese-gothic.ttf (fonts-japanese-gothic.ttf) in auto mode
+2026-10-21T19:08:43.6001585Z Setting up xserver-common (2:21.1.12-1ubuntu1.9) ...
+2026-10-21T19:08:43.6018430Z Setting up fonts-unifont (1:15.1.01-1build1) ...
+2026-10-21T19:08:43.6034341Z Setting up xvfb (2:21.1.12-1ubuntu1.9) ...
+2026-10-21T19:08:43.6050588Z Setting up libglib2.0-bin (2.80.0-6ubuntu3.10) ...
+2026-10-21T19:08:43.6066964Z Setting up xfonts-utils (1:7.7+6build3) ...
+2026-10-21T19:08:43.6105596Z Setting up xfonts-cyrillic (1:1.0.5+nmu1) ...
+2026-10-21T19:08:43.6401409Z Setting up xfonts-scalable (1:1.0.3-1.3) ...
+2026-10-21T19:08:43.6679879Z Processing triggers for libc-bin (2.39-0ubuntu8.9) ...
+2026-10-21T19:08:43.7031602Z Processing triggers for man-db (2.12.0-4build2) ...
+2026-10-21T19:08:43.7051169Z Not building database; man-db/auto-update is not 'true'.
+2026-10-21T19:08:43.7064547Z Processing triggers for fontconfig (2.15.0-1.1ubuntu2) ...
+2026-10-21T19:08:44.3475753Z 
+2026-10-21T19:08:44.3476375Z Running kernel seems to be up-to-date.
+2026-10-21T19:08:44.3476807Z 
+2026-10-21T19:08:44.3477020Z Restarting services...
+2026-10-21T19:08:44.3932262Z  systemctl restart packagekit.service php8.3-fpm.service polkit.service udisks2.service
+2026-10-21T19:08:44.5526507Z 
+2026-10-21T19:08:44.5527370Z Service restarts being deferred:
+2026-10-21T19:08:44.5528011Z  systemctl restart ModemManager.service
+2026-10-21T19:08:44.5528677Z  systemctl restart networkd-dispatcher.service
+2026-10-21T19:08:44.5529087Z 
+2026-10-21T19:08:44.5529359Z No containers need to be restarted.
+2026-10-21T19:08:44.5529694Z 
+2026-10-21T19:08:44.5530026Z No user sessions are running outdated binaries.
+2026-10-21T19:08:44.5530429Z 
+2026-10-21T19:08:44.5530966Z No VM guests are running outdated hypervisor (qemu) binaries on this host.
+2026-10-21T19:08:45.4554209Z Downloading Chrome for Testing 151.0.7922.34 (playwright chromium v1234) from https://cdn.playwright.dev/builds/cft/151.0.7922.34/linux64/chrome-linux64.zip
+2026-10-21T19:08:46.4695779Z |                                                                                |   0% of 184.3 MiB
+2026-10-21T19:08:46.6982143Z |■■■■■■■■                                                                        |  10% of 184.3 MiB
+2026-10-21T19:08:46.8269207Z |■■■■■■■■■■■■■■■■                                                                |  20% of 184.3 MiB
+2026-10-21T19:08:46.9277709Z |■■■■■■■■■■■■■■■■■■■■■■■■                                                        |  30% of 184.3 MiB
+2026-10-21T19:08:47.0524643Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                                |  40% of 184.3 MiB
+2026-10-21T19:08:47.1691888Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                        |  50% of 184.3 MiB
+2026-10-21T19:08:47.2824559Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                |  60% of 184.3 MiB
+2026-10-21T19:08:47.3990146Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                        |  70% of 184.3 MiB
+2026-10-21T19:08:47.5223929Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                |  80% of 184.3 MiB
+2026-10-21T19:08:47.6661373Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■        |  90% of 184.3 MiB
+2026-10-21T19:08:47.7986001Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100% of 184.3 MiB
+2026-10-21T19:08:50.5618113Z Chrome for Testing 151.0.7922.34 (playwright chromium v1234) downloaded to /home/runner/.cache/ms-playwright/chromium-1234
+2026-10-21T19:08:50.5622195Z Downloading FFmpeg (playwright ffmpeg v1011) from https://cdn.playwright.dev/dbazure/download/playwright/builds/ffmpeg/1011/ffmpeg-linux.zip
+2026-10-21T19:08:51.5289269Z |                                                                                |   0% of 2.3 MiB
+2026-10-21T19:08:51.5433340Z |■■■■■■■■                                                                        |  10% of 2.3 MiB
+2026-10-21T19:08:51.5499887Z |■■■■■■■■■■■■■■■■                                                                |  20% of 2.3 MiB
+2026-10-21T19:08:51.5552908Z |■■■■■■■■■■■■■■■■■■■■■■■■                                                        |  30% of 2.3 MiB
+2026-10-21T19:08:51.5605037Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                                |  40% of 2.3 MiB
+2026-10-21T19:08:51.5624358Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                        |  50% of 2.3 MiB
+2026-10-21T19:08:51.5656711Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                |  60% of 2.3 MiB
+2026-10-21T19:08:51.5678500Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                        |  70% of 2.3 MiB
+2026-10-21T19:08:51.5710544Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                |  80% of 2.3 MiB
+2026-10-21T19:08:51.5726846Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■        |  90% of 2.3 MiB
+2026-10-21T19:08:51.5736416Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100% of 2.3 MiB
+2026-10-21T19:08:51.6340760Z FFmpeg (playwright ffmpeg v1011) downloaded to /home/runner/.cache/ms-playwright/ffmpeg-1011
+2026-10-21T19:08:51.6344083Z Downloading Chrome Headless Shell 151.0.7922.34 (playwright chromium-headless-shell v1234) from https://cdn.playwright.dev/builds/cft/151.0.7922.34/linux64/chrome-headless-shell-linux64.zip
+2026-10-21T19:08:52.6386264Z |                                                                                |   0% of 114.7 MiB
+2026-10-21T19:08:52.7609520Z |■■■■■■■■                                                                        |  10% of 114.7 MiB
+2026-10-21T19:08:52.8226810Z |■■■■■■■■■■■■■■■■                                                                |  20% of 114.7 MiB
+2026-10-21T19:08:52.8750111Z |■■■■■■■■■■■■■■■■■■■■■■■■                                                        |  30% of 114.7 MiB
+2026-10-21T19:08:52.9350559Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                                |  40% of 114.7 MiB
+2026-10-21T19:08:53.0005338Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                        |  50% of 114.7 MiB
+2026-10-21T19:08:53.0604267Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                |  60% of 114.7 MiB
+2026-10-21T19:08:53.1333518Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                        |  70% of 114.7 MiB
+2026-10-21T19:08:53.1938744Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                |  80% of 114.7 MiB
+2026-10-21T19:08:53.2559992Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■        |  90% of 114.7 MiB
+2026-10-21T19:08:53.3092349Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100% of 114.7 MiB
+2026-10-21T19:08:55.3040034Z Chrome Headless Shell 151.0.7922.34 (playwright chromium-headless-shell v1234) downloaded to /home/runner/.cache/ms-playwright/chromium_headless_shell-1234
+2026-10-21T19:08:55.3647779Z ##[group]Run supabase/setup-cli@v1
+2026-10-21T19:08:55.3648074Z with:
+2026-10-21T19:08:55.3648267Z   version: 2.116.0
+2026-10-21T19:08:55.3648467Z env:
+2026-10-21T19:08:55.3648714Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-10-21T19:08:55.3649063Z ##[endgroup]
+2026-10-21T19:08:56.0309372Z [command]/usr/bin/tar xz --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/f5bbb182-02ac-49f0-9816-1f0497dcc46c -f /home/runner/work/_temp/58263a7b-3848-4b2f-8f63-59d6e0e6a9d8
+2026-10-21T19:08:57.4571951Z ##[group]Run supabase start --exclude studio,analytics
+2026-10-21T19:08:57.4572727Z [36;1msupabase start --exclude studio,analytics[0m
+2026-10-21T19:08:57.4638262Z shell: /usr/bin/bash -e {0}
+2026-10-21T19:08:57.4638524Z env:
+2026-10-21T19:08:57.4638785Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-10-21T19:08:57.4639111Z ##[endgroup]
+2026-10-21T19:08:57.9198888Z WARNING: The following container names are not valid to exclude: analytics
+2026-10-21T19:08:57.9200649Z Valid containers to exclude are: edge-runtime, gotrue, imgproxy, kong, logflare, mailpit, postgres-meta, postgrest, realtime, storage-api, studio, supavisor, vector
+2026-10-21T19:08:58.4755812Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:08:58.4773537Z Retrying after 4s: public.ecr.aws/supabase/kong:2.8.1
+2026-10-21T19:08:58.5328282Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:08:58.5336887Z Retrying after 4s: public.ecr.aws/supabase/logflare:1.50.4
+2026-10-21T19:08:58.5340523Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:08:58.5350227Z Retrying after 4s: public.ecr.aws/supabase/postgres:17.6.1.165
+2026-10-21T19:08:58.5355083Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:08:58.5371587Z Retrying after 4s: public.ecr.aws/supabase/postgrest:v16.1
+2026-10-21T19:08:58.5385037Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:08:58.5399213Z Retrying after 4s: public.ecr.aws/supabase/vector:0.53.0-alpine
+2026-10-21T19:08:58.5421797Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:08:58.5433945Z Retrying after 4s: public.ecr.aws/supabase/realtime:v2.129.3
+2026-10-21T19:08:58.5469383Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:08:58.5483081Z Retrying after 4s: public.ecr.aws/supabase/edge-runtime:v1.74.3
+2026-10-21T19:08:58.5530565Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:08:58.5540817Z Retrying after 4s: public.ecr.aws/supabase/storage-api:v1.70.3
+2026-10-21T19:08:58.5579756Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:08:58.5591332Z Retrying after 4s: public.ecr.aws/supabase/mailpit:v1.30.2
+2026-10-21T19:08:58.7481692Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:08:58.7498458Z Retrying after 4s: public.ecr.aws/supabase/gotrue:v2.196.0
+2026-10-21T19:09:02.6859537Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:02.6877960Z Retrying after 8s: public.ecr.aws/supabase/kong:2.8.1
+2026-10-21T19:09:02.7790417Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:02.7811789Z Retrying after 8s: public.ecr.aws/supabase/edge-runtime:v1.74.3
+2026-10-21T19:09:02.7898399Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:02.7914359Z Retrying after 8s: public.ecr.aws/supabase/postgres:17.6.1.165
+2026-10-21T19:09:02.7954497Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:02.7972455Z Retrying after 8s: public.ecr.aws/supabase/postgrest:v16.1
+2026-10-21T19:09:02.8052051Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:02.8065936Z Retrying after 8s: public.ecr.aws/supabase/logflare:1.50.4
+2026-10-21T19:09:02.8331454Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:02.8332624Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:02.8346717Z Retrying after 8s: public.ecr.aws/supabase/mailpit:v1.30.2
+2026-10-21T19:09:02.8350807Z Retrying after 8s: public.ecr.aws/supabase/vector:0.53.0-alpine
+2026-10-21T19:09:02.8440285Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:02.8457846Z Retrying after 8s: public.ecr.aws/supabase/storage-api:v1.70.3
+2026-10-21T19:09:02.8468956Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:02.8480336Z Retrying after 8s: public.ecr.aws/supabase/realtime:v2.129.3
+2026-10-21T19:09:02.9982966Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:02.9999479Z Retrying after 8s: public.ecr.aws/supabase/gotrue:v2.196.0
+2026-10-21T19:09:10.9372596Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:11.0347588Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:11.0449783Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:11.0604749Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:11.0606579Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:11.0755848Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:11.1071684Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:11.1196908Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:11.1198134Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:11.2544605Z Error response from daemon: toomanyrequests: Data limit exceeded
+2026-10-21T19:09:11.3734150Z 2.8.1: Pulling from supabase/kong
+2026-10-21T19:09:11.4729065Z v1.30.2: Pulling from supabase/mailpit
+2026-10-21T19:09:11.4805026Z 213ec9aee27d: Pulling fs layer
+2026-10-21T19:09:11.4806922Z a70653f7a2d5: Pulling fs layer
+2026-10-21T19:09:11.4807547Z 531e3bd93090: Pulling fs layer
+2026-10-21T19:09:11.4808081Z 814dd06d26c7: Pulling fs layer
+2026-10-21T19:09:11.4808530Z 814dd06d26c7: Waiting
+2026-10-21T19:09:11.4811284Z v1.74.3: Pulling from supabase/edge-runtime
+2026-10-21T19:09:11.4903484Z 1.50.4: Pulling from supabase/logflare
+2026-10-21T19:09:11.5022217Z 17.6.1.165: Pulling from supabase/postgres
+2026-10-21T19:09:11.5041267Z v16.1: Pulling from supabase/postgrest
+2026-10-21T19:09:11.5298209Z v1.70.3: Pulling from supabase/storage-api
+2026-10-21T19:09:11.5334184Z v2.129.3: Pulling from supabase/realtime
+2026-10-21T19:09:11.5546466Z 0.53.0-alpine: Pulling from supabase/vector
+2026-10-21T19:09:11.5906510Z 55afa1ecc21d: Already exists
+2026-10-21T19:09:11.5935020Z 597c6c618d36: Pulling fs layer
+2026-10-21T19:09:11.5936245Z c39190ba742d: Pulling fs layer
+2026-10-21T19:09:11.5937547Z 60414ed24b30: Pulling fs layer
+2026-10-21T19:09:11.5938526Z 0d29c829782d: Pulling fs layer
+2026-10-21T19:09:11.5939120Z 662b1f44f1ee: Pulling fs layer
+2026-10-21T19:09:11.5940024Z ba9e24d39072: Pulling fs layer
+2026-10-21T19:09:11.5940631Z 0d29c829782d: Waiting
+2026-10-21T19:09:11.5941278Z 662b1f44f1ee: Waiting
+2026-10-21T19:09:11.5941728Z ba9e24d39072: Waiting
+2026-10-21T19:09:11.5942273Z 597c6c618d36: Waiting
+2026-10-21T19:09:11.5942733Z c39190ba742d: Waiting
+2026-10-21T19:09:11.5943173Z 60414ed24b30: Waiting
+2026-10-21T19:09:11.5943627Z 95403727e7d4: Pulling fs layer
+2026-10-21T19:09:11.5944191Z e326d083c2c9: Pulling fs layer
+2026-10-21T19:09:11.5944628Z 95403727e7d4: Waiting
+2026-10-21T19:09:11.5945019Z e326d083c2c9: Waiting
+2026-10-21T19:09:11.6079968Z 119d43eec815: Pulling fs layer
+2026-10-21T19:09:11.6080716Z 5cc11540fc65: Pulling fs layer
+2026-10-21T19:09:11.6081497Z 9ea61687a3a0: Pulling fs layer
+2026-10-21T19:09:11.6082189Z 7e63fbbc2e50: Pulling fs layer
+2026-10-21T19:09:11.6082591Z f2955455e628: Pulling fs layer
+2026-10-21T19:09:11.6082870Z 119d43eec815: Waiting
+2026-10-21T19:09:11.6083149Z a7b1a0a461fc: Pulling fs layer
+2026-10-21T19:09:11.6083450Z c895300000d9: Pulling fs layer
+2026-10-21T19:09:11.6083736Z cf5270183f88: Pulling fs layer
+2026-10-21T19:09:11.6084039Z 4f4fb700ef54: Pulling fs layer
+2026-10-21T19:09:11.6084329Z f623498ee610: Pulling fs layer
+2026-10-21T19:09:11.6084580Z 5cc11540fc65: Waiting
+2026-10-21T19:09:11.6084809Z 9ea61687a3a0: Waiting
+2026-10-21T19:09:11.6085049Z c895300000d9: Waiting
+2026-10-21T19:09:11.6085594Z a7b1a0a461fc: Waiting
+2026-10-21T19:09:11.6085825Z f2955455e628: Waiting
+2026-10-21T19:09:11.6086049Z cf5270183f88: Waiting
+2026-10-21T19:09:11.6086279Z f623498ee610: Waiting
+2026-10-21T19:09:11.6179692Z a70653f7a2d5: Verifying Checksum
+2026-10-21T19:09:11.6180459Z a70653f7a2d5: Download complete
+2026-10-21T19:09:11.6235560Z bcf274f2d0ac: Pulling fs layer
+2026-10-21T19:09:11.6236402Z bcf274f2d0ac: Waiting
+2026-10-21T19:09:11.6278156Z e6f31ffc071e: Pulling fs layer
+2026-10-21T19:09:11.6286315Z 4816f2085dc3: Pulling fs layer
+2026-10-21T19:09:11.6286885Z 5dc68b1acf51: Pulling fs layer
+2026-10-21T19:09:11.6287401Z 622a75c3aad4: Pulling fs layer
+2026-10-21T19:09:11.6287870Z e733eb89dc5d: Pulling fs layer
+2026-10-21T19:09:11.6288357Z b5c055a53a29: Pulling fs layer
+2026-10-21T19:09:11.6288862Z de155361b339: Pulling fs layer
+2026-10-21T19:09:11.6289392Z ba6e4ed5f64f: Pulling fs layer
+2026-10-21T19:09:11.6289983Z 753ec53a43d5: Pulling fs layer
+2026-10-21T19:09:11.6291024Z 23f574a925bf: Pulling fs layer
+2026-10-21T19:09:11.6291548Z 782b84fd67df: Pulling fs layer
+2026-10-21T19:09:11.6292003Z e6f31ffc071e: Waiting
+2026-10-21T19:09:11.6292463Z d59fb9edf862: Pulling fs layer
+2026-10-21T19:09:11.6292968Z 6aa1b655ba9f: Pulling fs layer
+2026-10-21T19:09:11.6293471Z a20c7d9fd396: Pulling fs layer
+2026-10-21T19:09:11.6293965Z 5b1cd4d117f8: Pulling fs layer
+2026-10-21T19:09:11.6294474Z 33a6ab621c21: Pulling fs layer
+2026-10-21T19:09:11.6294847Z 5dc68b1acf51: Waiting
+2026-10-21T19:09:11.6295610Z cb9ce6281bc1: Pulling fs layer
+2026-10-21T19:09:11.6296123Z d055522c5978: Pulling fs layer
+2026-10-21T19:09:11.6296603Z 622a75c3aad4: Waiting
+2026-10-21T19:09:11.6297052Z c6616e1dace0: Pulling fs layer
+2026-10-21T19:09:11.6297537Z 2897e8a71341: Pulling fs layer
+2026-10-21T19:09:11.6298019Z 34eb06d3d2a8: Pulling fs layer
+2026-10-21T19:09:11.6298965Z 6a1e93e646cb: Pulling fs layer
+2026-10-21T19:09:11.6299726Z e733eb89dc5d: Waiting
+2026-10-21T19:09:11.6300352Z 2257e3a0ac1d: Pulling fs layer
+2026-10-21T19:09:11.6300871Z 8a1eeea57502: Pulling fs layer
+2026-10-21T19:09:11.6301315Z b5c055a53a29: Waiting
+2026-10-21T19:09:11.6301751Z 942b358a87cc: Pulling fs layer
+2026-10-21T19:09:11.6302309Z c441bf744145: Pulling fs layer
+2026-10-21T19:09:11.6302804Z cd4fb4ecd8d5: Pulling fs layer
+2026-10-21T19:09:11.6303244Z de155361b339: Waiting
+2026-10-21T19:09:11.6303679Z 358c1e4decda: Pulling fs layer
+2026-10-21T19:09:11.6304160Z a014880b262f: Pulling fs layer
+2026-10-21T19:09:11.6304599Z ba6e4ed5f64f: Waiting
+2026-10-21T19:09:11.6304987Z 753ec53a43d5: Waiting
+2026-10-21T19:09:11.6305673Z d055522c5978: Waiting
+2026-10-21T19:09:11.6306064Z 23f574a925bf: Waiting
+2026-10-21T19:09:11.6306446Z c6616e1dace0: Waiting
+2026-10-21T19:09:11.6306825Z 782b84fd67df: Waiting
+2026-10-21T19:09:11.6307201Z 2897e8a71341: Waiting
+2026-10-21T19:09:11.6307583Z d59fb9edf862: Waiting
+2026-10-21T19:09:11.6307960Z 34eb06d3d2a8: Waiting
+2026-10-21T19:09:11.6308335Z 6aa1b655ba9f: Waiting
+2026-10-21T19:09:11.6308719Z 6a1e93e646cb: Waiting
+2026-10-21T19:09:11.6309105Z a20c7d9fd396: Waiting
+2026-10-21T19:09:11.6309796Z 2257e3a0ac1d: Waiting
+2026-10-21T19:09:11.6310198Z 5b1cd4d117f8: Waiting
+2026-10-21T19:09:11.6310589Z 8a1eeea57502: Waiting
+2026-10-21T19:09:11.6310966Z 33a6ab621c21: Waiting
+2026-10-21T19:09:11.6311346Z cb9ce6281bc1: Waiting
+2026-10-21T19:09:11.6311732Z 942b358a87cc: Waiting
+2026-10-21T19:09:11.6312103Z c441bf744145: Waiting
+2026-10-21T19:09:11.6312473Z a014880b262f: Waiting
+2026-10-21T19:09:11.6312846Z cd4fb4ecd8d5: Waiting
+2026-10-21T19:09:11.6313227Z 4816f2085dc3: Waiting
+2026-10-21T19:09:11.6390225Z e6f31ffc071e: Pulling fs layer
+2026-10-21T19:09:11.6391908Z 5f05fbb94ac9: Pulling fs layer
+2026-10-21T19:09:11.6393441Z dbd229483e61: Pulling fs layer
+2026-10-21T19:09:11.6394148Z f4e2bfbd8bcd: Pulling fs layer
+2026-10-21T19:09:11.6394925Z 521c5280947c: Pulling fs layer
+2026-10-21T19:09:11.6395823Z 3f609ae12598: Pulling fs layer
+2026-10-21T19:09:11.6396344Z c80645774acf: Pulling fs layer
+2026-10-21T19:09:11.6397220Z 5e731b050e43: Pulling fs layer
+2026-10-21T19:09:11.6397717Z 0f248d4fdffd: Pulling fs layer
+2026-10-21T19:09:11.6398438Z 6db964937c43: Pulling fs layer
+2026-10-21T19:09:11.6398926Z 78f6dd8aae59: Pulling fs layer
+2026-10-21T19:09:11.6399644Z cecc09177dca: Pulling fs layer
+2026-10-21T19:09:11.6400761Z 3adfb80f0287: Pulling fs layer
+2026-10-21T19:09:11.6401378Z 868d43efe767: Pulling fs layer
+2026-10-21T19:09:11.6401993Z e6f31ffc071e: Waiting
+2026-10-21T19:09:11.6402247Z 5f05fbb94ac9: Waiting
+2026-10-21T19:09:11.6402543Z dbd229483e61: Waiting
+2026-10-21T19:09:11.6403075Z f4e2bfbd8bcd: Waiting
+2026-10-21T19:09:11.6403306Z 521c5280947c: Waiting
+2026-10-21T19:09:11.6403524Z 3f609ae12598: Waiting
+2026-10-21T19:09:11.6403738Z c80645774acf: Waiting
+2026-10-21T19:09:11.6404063Z 5e731b050e43: Waiting
+2026-10-21T19:09:11.6404342Z 0f248d4fdffd: Waiting
+2026-10-21T19:09:11.6404570Z 6db964937c43: Waiting
+2026-10-21T19:09:11.6404784Z 78f6dd8aae59: Waiting
+2026-10-21T19:09:11.6405002Z cecc09177dca: Waiting
+2026-10-21T19:09:11.6405767Z 3adfb80f0287: Waiting
+2026-10-21T19:09:11.6406000Z 868d43efe767: Waiting
+2026-10-21T19:09:11.6512529Z 213ec9aee27d: Verifying Checksum
+2026-10-21T19:09:11.6513873Z 213ec9aee27d: Download complete
+2026-10-21T19:09:11.6604824Z 1074353eec0d: Pulling fs layer
+2026-10-21T19:09:11.6607270Z cbf2f7f0a3ba: Pulling fs layer
+2026-10-21T19:09:11.6608547Z 7b95344fc011: Pulling fs layer
+2026-10-21T19:09:11.6609442Z 0179246107e3: Pulling fs layer
+2026-10-21T19:09:11.6610315Z c8a04bee2d5a: Pulling fs layer
+2026-10-21T19:09:11.6611077Z 4f4fb700ef54: Pulling fs layer
+2026-10-21T19:09:11.6613316Z 1074353eec0d: Waiting
+2026-10-21T19:09:11.6615554Z cbf2f7f0a3ba: Waiting
+2026-10-21T19:09:11.6616406Z 7b95344fc011: Waiting
+2026-10-21T19:09:11.6619852Z 0179246107e3: Waiting
+2026-10-21T19:09:11.6620655Z c8a04bee2d5a: Waiting
+2026-10-21T19:09:11.6623210Z 4f4fb700ef54: Waiting
+2026-10-21T19:09:11.6649230Z 062e450697fa: Pulling fs layer
+2026-10-21T19:09:11.6653818Z aadc1df55248: Pulling fs layer
+2026-10-21T19:09:11.6655110Z 07f6c7f37eb7: Pulling fs layer
+2026-10-21T19:09:11.6656058Z 219bccc39f10: Pulling fs layer
+2026-10-21T19:09:11.6657060Z 9d445f162b30: Pulling fs layer
+2026-10-21T19:09:11.6657690Z f066bdfa8565: Pulling fs layer
+2026-10-21T19:09:11.6658477Z 0ced55f3e717: Pulling fs layer
+2026-10-21T19:09:11.6658999Z e39a20378c07: Pulling fs layer
+2026-10-21T19:09:11.6659802Z 4683247db99b: Pulling fs layer
+2026-10-21T19:09:11.6660319Z ac006f7e52ef: Pulling fs layer
+2026-10-21T19:09:11.6661128Z 62d958520b0b: Pulling fs layer
+2026-10-21T19:09:11.6661946Z 4f4fb700ef54: Pulling fs layer
+2026-10-21T19:09:11.6662355Z 062e450697fa: Waiting
+2026-10-21T19:09:11.6662606Z aadc1df55248: Waiting
+2026-10-21T19:09:11.6663088Z 07f6c7f37eb7: Waiting
+2026-10-21T19:09:11.6663335Z 219bccc39f10: Waiting
+2026-10-21T19:09:11.6663592Z 9d445f162b30: Waiting
+2026-10-21T19:09:11.6663826Z f066bdfa8565: Waiting
+2026-10-21T19:09:11.6664399Z 0ced55f3e717: Waiting
+2026-10-21T19:09:11.6664800Z e39a20378c07: Waiting
+2026-10-21T19:09:11.6665662Z 4683247db99b: Waiting
+2026-10-21T19:09:11.6665951Z ac006f7e52ef: Waiting
+2026-10-21T19:09:11.6666193Z 62d958520b0b: Waiting
+2026-10-21T19:09:11.6666506Z 4f4fb700ef54: Waiting
+2026-10-21T19:09:11.6844564Z v2.196.0: Pulling from supabase/gotrue
+2026-10-21T19:09:11.7406770Z 814dd06d26c7: Download complete
+2026-10-21T19:09:11.7881353Z 213ec9aee27d: Pull complete
+2026-10-21T19:09:11.7959760Z 55afa1ecc21d: Already exists
+2026-10-21T19:09:11.7969078Z 565df2d910df: Pulling fs layer
+2026-10-21T19:09:11.8012810Z dc286a8aa197: Pulling fs layer
+2026-10-21T19:09:11.8013862Z 518a41cba818: Pulling fs layer
+2026-10-21T19:09:11.8015422Z 1278e66a267c: Pulling fs layer
+2026-10-21T19:09:11.8016182Z 44c4479b4ddc: Pulling fs layer
+2026-10-21T19:09:11.8017108Z 565df2d910df: Waiting
+2026-10-21T19:09:11.8017612Z dc286a8aa197: Waiting
+2026-10-21T19:09:11.8018103Z 518a41cba818: Waiting
+2026-10-21T19:09:11.8018723Z 1278e66a267c: Waiting
+2026-10-21T19:09:11.8019212Z 44c4479b4ddc: Waiting
+2026-10-21T19:09:11.8156811Z 531e3bd93090: Verifying Checksum
+2026-10-21T19:09:11.8157694Z 531e3bd93090: Download complete
+2026-10-21T19:09:11.9683023Z 60414ed24b30: Download complete
+2026-10-21T19:09:12.0183303Z 597c6c618d36: Download complete
+2026-10-21T19:09:12.1454442Z c39190ba742d: Verifying Checksum
+2026-10-21T19:09:12.1455622Z c39190ba742d: Download complete
+2026-10-21T19:09:12.3391485Z 0d29c829782d: Verifying Checksum
+2026-10-21T19:09:12.3392131Z 0d29c829782d: Download complete
+2026-10-21T19:09:12.3752506Z ba9e24d39072: Verifying Checksum
+2026-10-21T19:09:12.3753129Z ba9e24d39072: Download complete
+2026-10-21T19:09:12.5176314Z e326d083c2c9: Verifying Checksum
+2026-10-21T19:09:12.5177347Z e326d083c2c9: Download complete
+2026-10-21T19:09:12.5915850Z 95403727e7d4: Verifying Checksum
+2026-10-21T19:09:12.5916623Z 95403727e7d4: Download complete
+2026-10-21T19:09:12.8369082Z a70653f7a2d5: Pull complete
+2026-10-21T19:09:12.9300641Z 119d43eec815: Verifying Checksum
+2026-10-21T19:09:12.9301584Z 119d43eec815: Download complete
+2026-10-21T19:09:12.9359593Z 5cc11540fc65: Verifying Checksum
+2026-10-21T19:09:12.9360898Z 5cc11540fc65: Download complete
+2026-10-21T19:09:13.0836136Z 9ea61687a3a0: Verifying Checksum
+2026-10-21T19:09:13.0843600Z 9ea61687a3a0: Download complete
+2026-10-21T19:09:13.1709807Z 662b1f44f1ee: Verifying Checksum
+2026-10-21T19:09:13.1713903Z 662b1f44f1ee: Download complete
+2026-10-21T19:09:13.2192740Z f2955455e628: Download complete
+2026-10-21T19:09:13.5960947Z a7b1a0a461fc: Verifying Checksum
+2026-10-21T19:09:13.5961998Z a7b1a0a461fc: Download complete
+2026-10-21T19:09:13.6350307Z c895300000d9: Verifying Checksum
+2026-10-21T19:09:13.6351246Z c895300000d9: Download complete
+2026-10-21T19:09:13.7249840Z cf5270183f88: Verifying Checksum
+2026-10-21T19:09:13.7251201Z cf5270183f88: Download complete
+2026-10-21T19:09:13.7252611Z 95403727e7d4: Pull complete
+2026-10-21T19:09:13.8188012Z 4f4fb700ef54: Verifying Checksum
+2026-10-21T19:09:13.8189325Z 4f4fb700ef54: Download complete
+2026-10-21T19:09:13.9265831Z f623498ee610: Verifying Checksum
+2026-10-21T19:09:13.9266655Z f623498ee610: Download complete
+2026-10-21T19:09:14.0361328Z 7e63fbbc2e50: Verifying Checksum
+2026-10-21T19:09:14.0361789Z 7e63fbbc2e50: Download complete
+2026-10-21T19:09:14.0772572Z bcf274f2d0ac: Verifying Checksum
+2026-10-21T19:09:14.0773204Z bcf274f2d0ac: Download complete
+2026-10-21T19:09:14.1055267Z e6f31ffc071e: Verifying Checksum
+2026-10-21T19:09:14.1060110Z e6f31ffc071e: Download complete
+2026-10-21T19:09:14.1061024Z e6f31ffc071e: Download complete
+2026-10-21T19:09:14.2511727Z 5dc68b1acf51: Verifying Checksum
+2026-10-21T19:09:14.2512490Z 5dc68b1acf51: Download complete
+2026-10-21T19:09:14.2803189Z 4816f2085dc3: Verifying Checksum
+2026-10-21T19:09:14.2803612Z 4816f2085dc3: Download complete
+2026-10-21T19:09:14.3896724Z e733eb89dc5d: Download complete
+2026-10-21T19:09:14.5140764Z b5c055a53a29: Verifying Checksum
+2026-10-21T19:09:14.5141416Z b5c055a53a29: Download complete
+2026-10-21T19:09:14.5198858Z de155361b339: Verifying Checksum
+2026-10-21T19:09:14.5199629Z de155361b339: Download complete
+2026-10-21T19:09:14.6737028Z 753ec53a43d5: Verifying Checksum
+2026-10-21T19:09:14.6738006Z 753ec53a43d5: Download complete
+2026-10-21T19:09:14.6940061Z bcf274f2d0ac: Pull complete
+2026-10-21T19:09:14.7266719Z ba6e4ed5f64f: Verifying Checksum
+2026-10-21T19:09:14.7267390Z ba6e4ed5f64f: Download complete
+2026-10-21T19:09:14.8291481Z 23f574a925bf: Verifying Checksum
+2026-10-21T19:09:14.8307510Z 23f574a925bf: Download complete
+2026-10-21T19:09:14.8601230Z 782b84fd67df: Download complete
+2026-10-21T19:09:14.9206328Z Digest: sha256:5922bde07147b82b1c9d8f749e48c1e5b99ebb233f3888bb7ab65f07cf4ac82d
+2026-10-21T19:09:14.9332067Z Status: Downloaded newer image for ghcr.io/supabase/postgrest:v16.1
+2026-10-21T19:09:14.9434268Z ghcr.io/supabase/postgrest:v16.1
+2026-10-21T19:09:14.9736995Z d59fb9edf862: Verifying Checksum
+2026-10-21T19:09:14.9738431Z d59fb9edf862: Download complete
+2026-10-21T19:09:14.9822237Z e6f31ffc071e: Pull complete
+2026-10-21T19:09:14.9824634Z e6f31ffc071e: Pull complete
+2026-10-21T19:09:15.0214979Z 6aa1b655ba9f: Verifying Checksum
+2026-10-21T19:09:15.0216041Z 6aa1b655ba9f: Download complete
+2026-10-21T19:09:15.1178262Z a20c7d9fd396: Verifying Checksum
+2026-10-21T19:09:15.1185806Z a20c7d9fd396: Download complete
+2026-10-21T19:09:15.2263306Z 5b1cd4d117f8: Verifying Checksum
+2026-10-21T19:09:15.2265998Z 5b1cd4d117f8: Download complete
+2026-10-21T19:09:15.3677792Z cb9ce6281bc1: Verifying Checksum
+2026-10-21T19:09:15.3686899Z cb9ce6281bc1: Download complete
+2026-10-21T19:09:15.3690045Z 33a6ab621c21: Download complete
+2026-10-21T19:09:15.4941199Z d055522c5978: Download complete
+2026-10-21T19:09:15.5107622Z c6616e1dace0: Verifying Checksum
+2026-10-21T19:09:15.5109463Z c6616e1dace0: Download complete
+2026-10-21T19:09:15.6218854Z 2897e8a71341: Verifying Checksum
+2026-10-21T19:09:15.6219518Z 2897e8a71341: Download complete
+2026-10-21T19:09:15.6740843Z 34eb06d3d2a8: Verifying Checksum
+2026-10-21T19:09:15.6742526Z 34eb06d3d2a8: Download complete
+2026-10-21T19:09:15.7528926Z 6a1e93e646cb: Verifying Checksum
+2026-10-21T19:09:15.7532387Z 6a1e93e646cb: Download complete
+2026-10-21T19:09:15.7927522Z 2257e3a0ac1d: Verifying Checksum
+2026-10-21T19:09:15.7928917Z 2257e3a0ac1d: Download complete
+2026-10-21T19:09:15.8812277Z e326d083c2c9: Pull complete
+2026-10-21T19:09:15.9107139Z 8a1eeea57502: Verifying Checksum
+2026-10-21T19:09:15.9112135Z 8a1eeea57502: Download complete
+2026-10-21T19:09:15.9150708Z Digest: sha256:37a38e48e9338cd7e89dfeb487f37b02ebfcd9cb23111bed2d345e79d37d6dd6
+2026-10-21T19:09:15.9164731Z Status: Downloaded newer image for ghcr.io/supabase/mailpit:v1.30.2
+2026-10-21T19:09:15.9267849Z ghcr.io/supabase/mailpit:v1.30.2
+2026-10-21T19:09:15.9417599Z 622a75c3aad4: Verifying Checksum
+2026-10-21T19:09:15.9418528Z 622a75c3aad4: Download complete
+2026-10-21T19:09:15.9477523Z 942b358a87cc: Verifying Checksum
+2026-10-21T19:09:15.9478087Z 942b358a87cc: Download complete
+2026-10-21T19:09:16.0541547Z c441bf744145: Verifying Checksum
+2026-10-21T19:09:16.0542305Z c441bf744145: Download complete
+2026-10-21T19:09:16.1477626Z cd4fb4ecd8d5: Verifying Checksum
+2026-10-21T19:09:16.1480271Z cd4fb4ecd8d5: Download complete
+2026-10-21T19:09:16.1491159Z 358c1e4decda: Verifying Checksum
+2026-10-21T19:09:16.1491941Z 358c1e4decda: Download complete
+2026-10-21T19:09:16.1907943Z a014880b262f: Verifying Checksum
+2026-10-21T19:09:16.1910421Z a014880b262f: Download complete
+2026-10-21T19:09:16.3137212Z f4e2bfbd8bcd: Verifying Checksum
+2026-10-21T19:09:16.3138522Z f4e2bfbd8bcd: Download complete
+2026-10-21T19:09:16.3200404Z dbd229483e61: Verifying Checksum
+2026-10-21T19:09:16.3201412Z dbd229483e61: Download complete
+2026-10-21T19:09:16.3556315Z 4816f2085dc3: Pull complete
+2026-10-21T19:09:16.3887129Z 5dc68b1acf51: Pull complete
+2026-10-21T19:09:16.4854820Z 3f609ae12598: Verifying Checksum
+2026-10-21T19:09:16.4855928Z 3f609ae12598: Download complete
+2026-10-21T19:09:16.5689874Z 5f05fbb94ac9: Verifying Checksum
+2026-10-21T19:09:16.5690701Z 5f05fbb94ac9: Download complete
+2026-10-21T19:09:16.6517163Z c80645774acf: Verifying Checksum
+2026-10-21T19:09:16.6518484Z c80645774acf: Download complete
+2026-10-21T19:09:16.6526296Z 597c6c618d36: Pull complete
+2026-10-21T19:09:16.7117712Z 5e731b050e43: Verifying Checksum
+2026-10-21T19:09:16.7118693Z 5e731b050e43: Download complete
+2026-10-21T19:09:16.8715054Z 6db964937c43: Verifying Checksum
+2026-10-21T19:09:16.8716354Z 6db964937c43: Download complete
+2026-10-21T19:09:16.9904849Z 521c5280947c: Verifying Checksum
+2026-10-21T19:09:16.9905953Z 521c5280947c: Download complete
+2026-10-21T19:09:17.1621451Z 119d43eec815: Pull complete
+2026-10-21T19:09:17.2330550Z cecc09177dca: Verifying Checksum
+2026-10-21T19:09:17.2331651Z cecc09177dca: Download complete
+2026-10-21T19:09:17.2625735Z 0f248d4fdffd: Verifying Checksum
+2026-10-21T19:09:17.2626516Z 0f248d4fdffd: Download complete
+2026-10-21T19:09:17.2993568Z 78f6dd8aae59: Verifying Checksum
+2026-10-21T19:09:17.2994846Z 78f6dd8aae59: Download complete
+2026-10-21T19:09:17.3707848Z 3adfb80f0287: Verifying Checksum
+2026-10-21T19:09:17.3720923Z 3adfb80f0287: Download complete
+2026-10-21T19:09:17.4017710Z 868d43efe767: Verifying Checksum
+2026-10-21T19:09:17.4018831Z 868d43efe767: Download complete
+2026-10-21T19:09:17.5207562Z 1074353eec0d: Verifying Checksum
+2026-10-21T19:09:17.5209317Z 1074353eec0d: Download complete
+2026-10-21T19:09:17.5831437Z cbf2f7f0a3ba: Verifying Checksum
+2026-10-21T19:09:17.5834220Z cbf2f7f0a3ba: Download complete
+2026-10-21T19:09:17.6847203Z 0179246107e3: Verifying Checksum
+2026-10-21T19:09:17.6847866Z 0179246107e3: Download complete
+2026-10-21T19:09:17.7701203Z c8a04bee2d5a: Verifying Checksum
+2026-10-21T19:09:17.7702077Z c8a04bee2d5a: Download complete
+2026-10-21T19:09:17.8289724Z 4f4fb700ef54: Verifying Checksum
+2026-10-21T19:09:17.8326185Z 4f4fb700ef54: Download complete
+2026-10-21T19:09:17.8828150Z 7b95344fc011: Verifying Checksum
+2026-10-21T19:09:17.8829257Z 7b95344fc011: Download complete
+2026-10-21T19:09:17.9401274Z 1074353eec0d: Pull complete
+2026-10-21T19:09:18.2019083Z 062e450697fa: Verifying Checksum
+2026-10-21T19:09:18.2052555Z 062e450697fa: Download complete
+2026-10-21T19:09:18.3048478Z aadc1df55248: Verifying Checksum
+2026-10-21T19:09:18.3053516Z aadc1df55248: Download complete
+2026-10-21T19:09:18.3598875Z 219bccc39f10: Verifying Checksum
+2026-10-21T19:09:18.3599896Z 219bccc39f10: Download complete
+2026-10-21T19:09:18.5056606Z 07f6c7f37eb7: Verifying Checksum
+2026-10-21T19:09:18.5094115Z 07f6c7f37eb7: Download complete
+2026-10-21T19:09:18.5299957Z 9d445f162b30: Verifying Checksum
+2026-10-21T19:09:18.5300588Z 9d445f162b30: Download complete
+2026-10-21T19:09:18.5709839Z f066bdfa8565: Download complete
+2026-10-21T19:09:18.7040056Z e39a20378c07: Verifying Checksum
+2026-10-21T19:09:18.7040914Z e39a20378c07: Download complete
+2026-10-21T19:09:18.7257700Z 4683247db99b: Verifying Checksum
+2026-10-21T19:09:18.7267141Z 4683247db99b: Download complete
+2026-10-21T19:09:18.7543502Z 0ced55f3e717: Verifying Checksum
+2026-10-21T19:09:18.7545953Z 0ced55f3e717: Download complete
+2026-10-21T19:09:18.8587705Z 62d958520b0b: Verifying Checksum
+2026-10-21T19:09:18.8589391Z 62d958520b0b: Download complete
+2026-10-21T19:09:18.9191501Z 4f4fb700ef54: Verifying Checksum
+2026-10-21T19:09:18.9193185Z 4f4fb700ef54: Download complete
+2026-10-21T19:09:19.0144943Z 565df2d910df: Verifying Checksum
+2026-10-21T19:09:19.0146323Z 565df2d910df: Download complete
+2026-10-21T19:09:19.1187980Z dc286a8aa197: Verifying Checksum
+2026-10-21T19:09:19.1191789Z dc286a8aa197: Download complete
+2026-10-21T19:09:19.3478691Z ac006f7e52ef: Verifying Checksum
+2026-10-21T19:09:19.3480731Z ac006f7e52ef: Download complete
+2026-10-21T19:09:19.4177106Z 1278e66a267c: Verifying Checksum
+2026-10-21T19:09:19.4178034Z 1278e66a267c: Download complete
+2026-10-21T19:09:19.5746815Z 44c4479b4ddc: Verifying Checksum
+2026-10-21T19:09:19.5762526Z 44c4479b4ddc: Download complete
+2026-10-21T19:09:19.8346454Z 518a41cba818: Verifying Checksum
+2026-10-21T19:09:19.8347090Z 518a41cba818: Download complete
+2026-10-21T19:09:20.9310096Z cbf2f7f0a3ba: Pull complete
+2026-10-21T19:09:21.1918150Z c39190ba742d: Pull complete
+2026-10-21T19:09:21.1919113Z 565df2d910df: Pull complete
+2026-10-21T19:09:21.2382400Z 531e3bd93090: Pull complete
+2026-10-21T19:09:21.2541993Z 60414ed24b30: Pull complete
+2026-10-21T19:09:21.2700129Z 814dd06d26c7: Pull complete
+2026-10-21T19:09:21.3033681Z Digest: sha256:1b53405d8680a09d6f44494b7990bf7da2ea43f84a258c59717d4539abf09f6d
+2026-10-21T19:09:21.3036801Z Status: Downloaded newer image for ghcr.io/supabase/kong:2.8.1
+2026-10-21T19:09:21.3095600Z ghcr.io/supabase/kong:2.8.1
+2026-10-21T19:09:21.4417515Z dc286a8aa197: Pull complete
+2026-10-21T19:09:21.4558426Z 5cc11540fc65: Pull complete
+2026-10-21T19:09:21.6961878Z 9ea61687a3a0: Pull complete
+2026-10-21T19:09:22.3470191Z 062e450697fa: Pull complete
+2026-10-21T19:09:22.4441330Z 5f05fbb94ac9: Pull complete
+2026-10-21T19:09:22.6159652Z dbd229483e61: Pull complete
+2026-10-21T19:09:22.6181151Z 518a41cba818: Pull complete
+2026-10-21T19:09:22.6385683Z f4e2bfbd8bcd: Pull complete
+2026-10-21T19:09:22.6746951Z 1278e66a267c: Pull complete
+2026-10-21T19:09:22.7053539Z 44c4479b4ddc: Pull complete
+2026-10-21T19:09:22.7201085Z Digest: sha256:c0c25187a6b835e65a6f6e6c6b39d090e832d40e6de5186f2c038e0411944232
+2026-10-21T19:09:22.7227589Z Status: Downloaded newer image for ghcr.io/supabase/gotrue:v2.196.0
+2026-10-21T19:09:22.7257236Z ghcr.io/supabase/gotrue:v2.196.0
+2026-10-21T19:09:24.4895938Z 0d29c829782d: Pull complete
+2026-10-21T19:09:24.4955649Z 7b95344fc011: Pull complete
+2026-10-21T19:09:24.5424361Z 0179246107e3: Pull complete
+2026-10-21T19:09:24.5887756Z c8a04bee2d5a: Pull complete
+2026-10-21T19:09:24.6121017Z 4f4fb700ef54: Pull complete
+2026-10-21T19:09:24.6353580Z Digest: sha256:ca92d617e905953c3f852e7e88061f7039460e733522e3f0c21bc6ae946b2558
+2026-10-21T19:09:24.6388374Z Status: Downloaded newer image for ghcr.io/supabase/vector:0.53.0-alpine
+2026-10-21T19:09:24.6409734Z ghcr.io/supabase/vector:0.53.0-alpine
+2026-10-21T19:09:30.7213819Z 521c5280947c: Pull complete
+2026-10-21T19:09:30.7302933Z 662b1f44f1ee: Pull complete
+2026-10-21T19:09:30.7429414Z 3f609ae12598: Pull complete
+2026-10-21T19:09:30.7850009Z c80645774acf: Pull complete
+2026-10-21T19:09:30.8058536Z 5e731b050e43: Pull complete
+2026-10-21T19:09:31.6296559Z ba9e24d39072: Pull complete
+2026-10-21T19:09:31.6884380Z Digest: sha256:c52405002a890ca9fcf77978671c57f3a988e03174afb277f84ac65bc917013c
+2026-10-21T19:09:31.6887445Z Status: Downloaded newer image for ghcr.io/supabase/edge-runtime:v1.74.3
+2026-10-21T19:09:31.6898341Z ghcr.io/supabase/edge-runtime:v1.74.3
+2026-10-21T19:09:31.8741318Z aadc1df55248: Pull complete
+2026-10-21T19:09:32.1221916Z 07f6c7f37eb7: Pull complete
+2026-10-21T19:09:32.1405828Z 219bccc39f10: Pull complete
+2026-10-21T19:09:32.1716925Z 9d445f162b30: Pull complete
+2026-10-21T19:09:32.2091192Z f066bdfa8565: Pull complete
+2026-10-21T19:09:32.2440995Z 0ced55f3e717: Pull complete
+2026-10-21T19:09:32.2575678Z e39a20378c07: Pull complete
+2026-10-21T19:09:32.2784644Z 4683247db99b: Pull complete
+2026-10-21T19:09:32.9523134Z 0f248d4fdffd: Pull complete
+2026-10-21T19:09:33.0321586Z 6db964937c43: Pull complete
+2026-10-21T19:09:33.0350879Z 7e63fbbc2e50: Pull complete
+2026-10-21T19:09:33.0476675Z f2955455e628: Pull complete
+2026-10-21T19:09:33.8113769Z a7b1a0a461fc: Pull complete
+2026-10-21T19:09:34.4367032Z ac006f7e52ef: Pull complete
+2026-10-21T19:09:34.4544168Z 62d958520b0b: Pull complete
+2026-10-21T19:09:34.4661663Z 4f4fb700ef54: Pull complete
+2026-10-21T19:09:34.4738164Z Digest: sha256:3211f8ebd59edcd0aa772186f1c8249c82c6b1ae5565f40dedb7aa93e951fe37
+2026-10-21T19:09:34.4739647Z Status: Downloaded newer image for ghcr.io/supabase/realtime:v2.129.3
+2026-10-21T19:09:34.4748511Z ghcr.io/supabase/realtime:v2.129.3
+2026-10-21T19:09:34.5162826Z c895300000d9: Pull complete
+2026-10-21T19:09:34.5540426Z cf5270183f88: Pull complete
+2026-10-21T19:09:34.5652458Z 4f4fb700ef54: Pull complete
+2026-10-21T19:09:34.5833094Z f623498ee610: Pull complete
+2026-10-21T19:09:34.5871469Z Digest: sha256:758946be2bb7622b2ab2ed8408f5024871a5463ceb03326ec56fb9d4a1651c02
+2026-10-21T19:09:34.5887956Z Status: Downloaded newer image for ghcr.io/supabase/logflare:1.50.4
+2026-10-21T19:09:34.5896133Z ghcr.io/supabase/logflare:1.50.4
+2026-10-21T19:09:41.3775558Z 622a75c3aad4: Pull complete
+2026-10-21T19:09:41.4029968Z e733eb89dc5d: Pull complete
+2026-10-21T19:09:41.4287257Z b5c055a53a29: Pull complete
+2026-10-21T19:09:41.4433267Z de155361b339: Pull complete
+2026-10-21T19:09:41.4790848Z ba6e4ed5f64f: Pull complete
+2026-10-21T19:09:41.4982973Z 753ec53a43d5: Pull complete
+2026-10-21T19:09:41.5354109Z 23f574a925bf: Pull complete
+2026-10-21T19:09:41.5452742Z 782b84fd67df: Pull complete
+2026-10-21T19:09:41.5549553Z d59fb9edf862: Pull complete
+2026-10-21T19:09:41.5661463Z 6aa1b655ba9f: Pull complete
+2026-10-21T19:09:41.5777413Z a20c7d9fd396: Pull complete
+2026-10-21T19:09:41.5874085Z 5b1cd4d117f8: Pull complete
+2026-10-21T19:09:41.6013493Z 33a6ab621c21: Pull complete
+2026-10-21T19:09:41.6158119Z cb9ce6281bc1: Pull complete
+2026-10-21T19:09:41.6268127Z d055522c5978: Pull complete
+2026-10-21T19:09:41.6369785Z c6616e1dace0: Pull complete
+2026-10-21T19:09:41.6467782Z 2897e8a71341: Pull complete
+2026-10-21T19:09:41.6565003Z 34eb06d3d2a8: Pull complete
+2026-10-21T19:09:41.6671612Z 6a1e93e646cb: Pull complete
+2026-10-21T19:09:41.6771446Z 2257e3a0ac1d: Pull complete
+2026-10-21T19:09:41.6877442Z 8a1eeea57502: Pull complete
+2026-10-21T19:09:41.7147383Z 942b358a87cc: Pull complete
+2026-10-21T19:09:41.7241542Z c441bf744145: Pull complete
+2026-10-21T19:09:41.7345761Z cd4fb4ecd8d5: Pull complete
+2026-10-21T19:09:41.7443490Z 358c1e4decda: Pull complete
+2026-10-21T19:09:41.7566359Z a014880b262f: Pull complete
+2026-10-21T19:09:41.7606046Z Digest: sha256:28f0e16a019e648089fc1a6d333549a55548f6019c15ae4bd7cd58b989027518
+2026-10-21T19:09:41.7619128Z Status: Downloaded newer image for ghcr.io/supabase/postgres:17.6.1.165
+2026-10-21T19:09:41.7630204Z ghcr.io/supabase/postgres:17.6.1.165
+2026-10-21T19:09:56.3787425Z 78f6dd8aae59: Pull complete
+2026-10-21T19:09:56.7014272Z cecc09177dca: Pull complete
+2026-10-21T19:09:56.7102330Z 3adfb80f0287: Pull complete
+2026-10-21T19:09:56.7202758Z 868d43efe767: Pull complete
+2026-10-21T19:09:56.7237810Z Digest: sha256:528ec49c3c32561908b07ee91bced7f8456f3b688164e341eaa422441767a0bd
+2026-10-21T19:09:56.7255568Z Status: Downloaded newer image for ghcr.io/supabase/storage-api:v1.70.3
+2026-10-21T19:09:56.7261371Z ghcr.io/supabase/storage-api:v1.70.3
+2026-10-21T19:09:56.7463618Z Starting database...
+2026-10-21T19:10:07.4728212Z Initialising schema...
+2026-10-21T19:10:12.7493141Z Seeding globals from roles.sql...
+2026-10-21T19:10:12.7664082Z Applying migration 001_initial_schema.sql...
+2026-10-21T19:10:12.8002584Z Applying migration 002_storage_bucket.sql...
+2026-10-21T19:10:12.8076413Z Applying migration 003_grant_permissions.sql...
+2026-10-21T19:10:12.8143411Z Applying migration 004_note_block_features.sql...
+2026-10-21T19:10:12.8341773Z Applying migration 005_tags_extension.sql...
+2026-10-21T19:10:12.8436914Z Applying migration 006_sharing.sql...
+2026-10-21T19:10:12.8535236Z Applying migration 007_item_tags_rls_fix.sql...
+2026-10-21T19:10:12.8593887Z Applying migration 008_pinned_items.sql...
+2026-10-21T19:10:12.8661928Z Applying migration 009_search_index.sql...
+2026-10-21T19:10:12.8903251Z Applying migration 010_note_versions.sql...
+2026-10-21T19:10:12.9006855Z Applying migration 011_tags_created_at.sql...
+2026-10-21T19:10:12.9058031Z Applying migration 012_tasks_and_lessons.sql...
+2026-10-21T19:10:12.9280488Z Applying migration 013_task_checklists.sql...
+2026-10-21T19:10:12.9379211Z Applying migration 014_highlights.sql...
+2026-10-21T19:10:12.9470285Z Applying migration 015_task_sort_order.sql...
+2026-10-21T19:10:12.9522224Z Applying migration 016_favorites.sql...
+2026-10-21T19:10:12.9597484Z Applying migration 017_tag_colors.sql...
+2026-10-21T19:10:12.9646014Z Applying migration 018_secure_public_shares.sql...
+2026-10-21T19:10:12.9736038Z Applying migration 019_reading_lifecycle.sql...
+2026-10-21T19:10:12.9809388Z Applying migration 020_backup_restore.sql...
+2026-10-21T19:10:13.0411944Z Applying migration 021_soft_delete.sql...
+2026-10-21T19:10:13.0625176Z Applying migration 022_soft_delete_child_visibility.sql...
+2026-10-21T19:10:13.0785463Z Applying migration 023_note_page_structure.sql...
+2026-10-21T19:10:13.0854369Z Applying migration 024_note_page_backup_restore.sql...
+2026-10-21T19:10:13.0904848Z Applying migration 025_note_page_settings.sql...
+2026-10-21T19:10:13.1488862Z Applying migration 026_attachments_bucket.sql...
+2026-10-21T19:10:13.1541691Z Applying migration 027_synced_blocks.sql...
+2026-10-21T19:10:13.1634456Z Applying migration 028_database_core.sql...
+2026-10-21T19:10:13.1772591Z Applying migration 029_database_trash.sql...
+2026-10-21T19:10:13.2041449Z Applying migration 030_task_note_links.sql...
+2026-10-21T19:10:13.2194654Z Applying migration 031_save_note_with_tasks_rpc.sql...
+2026-10-21T19:10:13.2416647Z Applying migration 032_realtime_tasks_publication.sql...
+2026-10-21T19:10:13.2481081Z Applying migration 033_task_workspace.sql...
+2026-10-21T19:10:13.2963669Z Applying migration 034_countdown_days.sql...
+2026-10-21T19:10:13.3206842Z Applying migration 035_task_clear_dates.sql...
+2026-10-21T19:10:13.3255824Z Applying migration 036_note_versions_throttle.sql...
+2026-10-21T19:10:13.3302151Z Applying migration 037_note_fulltext_search.sql...
+2026-10-21T19:10:13.3442827Z Applying migration 038_note_atomic_save_metadata.sql...
+2026-10-21T19:10:13.3537987Z Applying migration 039_reliable_task_reminders.sql...
+2026-10-21T19:10:13.3869523Z Applying migration 040_hierarchical_subtasks.sql...
+2026-10-21T19:10:13.3995640Z Applying migration 041_task_dependencies.sql...
+2026-10-21T19:10:13.4138750Z Applying migration 042_highlight_reference_links.sql...
+2026-10-21T19:10:13.4296321Z Applying migration 043_note_content_link_states.sql...
+2026-10-21T19:10:13.4346042Z Applying migration 044_reading_full_width.sql...
+2026-10-21T19:10:13.4735191Z Applying migration 045_user_ai_settings.sql...
+2026-10-21T19:10:13.4808371Z Applying migration 046_restore_note_version.sql...
+2026-10-21T19:10:13.4863849Z Applying migration 047_save_mutation_log_note_scope.sql...
+2026-10-21T19:10:13.5055880Z Applying migration 048_softdelete_guard_and_task_cascade.sql...
+2026-10-21T19:10:13.5373904Z Applying migration 049_task_insert_with_deleted_at.sql...
+2026-10-21T19:10:13.5420187Z Applying migration 050_db_row_trash_and_trashed_tasks.sql...
+2026-10-21T19:10:13.5590454Z Applying migration 051_note_save_status_and_move_revision.sql...
+2026-10-21T19:10:13.5744846Z Applying migration 052_default_full_width.sql...
+2026-10-21T19:10:13.5828702Z Applying migration 053_service_role_dml_grants.sql...
+2026-10-21T19:10:13.5876154Z Applying migration 054_note_versions_time_tiered.sql...
+2026-10-21T19:10:13.5944598Z Applying migration 055_memos.sql...
+2026-10-21T19:10:13.6035600Z Applying migration 056_db_authorization.sql...
+2026-10-21T19:10:13.6531819Z Applying migration 057_lock_ai_settings.sql...
+2026-10-21T19:10:13.6578169Z Applying migration 058_backup_v4_memos_task_refs.sql...
+2026-10-21T19:10:13.6636587Z Applying migration 059_task_atomic_update.sql...
+2026-10-21T19:10:13.6790157Z Applying migration 060_memo_trash.sql...
+2026-10-21T19:10:13.7081657Z Applying migration 061_fix_claim_reminder_variable_conflict.sql...
+2026-10-21T19:10:13.7148375Z Applying migration 062_restore_page_blocks_loss.sql...
+2026-10-21T19:10:13.7301577Z Applying migration 063_collaboration_acl_prototype.sql...
+2026-10-21T19:10:13.7650046Z Applying migration 064_collaboration_read_rls.sql...
+2026-10-21T19:10:13.7792156Z Applying migration 065_collaboration_save_rpc_v2.sql...
+2026-10-21T19:10:13.8156841Z Applying migration 066_note_last_edit_by.sql...
+2026-10-21T19:10:13.8497866Z Applying migration 067_note_ydoc_store.sql...
+2026-10-21T19:10:13.8583110Z Applying migration 068_note_transfer_ownership.sql...
+2026-10-21T19:10:13.8812895Z Applying migration 069_reading_item_transfer_ownership.sql...
+2026-10-21T19:10:13.9046845Z Applying migration 070_task_transfer_ownership.sql...
+2026-10-21T19:10:13.9701466Z Applying migration 071_share_invites.sql...
+2026-10-21T19:10:13.9872021Z Applying migration 072_public_edit_shares.sql...
+2026-10-21T19:10:14.0051900Z Applying migration 073_synced_blocks_revision.sql...
+2026-10-21T19:10:14.0106998Z Applying migration 074_note_backlinks_rpc.sql...
+2026-10-21T19:10:14.0157530Z Applying migration 075_memo_notes.sql...
+2026-10-21T19:10:14.0283859Z Applying migration 076_anon_rate_limit_shared.sql...
+2026-10-21T19:10:14.0408343Z Applying migration 077_backup_restore_task_list_id.sql...
+2026-10-21T19:10:14.0487153Z Applying migration 078_note_links_index.sql...
+2026-10-21T19:10:14.0660126Z Applying migration 079_note_links_backfill.sql...
+2026-10-21T19:10:14.0740692Z Applying migration 080_complete_recurring_wall_clock.sql...
+2026-10-21T19:10:14.0877159Z Applying migration 081_notes_full_width_default_false.sql...
+2026-10-21T19:10:14.0918293Z Applying migration 082_share_access_limits.sql...
+2026-10-21T19:10:14.1232832Z Applying migration 083_share_write_quota.sql...
+2026-10-21T19:10:14.1383569Z Applying migration 084_share_spread_alerts.sql...
+2026-10-21T19:10:14.1455927Z Applying migration 085_canvas_documents.sql...
+2026-10-21T19:10:14.1562844Z Applying migration 086_canvas_trash.sql...
+2026-10-21T19:10:14.2021639Z Applying migration 087_canvas_backup.sql...
+2026-10-21T19:10:14.2148166Z Applying migration 088_note_page_template.sql...
+2026-10-21T19:10:14.2581102Z Applying migration 089_library_unified_query.sql...
+2026-10-21T19:10:14.2652171Z Applying migration 090_import_files.sql...
+2026-10-21T19:10:14.2821336Z Applying migration 091_import_ownership_backup.sql...
+2026-10-21T19:10:14.2962350Z Applying migration 092_collections.sql...
+2026-10-21T19:10:14.3372921Z Applying migration 093_digest_sources.sql...
+2026-10-21T19:10:14.3668515Z Applying migration 094_note_groups.sql...
+2026-10-21T19:10:14.3823468Z WARN: no files matched pattern: supabase/seed.sql
+2026-10-21T19:10:14.3862782Z Starting containers...
+2026-10-21T19:10:16.7700672Z Waiting for health checks...
+2026-10-21T19:10:35.4936844Z Started supabase local development setup.
+2026-10-21T19:10:35.4937328Z 
+2026-10-21T19:10:35.4953024Z ╭──────────────────────────────────╮
+2026-10-21T19:10:35.4954139Z Local dev security notice
+2026-10-21T19:10:35.4954948Z All services bind to 0.0.0.0 (network-accessible, not just localhost)
+2026-10-21T19:10:35.4956871Z API keys and JWT secrets are shared defaults. Do not use in production
+2026-10-21T19:10:35.4957834Z Studio, pgMeta (/pg/*), and analytics have no authentication
+2026-10-21T19:10:35.4958288Z 
+2026-10-21T19:10:35.4958707Z │ 🔧 Development Tools             │
+2026-10-21T19:10:35.4959380Z ├─────────┬────────────────────────┤
+2026-10-21T19:10:35.4960088Z │ Mailpit │ http://127.0.0.1:54324 │
+2026-10-21T19:10:35.4960811Z ╰─────────┴────────────────────────╯
+2026-10-21T19:10:35.4961160Z 
+2026-10-21T19:10:35.4961689Z ╭──────────────────────────────────────────────────────╮
+2026-10-21T19:10:35.4962614Z │ 🌐 APIs                                              │
+2026-10-21T19:10:35.4963544Z ├────────────────┬─────────────────────────────────────┤
+2026-10-21T19:10:35.4964503Z │ Project URL    │ http://127.0.0.1:54321              │
+2026-10-21T19:10:35.4965806Z │ REST           │ http://127.0.0.1:54321/rest/v1      │
+2026-10-21T19:10:35.4966773Z │ GraphQL        │ http://127.0.0.1:54321/graphql/v1   │
+2026-10-21T19:10:35.4967718Z │ Edge Functions │ http://127.0.0.1:54321/functions/v1 │
+2026-10-21T19:10:35.4968783Z ╰────────────────┴─────────────────────────────────────╯
+2026-10-21T19:10:35.4969209Z 
+2026-10-21T19:10:35.4969815Z ╭───────────────────────────────────────────────────────────────╮
+2026-10-21T19:10:35.4970807Z │ ⛁ Database                                                    │
+2026-10-21T19:10:35.4971850Z ├─────┬─────────────────────────────────────────────────────────┤
+2026-10-21T19:10:35.4973653Z │ URL │ ***127.0.0.1:54322/postgres │
+2026-10-21T19:10:35.4974661Z ╰─────┴─────────────────────────────────────────────────────────╯
+2026-10-21T19:10:35.4975485Z 
+2026-10-21T19:10:35.4976114Z ╭──────────────────────────────────────────────────────────────╮
+2026-10-21T19:10:35.4977143Z │ 🔑 Authentication Keys                                       │
+2026-10-21T19:10:35.4978270Z ├─────────────┬────────────────────────────────────────────────┤
+2026-10-21T19:10:35.4979346Z │ Publishable │ sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH │
+2026-10-21T19:10:35.4980790Z │ Secret      │ <REDACTED_LOCAL_SECRET>      │
+2026-10-21T19:10:35.4981941Z ╰─────────────┴────────────────────────────────────────────────╯
+2026-10-21T19:10:35.4982392Z 
+2026-10-21T19:10:35.4983088Z ╭───────────────────────────────────────────────────────────────────────────────╮
+2026-10-21T19:10:35.4984317Z │ 📦 Storage (S3)                                                               │
+2026-10-21T19:10:35.4985810Z ├────────────┬──────────────────────────────────────────────────────────────────┤
+2026-10-21T19:10:35.4987015Z │ URL        │ http://127.0.0.1:54321/storage/v1/s3                             │
+2026-10-21T19:10:35.4988331Z │ Access Key │ 625729a08b95bf1b7ff351a663f3a23c                                 │
+2026-10-21T19:10:35.4989711Z │ Secret Key │ 850181e4652dd023b7a98c58ae0d2d34bd487ee0cc3254aed6eda37307425907 │
+2026-10-21T19:10:35.4991242Z │ Region     │ local                                                            │
+2026-10-21T19:10:35.4992428Z ╰────────────┴──────────────────────────────────────────────────────────────────╯
+2026-10-21T19:10:36.1762559Z A new version of Supabase CLI is available: v2.121.0 (currently installed v2.116.0)
+2026-10-21T19:10:36.1764014Z We recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli
+2026-10-21T19:10:36.1923536Z ##[group]Run STATUS=$(supabase status -o json)
+2026-10-21T19:10:36.1923969Z [36;1mSTATUS=$(supabase status -o json)[0m
+2026-10-21T19:10:36.1924410Z [36;1mecho "SUPABASE_URL=$(echo "$STATUS" | jq -r '.API_URL')" >> "$GITHUB_ENV"[0m
+2026-10-21T19:10:36.1925001Z [36;1mecho "SUPABASE_ANON_KEY=$(echo "$STATUS" | jq -r '.ANON_KEY')" >> "$GITHUB_ENV"[0m
+2026-10-21T19:10:36.1926132Z [36;1mecho "SUPABASE_SERVICE_ROLE_KEY=$(echo "$STATUS" | jq -r '.SERVICE_ROLE_KEY')" >> "$GITHUB_ENV"[0m
+2026-10-21T19:10:36.1991029Z shell: /usr/bin/bash -e {0}
+2026-10-21T19:10:36.1991291Z env:
+2026-10-21T19:10:36.1991555Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-10-21T19:10:36.1991897Z ##[endgroup]
+2026-10-21T19:10:36.7664808Z Stopped services: [supabase_imgproxy_Organize supabase_pg_meta_Organize supabase_studio_Organize supabase_pooler_Organize]
+2026-10-21T19:10:37.2676236Z A new version of Supabase CLI is available: v2.121.0 (currently installed v2.116.0)
+2026-10-21T19:10:37.2677975Z We recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli
+2026-10-21T19:10:37.2923157Z ##[group]Run for i in $(seq 1 60); do
+2026-10-21T19:10:37.2923484Z [36;1mfor i in $(seq 1 60); do[0m
+2026-10-21T19:10:37.2923838Z [36;1m  curl -sf http://127.0.0.1:54321/auth/v1/health && break[0m
+2026-10-21T19:10:37.2924200Z [36;1m  sleep 2[0m
+2026-10-21T19:10:37.2924482Z [36;1mdone || { echo "auth api not healthy"; exit 1; }[0m
+2026-10-21T19:10:37.2989047Z shell: /usr/bin/bash -e {0}
+2026-10-21T19:10:37.2989301Z env:
+2026-10-21T19:10:37.2989556Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-10-21T19:10:37.2989905Z   SUPABASE_URL: http://127.0.0.1:54321
+2026-10-21T19:10:37.2990976Z   SUPABASE_ANON_KEY: ***
+2026-10-21T19:10:37.2991999Z   SUPABASE_SERVICE_ROLE_KEY: ***
+2026-10-21T19:10:37.2992257Z ##[endgroup]
+2026-10-21T19:10:37.3277677Z {"version":"v2.196.0","name":"GoTrue","description":"GoTrue is a user registration and authentication API"}
+2026-10-21T19:10:37.3319321Z ##[group]Run node scripts/seed-collab-e2e.mjs
+2026-10-21T19:10:37.3319732Z [36;1mnode scripts/seed-collab-e2e.mjs[0m
+2026-10-21T19:10:37.3320045Z [36;1mnode scripts/seed-anon-e2e.mjs[0m
+2026-10-21T19:10:37.3320343Z [36;1m# A04 同步块种子依赖 collab 种子的账号与空间（顺序执行）[0m
+2026-10-21T19:10:37.3320666Z [36;1mnode scripts/seed-synced-block-e2e.mjs[0m
+2026-10-21T19:10:37.3321026Z [36;1m# B03 反链切读种子依赖 collab 种子的 A 账号（078 触发器随 upsert 建边）[0m
+2026-10-21T19:10:37.3321574Z [36;1mnode scripts/seed-backlinks-e2e.mjs[0m
+2026-10-21T19:10:37.3386830Z shell: /usr/bin/bash -e {0}
+2026-10-21T19:10:37.3387092Z env:
+2026-10-21T19:10:37.3387361Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-10-21T19:10:37.3387725Z   SUPABASE_URL: http://127.0.0.1:54321
+2026-10-21T19:10:37.3388856Z   SUPABASE_ANON_KEY: ***
+2026-10-21T19:10:37.3389901Z   SUPABASE_SERVICE_ROLE_KEY: ***
+2026-10-21T19:10:37.3390169Z ##[endgroup]
+2026-10-21T19:10:38.4494078Z Stopped services: [supabase_imgproxy_Organize supabase_pg_meta_Organize supabase_studio_Organize supabase_pooler_Organize]
+2026-10-21T19:10:38.4495027Z A new version of Supabase CLI is available: v2.121.0 (currently installed v2.116.0)
+2026-10-21T19:10:38.4496320Z We recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli
+2026-10-21T19:10:38.7266223Z seeded: {
+2026-10-21T19:10:38.7267032Z   noteId: 'ee000000-0000-4000-8000-000000000001',
+2026-10-21T19:10:38.7268007Z   userA: '0293103d-6729-4412-b535-aabef80759a7',
+2026-10-21T19:10:38.7268862Z   userB: 'a6b8b6e5-b02d-4b5e-8e5d-69358e1370c7'
+2026-10-21T19:10:38.7271076Z }
+2026-10-21T19:10:39.8439223Z Stopped services: [supabase_imgproxy_Organize supabase_pg_meta_Organize supabase_studio_Organize supabase_pooler_Organize]
+2026-10-21T19:10:39.8440123Z A new version of Supabase CLI is available: v2.121.0 (currently installed v2.116.0)
+2026-10-21T19:10:39.8441123Z We recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli
+2026-10-21T19:10:40.0462344Z anon e2e seed written: .tmp-e2e/anon-seed.json
+2026-10-21T19:10:41.2012795Z Stopped services: [supabase_imgproxy_Organize supabase_pg_meta_Organize supabase_studio_Organize supabase_pooler_Organize]
+2026-10-21T19:10:41.2013666Z A new version of Supabase CLI is available: v2.121.0 (currently installed v2.116.0)
+2026-10-21T19:10:41.2014650Z We recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli
+2026-10-21T19:10:41.3001832Z seeded synced-block e2e: {
+2026-10-21T19:10:41.3002739Z   SB_ID: 'ee200000-0000-4000-8000-000000000001',
+2026-10-21T19:10:41.3003791Z   NOTE1_ID: 'ee200000-0000-4000-8000-000000000011',
+2026-10-21T19:10:41.3004705Z   NOTE2_ID: 'ee200000-0000-4000-8000-000000000012'
+2026-10-21T19:10:41.3005658Z }
+2026-10-21T19:10:42.4158271Z Stopped services: [supabase_imgproxy_Organize supabase_pg_meta_Organize supabase_studio_Organize supabase_pooler_Organize]
+2026-10-21T19:10:42.4159323Z A new version of Supabase CLI is available: v2.121.0 (currently installed v2.116.0)
+2026-10-21T19:10:42.4160451Z We recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli
+2026-10-21T19:10:42.5034755Z backlinks e2e seed ok: {
+2026-10-21T19:10:42.5036383Z   TARGET_ID: 'ee300000-0000-4000-8000-000000000001',
+2026-10-21T19:10:42.5037717Z   SOURCE_ID: 'ee300000-0000-4000-8000-000000000002'
+2026-10-21T19:10:42.5039001Z }
+2026-10-21T19:10:42.5695668Z ##[group]Run # A05-4：3s 重验间隔让撤权/降级 E2E 在测试时限内走完重验周期
+2026-10-21T19:10:42.5696231Z [36;1m# A05-4：3s 重验间隔让撤权/降级 E2E 在测试时限内走完重验周期[0m
+2026-10-21T19:10:42.5696555Z [36;1mCOLLAB_REAUTH_INTERVAL_MS=3000 \[0m
+2026-10-21T19:10:42.5696934Z [36;1mnohup npx tsx src/server.ts > /tmp/collab-server.log 2>&1 &[0m
+2026-10-21T19:10:42.5697331Z [36;1mfor i in $(seq 1 30); do[0m
+2026-10-21T19:10:42.5697748Z [36;1m  timeout 1 bash -c 'cat < /dev/null > /dev/tcp/127.0.0.1/1420' 2>/dev/null && break[0m
+2026-10-21T19:10:42.5698162Z [36;1m  sleep 1[0m
+2026-10-21T19:10:42.5698547Z [36;1mdone || { echo "collab-server failed to start"; cat /tmp/collab-server.log; exit 1; }[0m
+2026-10-21T19:10:42.5763138Z shell: /usr/bin/bash -e {0}
+2026-10-21T19:10:42.5763402Z env:
+2026-10-21T19:10:42.5763671Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-10-21T19:10:42.5764244Z   SUPABASE_URL: http://127.0.0.1:54321
+2026-10-21T19:10:42.5765474Z   SUPABASE_ANON_KEY: ***
+2026-10-21T19:10:42.5766551Z   SUPABASE_SERVICE_ROLE_KEY: ***
+2026-10-21T19:10:42.5766810Z ##[endgroup]
+2026-10-21T19:10:43.6018031Z ##[group]Run node scripts/gen-sw.mjs
+2026-10-21T19:10:43.6018401Z [36;1mnode scripts/gen-sw.mjs[0m
+2026-10-21T19:10:43.6018675Z [36;1mnpx next build[0m
+2026-10-21T19:10:43.6082814Z shell: /usr/bin/bash -e {0}
+2026-10-21T19:10:43.6083082Z env:
+2026-10-21T19:10:43.6083351Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-10-21T19:10:43.6083713Z   SUPABASE_URL: http://127.0.0.1:54321
+2026-10-21T19:10:43.6084831Z   SUPABASE_ANON_KEY: ***
+2026-10-21T19:10:43.6086422Z   SUPABASE_SERVICE_ROLE_KEY: ***
+2026-10-21T19:10:43.6086713Z   NEXT_PUBLIC_MOCK_BACKEND: false
+2026-10-21T19:10:43.6087015Z   NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+2026-10-21T19:10:43.6088062Z   NEXT_PUBLIC_SUPABASE_ANON_KEY: ***
+2026-10-21T19:10:43.6088361Z   NEXT_PUBLIC_COLLAB_WS_URL: ws://127.0.0.1:1420
+2026-10-21T19:10:43.6088674Z   ORGANIZE_E2E: true
+2026-10-21T19:10:43.6088886Z ##[endgroup]
+2026-10-21T19:10:43.6461874Z [gen-sw] public/sw.js 已生成，BUILD_VERSION=1792609843643
+2026-10-21T19:10:44.4491651Z ⚠ No build cache found. Please configure build caching for faster rebuilds. Read more: https://nextjs.org/docs/messages/no-cache
+2026-10-21T19:10:44.4539714Z Attention: Next.js now collects completely anonymous telemetry regarding usage.
+2026-10-21T19:10:44.4541198Z This information is used to shape Next.js' roadmap and prioritize features.
+2026-10-21T19:10:44.4542474Z You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+2026-10-21T19:10:44.4543481Z https://nextjs.org/telemetry
+2026-10-21T19:10:44.4543690Z 
+2026-10-21T19:10:44.5441016Z    ▲ Next.js 15.5.25
+2026-10-21T19:10:44.5441394Z 
+2026-10-21T19:10:44.6199524Z    Creating an optimized production build ...
+2026-10-21T19:11:17.4668792Z <w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (106kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+2026-10-21T19:11:17.4706480Z <w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (253kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+2026-10-21T19:11:39.9637314Z  ✓ Compiled successfully in 52s
+2026-10-21T19:11:39.9657126Z    Linting and checking validity of types ...
+2026-10-21T19:12:12.3270681Z    Collecting page data ...
+2026-10-21T19:12:20.5134192Z    Generating static pages (0/61) ...
+2026-10-21T19:12:21.4036337Z    Generating static pages (15/61) 
+2026-10-21T19:12:21.5788951Z    Generating static pages (30/61) 
+2026-10-21T19:12:21.7001459Z    Generating static pages (45/61) 
+2026-10-21T19:12:22.4580438Z  ✓ Generating static pages (61/61)
+2026-10-21T19:12:23.4353708Z    Finalizing page optimization ...
+2026-10-21T19:12:23.4366069Z    Collecting build traces ...
+2026-10-21T19:12:39.2117549Z 
+2026-10-21T19:12:39.2289031Z Route (app)                                  Size  First Load JS
+2026-10-21T19:12:39.2290128Z ┌ ○ /                                       17 kB         328 kB
+2026-10-21T19:12:39.2290902Z ├ ○ /_not-found                             285 B         105 kB
+2026-10-21T19:12:39.2291816Z ├ ƒ /api/account                            285 B         105 kB
+2026-10-21T19:12:39.2292697Z ├ ƒ /api/ai/ask                             285 B         105 kB
+2026-10-21T19:12:39.2293583Z ├ ƒ /api/ai/materials                       285 B         105 kB
+2026-10-21T19:12:39.2294470Z ├ ƒ /api/ai/notes                           285 B         105 kB
+2026-10-21T19:12:39.2295704Z ├ ƒ /api/ai/settings                        285 B         105 kB
+2026-10-21T19:12:39.2296473Z ├ ƒ /api/ai/tags/suggest                    285 B         105 kB
+2026-10-21T19:12:39.2297067Z ├ ƒ /api/backup/restore                     285 B         105 kB
+2026-10-21T19:12:39.2297636Z ├ ƒ /api/canvases                           285 B         105 kB
+2026-10-21T19:12:39.2298467Z ├ ƒ /api/canvases/[id]                      285 B         105 kB
+2026-10-21T19:12:39.2299606Z ├ ƒ /api/collections                        285 B         105 kB
+2026-10-21T19:12:39.2301690Z ├ ƒ /api/collections/[id]                   285 B         105 kB
+2026-10-21T19:12:39.2302578Z ├ ƒ /api/collections/[id]/digest            285 B         105 kB
+2026-10-21T19:12:39.2303637Z ├ ƒ /api/collections/[id]/items             285 B         105 kB
+2026-10-21T19:12:39.2304695Z ├ ƒ /api/cron/share-spread-alerts           285 B         105 kB
+2026-10-21T19:12:39.2305891Z ├ ƒ /api/cron/task-reminders                285 B         105 kB
+2026-10-21T19:12:39.2306465Z ├ ƒ /api/databases                          285 B         105 kB
+2026-10-21T19:12:39.2307018Z ├ ƒ /api/databases/[id]                     285 B         105 kB
+2026-10-21T19:12:39.2307519Z ├ ƒ /api/databases/[id]/rows                285 B         105 kB
+2026-10-21T19:12:39.2308008Z ├ ƒ /api/databases/[id]/rows/[rowId]        285 B         105 kB
+2026-10-21T19:12:39.2308556Z ├ ƒ /api/health                             285 B         105 kB
+2026-10-21T19:12:39.2309024Z ├ ƒ /api/imports                            285 B         105 kB
+2026-10-21T19:12:39.2309501Z ├ ƒ /api/imports/file                       285 B         105 kB
+2026-10-21T19:12:39.2309976Z ├ ƒ /api/library/items                      285 B         105 kB
+2026-10-21T19:12:39.2310456Z ├ ƒ /api/memos                              285 B         105 kB
+2026-10-21T19:12:39.2310955Z ├ ƒ /api/memos/[id]                         285 B         105 kB
+2026-10-21T19:12:39.2311443Z ├ ƒ /api/memos/tags                         285 B         105 kB
+2026-10-21T19:12:39.2311942Z ├ ƒ /api/notes                              285 B         105 kB
+2026-10-21T19:12:39.2312424Z ├ ƒ /api/notes/[id]                         285 B         105 kB
+2026-10-21T19:12:39.2312907Z ├ ƒ /api/notes/[id]/comments                285 B         105 kB
+2026-10-21T19:12:39.2313407Z ├ ƒ /api/notes/[id]/move-block              285 B         105 kB
+2026-10-21T19:12:39.2313907Z ├ ƒ /api/notes/[id]/suggestions             285 B         105 kB
+2026-10-21T19:12:39.2314389Z ├ ƒ /api/notes/[id]/tags                    285 B         105 kB
+2026-10-21T19:12:39.2314884Z ├ ƒ /api/notes/[id]/versions                285 B         105 kB
+2026-10-21T19:12:39.2315764Z ├ ƒ /api/notes/[id]/versions/[versionId]    285 B         105 kB
+2026-10-21T19:12:39.2316303Z ├ ƒ /api/notes/auto-group                   285 B         105 kB
+2026-10-21T19:12:39.2316989Z ├ ƒ /api/oembed                             285 B         105 kB
+2026-10-21T19:12:39.2317707Z ├ ƒ /api/plugins                            285 B         105 kB
+2026-10-21T19:12:39.2319037Z ├ ƒ /api/plugins/[id]                       285 B         105 kB
+2026-10-21T19:12:39.2319627Z ├ ƒ /api/public-share/[token]/claim         285 B         105 kB
+2026-10-21T19:12:39.2320155Z ├ ƒ /api/public-share/[token]/save          285 B         105 kB
+2026-10-21T19:12:39.2320662Z ├ ƒ /api/push/subscriptions                 285 B         105 kB
+2026-10-21T19:12:39.2321172Z ├ ƒ /api/reading-items/[id]/tags            285 B         105 kB
+2026-10-21T19:12:39.2321676Z ├ ƒ /api/reading-items/batch                285 B         105 kB
+2026-10-21T19:12:39.2322154Z ├ ƒ /api/scrape                             285 B         105 kB
+2026-10-21T19:12:39.2322618Z ├ ƒ /api/share                              285 B         105 kB
+2026-10-21T19:12:39.2323095Z ├ ƒ /api/share/[token]                      285 B         105 kB
+2026-10-21T19:12:39.2323580Z ├ ƒ /api/share/invite                       285 B         105 kB
+2026-10-21T19:12:39.2324045Z ├ ƒ /api/stats                              285 B         105 kB
+2026-10-21T19:12:39.2324528Z ├ ƒ /api/synced-blocks                      285 B         105 kB
+2026-10-21T19:12:39.2325026Z ├ ƒ /api/synced-blocks/[id]                 285 B         105 kB
+2026-10-21T19:12:39.2325792Z ├ ƒ /api/tags                               285 B         105 kB
+2026-10-21T19:12:39.2326266Z ├ ƒ /api/tags/[id]                          285 B         105 kB
+2026-10-21T19:12:39.2326952Z ├ ƒ /api/tasks/due-soon                     285 B         105 kB
+2026-10-21T19:12:39.2327552Z ├ ƒ /api/trash                              285 B         105 kB
+2026-10-21T19:12:39.2328034Z ├ ƒ /api/upload                             285 B         105 kB
+2026-10-21T19:12:39.2328506Z ├ ƒ /auth/callback                          285 B         105 kB
+2026-10-21T19:12:39.2328974Z ├ ○ /canvas                               12.2 kB         223 kB
+2026-10-21T19:12:39.2329435Z ├ ƒ /canvas/[id]                          1.96 kB         181 kB
+2026-10-21T19:12:39.2329940Z ├ ○ /desktop/notch                        11.2 kB         276 kB
+2026-10-21T19:12:39.2330425Z ├ ○ /favorites                            6.83 kB         271 kB
+2026-10-21T19:12:39.2330929Z ├ ○ /graph                                6.95 kB         268 kB
+2026-10-21T19:12:39.2331378Z ├ ○ /inbox                                  285 B         105 kB
+2026-10-21T19:12:39.2331855Z ├ ƒ /invites/[token]                      1.43 kB         265 kB
+2026-10-21T19:12:39.2332350Z ├ ○ /lessons                                285 B         105 kB
+2026-10-21T19:12:39.2332823Z ├ ƒ /lessons/[id]                         10.3 kB         324 kB
+2026-10-21T19:12:39.2333290Z ├ ○ /library                                48 kB         380 kB
+2026-10-21T19:12:39.2333751Z ├ ƒ /library/[id]                         18.5 kB         348 kB
+2026-10-21T19:12:39.2334213Z ├ ○ /login                                 4.3 kB         197 kB
+2026-10-21T19:12:39.2334661Z ├ ƒ /memos                                  285 B         105 kB
+2026-10-21T19:12:39.2335317Z ├ ○ /notes                                26.6 kB         498 kB
+2026-10-21T19:12:39.2335824Z ├ ƒ /notes/[id]                             38 kB         785 kB
+2026-10-21T19:12:39.2336290Z ├ ○ /plugins                              5.21 kB         184 kB
+2026-10-21T19:12:39.2336746Z ├ ○ /reset                                3.07 kB         196 kB
+2026-10-21T19:12:39.2337203Z ├ ○ /review                                 285 B         105 kB
+2026-10-21T19:12:39.2337675Z ├ ○ /robots.txt                             285 B         105 kB
+2026-10-21T19:12:39.2338142Z ├ ƒ /s/[token]                            7.11 kB         715 kB
+2026-10-21T19:12:39.2338606Z ├ ○ /settings                             30.9 kB         313 kB
+2026-10-21T19:12:39.2339065Z ├ ○ /share                                2.35 kB         267 kB
+2026-10-21T19:12:39.2339524Z ├ ○ /shared                               4.66 kB         265 kB
+2026-10-21T19:12:39.2339981Z ├ ○ /spaces                               11.4 kB         337 kB
+2026-10-21T19:12:39.2340429Z ├ ○ /stats                                  285 B         105 kB
+2026-10-21T19:12:39.2340874Z ├ ○ /tags                                   13 kB         288 kB
+2026-10-21T19:12:39.2341324Z ├ ○ /tasks                                17.2 kB         359 kB
+2026-10-21T19:12:39.2341775Z ├ ƒ /tasks/[id]                           12.7 kB         331 kB
+2026-10-21T19:12:39.2342253Z ├ ○ /tasks/calendar                       32.4 kB         368 kB
+2026-10-21T19:12:39.2342733Z ├ ○ /tasks/countdown                      12.6 kB         284 kB
+2026-10-21T19:12:39.2343224Z ├ ○ /tasks/lessons                        11.2 kB         314 kB
+2026-10-21T19:12:39.2343699Z ├ ○ /tasks/search                         4.51 kB         292 kB
+2026-10-21T19:12:39.2344166Z └ ○ /trash                                6.06 kB         185 kB
+2026-10-21T19:12:39.2344564Z + First Load JS shared by all              104 kB
+2026-10-21T19:12:39.2344975Z   ├ chunks/9145-55410957f7c1aecb.js       46.5 kB
+2026-10-21T19:12:39.2345641Z   ├ chunks/a5c91be6-de766fc50916314b.js   54.2 kB
+2026-10-21T19:12:39.2346029Z   └ other shared chunks (total)           3.46 kB
+2026-10-21T19:12:39.2346237Z 
+2026-10-21T19:12:39.2346244Z 
+2026-10-21T19:12:39.2346453Z ƒ Middleware                              92.3 kB
+2026-10-21T19:12:39.2346659Z 
+2026-10-21T19:12:39.2346861Z ○  (Static)   prerendered as static content
+2026-10-21T19:12:39.2347402Z ƒ  (Dynamic)  server-rendered on demand
+2026-10-21T19:12:39.2347594Z 
+2026-10-21T19:12:39.2989692Z ##[group]Run nohup npx next start -p 3100 > /tmp/web-server.log 2>&1 &
+2026-10-21T19:12:39.2990271Z [36;1mnohup npx next start -p 3100 > /tmp/web-server.log 2>&1 &[0m
+2026-10-21T19:12:39.2990660Z [36;1mfor i in $(seq 1 60); do[0m
+2026-10-21T19:12:39.2990994Z [36;1m  curl -sf http://127.0.0.1:3100/api/health && break[0m
+2026-10-21T19:12:39.2991340Z [36;1m  sleep 2[0m
+2026-10-21T19:12:39.2991694Z [36;1mdone || { echo "web server failed to start"; cat /tmp/web-server.log; exit 1; }[0m
+2026-10-21T19:12:39.3084014Z shell: /usr/bin/bash -e {0}
+2026-10-21T19:12:39.3084275Z env:
+2026-10-21T19:12:39.3084540Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-10-21T19:12:39.3084889Z   SUPABASE_URL: http://127.0.0.1:54321
+2026-10-21T19:12:39.3086186Z   SUPABASE_ANON_KEY: ***
+2026-10-21T19:12:39.3087231Z   SUPABASE_SERVICE_ROLE_KEY: ***
+2026-10-21T19:12:39.3087502Z   NEXT_PUBLIC_MOCK_BACKEND: false
+2026-10-21T19:12:39.3087939Z   NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+2026-10-21T19:12:39.3089055Z   NEXT_PUBLIC_SUPABASE_ANON_KEY: ***
+2026-10-21T19:12:39.3089358Z   NEXT_PUBLIC_COLLAB_WS_URL: ws://127.0.0.1:1420
+2026-10-21T19:12:39.3089655Z   ORGANIZE_E2E: true
+2026-10-21T19:12:39.3089866Z ##[endgroup]
+2026-10-21T19:12:41.4452034Z {"status":"ok","ts":"2026-10-21T19:12:41.436Z","mock":false,"envWarnings":[{"key":"CRON_SECRET","message":"缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）"}]}
+2026-10-21T19:12:41.4486836Z ##[group]Run npx playwright test -c playwright.collab.config.ts
+2026-10-21T19:12:41.4487345Z [36;1mnpx playwright test -c playwright.collab.config.ts[0m
+2026-10-21T19:12:41.4551741Z shell: /usr/bin/bash -e {0}
+2026-10-21T19:12:41.4551996Z env:
+2026-10-21T19:12:41.4552257Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-10-21T19:12:41.4552624Z   SUPABASE_URL: http://127.0.0.1:54321
+2026-10-21T19:12:41.4553720Z   SUPABASE_ANON_KEY: ***
+2026-10-21T19:12:41.4554751Z   SUPABASE_SERVICE_ROLE_KEY: ***
+2026-10-21T19:12:41.4555024Z   COLLAB_E2E: 1
+2026-10-21T19:12:41.4555480Z   REAL_DB_E2E: 1
+2026-10-21T19:12:41.4555683Z ##[endgroup]
+2026-10-21T19:12:42.9634221Z 
+2026-10-21T19:12:42.9634967Z Running 17 tests using 1 worker
+2026-10-21T19:12:42.9636346Z 
+2026-10-21T19:12:43.3697822Z [1/17] [chromium] › e2e/anon-collab.spec.ts:52:7 › 072 匿名公开链接实时协同 › 双匿名浏览器并发编辑不丢字，远端光标可见，刷新内容仍在
+2026-10-21T19:12:50.5772731Z [2/17] [chromium] › e2e/anon-collab.spec.ts:91:7 › 072 匿名公开链接实时协同 › public_read 链接不可编辑（保持静态只读页）
+2026-10-21T19:12:51.6583332Z [3/17] [chromium] › e2e/collab-revocation.spec.ts:150:7 › A05 存量连接撤权（真实后端） › editor→viewer 降级：存量连接免重连变只读，撤权后输入不再到达属主
+2026-10-21T19:13:13.1288306Z [4/17] [chromium] › e2e/collab-revocation.spec.ts:184:7 › A05 存量连接撤权（真实后端） › 移除访问：重验关闭连接 → 客户端退避耗尽降级本地保存，页面存活不崩
+2026-10-21T19:14:03.9707541Z [5/17] [chromium] › e2e/collab-revocation.spec.ts:209:7 › A05 存量连接撤权（真实后端） › 公开链接关闭：匿名连接重验关闭 → 分享页降级只读快照提示
+2026-10-21T19:14:50.5737669Z [6/17] [chromium] › e2e/collab.spec.ts:80:5 › P5-03 双账号协作验证 › 双浏览器并发编辑不丢字，重连后内容合并，快照落库可刷新恢复
+2026-10-21T19:15:10.1275469Z [7/17] [chromium] › e2e/note-backlinks.spec.ts:41:7 › B03 反链读路径（v2 切读） › 打开被引用笔记，反链面板列出来源标题
+2026-10-21T19:15:14.5299295Z [8/17] [chromium] › e2e/note-backlinks.spec.ts:57:7 › B03 反链读路径（v2 切读） › [[ 创建页面链接后刷新保留，并被真实反链索引识别
+2026-10-21T19:15:37.8383907Z   1) [chromium] › e2e/note-backlinks.spec.ts:57:7 › B03 反链读路径（v2 切读） › [[ 创建页面链接后刷新保留，并被真实反链索引识别 ───
+2026-10-21T19:15:37.8384737Z 
+2026-10-21T19:15:37.8385409Z     Error: expect(page).toHaveURL(expected) failed
+2026-10-21T19:15:37.8385912Z 
+2026-10-21T19:15:37.8386324Z     Expected pattern: /\/notes\/ee300000-0000-4000-8000-000000000001/
+2026-10-21T19:15:37.8387230Z     Received string:  "http://127.0.0.1:3100/notes/ee300000-0000-4000-8000-000000000002"
+2026-10-21T19:15:37.8387997Z     Timeout: 15000ms
+2026-10-21T19:15:37.8388248Z 
+2026-10-21T19:15:37.8388386Z     Call log:
+2026-10-21T19:15:37.8388868Z       - Expect "toHaveURL" with timeout 15000ms
+2026-10-21T19:15:37.8390198Z         33 × locator resolved to <html lang="zh-CN" data-fonts-ready="true" data-sidebar-collapsed="false">…</html>
+2026-10-21T19:15:37.8391360Z            - unexpected value "http://127.0.0.1:3100/notes/ee300000-0000-4000-8000-000000000002"
+2026-10-21T19:15:37.8391739Z 
+2026-10-21T19:15:37.8391746Z 
+2026-10-21T19:15:37.8392317Z        98 |     await expect(editor.locator(`a[href="/notes/${seed.targetId}"]`)).toHaveText("反链目标笔记", { timeout: 30_000 });
+2026-10-21T19:15:37.8393126Z        99 |     await editor.locator(`a[href="/notes/${seed.targetId}"]`).click({ modifiers: ["ControlOrMeta"] });
+2026-10-21T19:15:37.8393785Z     > 100 |     await expect(page).toHaveURL(new RegExp(`/notes/${seed.targetId}`));
+2026-10-21T19:15:37.8394203Z           |                        ^
+2026-10-21T19:15:37.8395467Z       101 |     await expect(page.getByTestId("backlinks-panel").getByText(sourceTitle, { exact: true })).toBeVisible({ timeout: 30_000 });
+2026-10-21T19:15:37.8396248Z       102 |   });
+2026-10-21T19:15:37.8396461Z       103 | });
+2026-10-21T19:15:37.8396905Z         at /home/runner/work/Organize/Organize/apps/web/e2e/note-backlinks.spec.ts:100:24
+2026-10-21T19:15:37.8397262Z 
+2026-10-21T19:15:37.8400573Z     Error Context: test-results/note-backlinks-B03-反链读路径（v2-切读）-创建页面链接后刷新保留，并被真实反链索引识别-chromium/error-context.md
+2026-10-21T19:15:37.8401086Z 
+2026-10-21T19:15:37.8401581Z     attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+2026-10-21T19:15:37.8402691Z     test-results/note-backlinks-B03-反链读路径（v2-切读）-创建页面链接后刷新保留，并被真实反链索引识别-chromium/trace.zip
+2026-10-21T19:15:37.8403174Z     Usage:
+2026-10-21T19:15:37.8403293Z 
+2026-10-21T19:15:37.8403852Z         npx playwright show-trace test-results/note-backlinks-B03-反链读路径（v2-切读）-创建页面链接后刷新保留，并被真实反链索引识别-chromium/trace.zip
+2026-10-21T19:15:37.8404326Z 
+2026-10-21T19:15:37.8404691Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-10-21T19:15:37.8404980Z 
+2026-10-21T19:15:37.8404993Z 
+2026-10-21T19:15:38.3241337Z [9/17] [chromium] › e2e/real-import-canvas.spec.ts:57:7 › 真实后端导入与画布联动（收口阶段 5） › 导入链路 + 中断回收 + 重试 + 刷新恢复
+2026-10-21T19:15:46.5167385Z [10/17] [chromium] › e2e/real-import-canvas.spec.ts:138:7 › 真实后端导入与画布联动（收口阶段 5） › 画布联动：真实落库持久 + 引用卡片 + 来源删除角标
+2026-10-21T19:15:57.6564027Z [11/17] [chromium] › e2e/synced-block.spec.ts:252:7 › 同步块双浏览器可靠性（真实后端） › 旧 hydrated=true 不被信任：挂载必拉服务端内容
+2026-10-21T19:16:02.1484971Z [12/17] [chromium] › e2e/synced-block.spec.ts:267:7 › 同步块双浏览器可靠性（真实后端） › 两页引用同块：页二编辑 → 页一聚焦后拿到新内容；摘要事件一致
+2026-10-21T19:16:14.6225350Z [13/17] [chromium] › e2e/synced-block.spec.ts:291:7 › 同步块双浏览器可靠性（真实后端） › 并发分叉不自动覆盖：离线改 A / 在线改 B → 回线 stale + 显式动作收敛
+2026-10-21T19:16:36.8513450Z [14/17] [chromium] › e2e/synced-block.spec.ts:329:7 › 同步块双浏览器可靠性（真实后端） › 断网改 → 关页 → 重开：pending 恢复、上线重试收敛
+2026-10-21T19:16:58.5854337Z [15/17] [chromium] › e2e/synced-block.spec.ts:380:7 › 同步块双浏览器可靠性（真实后端） › 响应丢失幂等命中：PATCH 已写库但响应丢弃 → 重试 409 → 幂等收敛
+2026-10-21T19:17:07.7102634Z [16/17] [chromium] › e2e/synced-block.spec.ts:414:7 › 同步块双浏览器可靠性（真实后端） › localStorage 配额失败不阻塞：内存 pending 兜底，服务器仍同步成功
+2026-10-21T19:17:15.9791761Z [17/17] [chromium] › e2e/synced-block.spec.ts:441:7 › 同步块双浏览器可靠性（真实后端） › 无权视角（撤权等价态）：B 可读笔记但拿不到同步块，编辑不落库不假成功
+2026-10-21T19:17:27.6105519Z   1 failed
+2026-10-21T19:17:27.6106751Z     [chromium] › e2e/note-backlinks.spec.ts:57:7 › B03 反链读路径（v2 切读） › [[ 创建页面链接后刷新保留，并被真实反链索引识别 ────
+2026-10-21T19:17:27.6107524Z   16 passed (4.8m)
+2026-10-21T19:17:27.7163720Z ##[error]Process completed with exit code 1.
+2026-10-21T19:17:27.7252735Z ##[group]Run actions/upload-artifact@v4
+2026-10-21T19:17:27.7253036Z with:
+2026-10-21T19:17:27.7253244Z   name: collab-e2e-diagnostics
+2026-10-21T19:17:27.7254089Z   path: apps/web/playwright-report/
+apps/web/.tmp-e2e/
+/tmp/collab-server.log
+/tmp/web-server.log
+/tmp/collab-server-1421.log
+/tmp/collab-server-1422.log
+/tmp/web-server-3101.log
+/tmp/web-server-3102.log
+
+2026-10-21T19:17:27.7254940Z   retention-days: 7
+2026-10-21T19:17:27.7255549Z   if-no-files-found: ignore
+2026-10-21T19:17:27.7255849Z   compression-level: 6
+2026-10-21T19:17:27.7256079Z   overwrite: false
+2026-10-21T19:17:27.7256295Z   include-hidden-files: false
+2026-10-21T19:17:27.7256534Z env:
+2026-10-21T19:17:27.7256772Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-10-21T19:17:27.7257124Z   SUPABASE_URL: http://127.0.0.1:54321
+2026-10-21T19:17:27.7258153Z   SUPABASE_ANON_KEY: ***
+2026-10-21T19:17:27.7259178Z   SUPABASE_SERVICE_ROLE_KEY: ***
+2026-10-21T19:17:27.7259432Z ##[endgroup]
+2026-10-21T19:17:27.8944299Z (node:36314) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-10-21T19:17:27.8945397Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-10-21T19:17:27.9105925Z Multiple search paths detected. Calculating the least common ancestor of all paths
+2026-10-21T19:17:27.9109306Z The least common ancestor is /. This will be the root directory of the artifact
+2026-10-21T19:17:27.9110354Z With the provided path, there will be 23 files uploaded
+2026-10-21T19:17:27.9111335Z Artifact name is valid!
+2026-10-21T19:17:27.9111989Z Root directory input is valid!
+2026-10-21T19:17:28.3195541Z Beginning upload of artifact content to blob storage
+2026-10-21T19:17:28.5794609Z (node:36314) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-10-21T19:17:29.4642266Z Uploaded bytes 5586807
+2026-10-21T19:17:29.5433062Z Finished uploading artifact content to blob storage!
+2026-10-21T19:17:29.5434647Z SHA256 digest of uploaded artifact zip is fc4a2ac2fa0fbd01ed12c393a0c175fdf6b69c549bf0581c00ea729f7d35789f
+2026-10-21T19:17:29.5437090Z Finalizing artifact upload
+2026-10-21T19:17:29.8490101Z Artifact collab-e2e-diagnostics.zip successfully finalized. Artifact ID 12371449962
+2026-10-21T19:17:29.8491806Z Artifact collab-e2e-diagnostics has been successfully uploaded! Final size is 5586807 bytes. Artifact ID is 12371449962
+2026-10-21T19:17:29.8498439Z Artifact download URL: https://github.com/joyworkon/Organize/actions/runs/39658957273/artifacts/12371449962
+2026-10-21T19:17:29.8648089Z ##[group]Run supabase stop --no-backup || true
+2026-10-21T19:17:29.8648467Z [36;1msupabase stop --no-backup || true[0m
+2026-10-21T19:17:29.8712454Z shell: /usr/bin/bash -e {0}
+2026-10-21T19:17:29.8712717Z env:
+2026-10-21T19:17:29.8712982Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-10-21T19:17:29.8713344Z   SUPABASE_URL: http://127.0.0.1:54321
+2026-10-21T19:17:29.8714418Z   SUPABASE_ANON_KEY: ***
+2026-10-21T19:17:29.8715866Z   SUPABASE_SERVICE_ROLE_KEY: ***
+2026-10-21T19:17:29.8716141Z ##[endgroup]
+2026-10-21T19:17:30.3617602Z Stopping containers...
+2026-10-21T19:17:41.6672111Z Stopped supabase local development setup.
+2026-10-21T19:17:42.1964458Z A new version of Supabase CLI is available: v2.121.0 (currently installed v2.116.0)
+2026-10-21T19:17:42.1966474Z We recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli
+2026-10-21T19:17:42.2184873Z Post job cleanup.
+2026-10-21T19:17:42.3651843Z Pruning is unnecessary.
+2026-10-21T19:17:42.3843742Z Post job cleanup.
+2026-10-21T19:17:42.4765854Z [command]/usr/bin/git version
+2026-10-21T19:17:42.4811373Z git version 2.55.0
+2026-10-21T19:17:42.4855092Z Temporarily overriding HOME='/home/runner/work/_temp/86e0b1ba-9cc9-45b2-829e-67f219aa1b85' before making global git config changes
+2026-10-21T19:17:42.4856796Z Adding repository directory to the temporary git global config as a safe directory
+2026-10-21T19:17:42.4861509Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Organize/Organize
+2026-10-21T19:17:42.4900798Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-10-21T19:17:42.4937063Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-10-21T19:17:42.5228921Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-10-21T19:17:42.5259857Z http.https://github.com/.extraheader
+2026-10-21T19:17:42.5278530Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-10-21T19:17:42.5324652Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-10-21T19:17:42.5606962Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-10-21T19:17:42.5647024Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-10-21T19:17:42.6071061Z Cleaning up orphan processes
+2026-10-21T19:17:42.6447231Z Terminate orphan process: pid (9252) (npm exec tsx sr)
+2026-10-21T19:17:42.6477651Z Terminate orphan process: pid (9269) (sh)
+2026-10-21T19:17:42.6508002Z Terminate orphan process: pid (9270) (node)
+2026-10-21T19:17:42.6552175Z Terminate orphan process: pid (9286) (node)
+2026-10-21T19:17:42.6601499Z Terminate orphan process: pid (9294) (esbuild)
+2026-10-21T19:17:42.6647687Z Terminate orphan process: pid (11506) (npm exec next start -p 3100)
+2026-10-21T19:17:42.6697646Z Terminate orphan process: pid (11521) (sh)
+2026-10-21T19:17:42.6740903Z Terminate orphan process: pid (11522) (next-server (v15.5.25))
+2026-10-21T19:17:42.6922822Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/upload-artifact@v4, pnpm/action-setup@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

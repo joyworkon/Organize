@@ -15,3 +15,9 @@
   - `corepack pnpm -C apps/web exec tsc --noEmit` → exit 0
   - `corepack pnpm -C apps/web lint` → exit 0（No ESLint warnings or errors）
   - `corepack pnpm -C apps/web exec vitest run` → 全量 **2033 passed / 2 skipped**（268 文件 passed），基线 2029 → +4，正好是新增单测。jsdom 的 window.focus "Not implemented" 输出为既有测试噪音，不影响结果。
+- 步骤 5 完成：提交 `8386591` → push → **PR #402** → CI 五项全绿（verify 3m28s / db-test 1m30s / e2e-test 8m45s / sw-e2e 4m18s / collab-e2e 10m22s，一次通过无需修复）→ `gh pr merge --squash --delete-branch` → 合并提交 **`6d04193`**（master）。本地已切回 master 并 pull 同步，本地与远程特性分支均已删除。
+- 步骤 6 完成（任务终态，本文件保持本地未提交，不再开文档 PR）：
+  - PR #402 已 squash 合并进 master（`6d04193`），本地 master 已同步。
+  - InviteSection 工作区查询失败不再伪装成「没有协作空间」：显示 `role="alert"` 错误行 + 重试按钮；曾成功时经 ref 快照保留旧列表与用户当前选择。
+  - 新增纯函数 + 4 例单测；未改 WorkspaceGrantsSection / TransferSection / 公开链接 / invite API / RPC 语义 / e2e / globals.css / 侧边栏 useHasTeamWorkspaces。
+  - tsc 0 / lint 0 / vitest 2033 passed 2 skipped；CI 五项全绿。

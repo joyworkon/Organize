@@ -12,3 +12,8 @@
   - `ResourceShareDialog` 传 `roleUnverified={noteRoleUnverified}` / `onRetryRole={retryLoadNoteRole}`；`myRole={noteRole ?? "owner"}` 保持不变；未改 resource-share-dialog.tsx。
 - [x] 步骤 4 本地验证：`tsc --noEmit` exit 0；`lint` exit 0（无 warning）；vitest 全量运行中。
   - vitest 全量 exit 0：**2232 passed / 2 skipped**（298 文件，与基线一致）。未在本地跑 e2e。
+- [x] 步骤 5 提交推送：commit `1cad377`（只含 page.tsx + 本 PROGRESS.md），分支 `fix/notes-role-load-honesty` 已推送，PR #435 已开。等 CI 五项。
+- [x] CI 五项全绿：verify 2m10s / db-test 2m32s / e2e-test 8m38s / sw-e2e 3m16s / collab-e2e 12m22s。
+- [x] 合并：PR #435 squash 合并，merge commit `88924f1`（`fix: mark note role as unverified on resource_role load failure (#435)`）。合并时本地 PROGRESS.md 卡住切分支，按预案 stash → 切 master → pull → stash pop。
+- [x] 收尾：本地 master 已同步至 `88924f1`；本地特性分支已删；远端 `fix/notes-role-load-honesty` 由 `git push origin --delete` 删除（ls-remote 确认 0 引用）。未 force push、未直推 master。
+- [x] 完成定义达成：note resource_role 失败不再静默伪装只读协作者（对话框 role="alert" + 重试），安全兜底 viewer 保留，rpc 抛错不再是未处理 rejection，重试只重跑角色判定不整页重载；复用 #434 helper/对话框；勿做清单文件均未改。本文件保持本地未提交，不再开文档 PR。任务完成。

@@ -37,3 +37,9 @@
 - `corepack pnpm -C apps/web lint` → No ESLint warnings or errors，exit 0。
 - `corepack pnpm -C apps/web exec vitest run` 全量 → **Tests 1996 passed | 2 skipped**（基线 1990 + 新增 6，无失败），exit 0。
 - 未在本地跑 e2e（遵守约定，不占 3000 端口）。
+
+## 步骤 6：PR → CI → 合并 — 完成
+- 提交 `6ec66c6`（只含 4 个任务相关文件），push 分支 `fix/add-to-collection-load-honesty`，开 **PR #393**（正文含问题/改法/测试）。
+- CI 五项全绿：verify 3m29s / db-test 2m30s / e2e-test 7m56s / sw-e2e 3m18s / collab-e2e 11m1s，无 flake 重跑。
+- `gh pr merge 393 --squash --delete-branch` → master **`e837a3a`**，本地 master fast-forward 同步，本地与远程特性分支均已删除。
+- 完成定义全部满足：失败不再假空态（错误空态/行内提示 + 重试）、离线不弹 destructive toast、纯函数 6 用例、tsc/lint/vitest 全绿、CI 五项全绿。任务收口，无 HANDOFF。

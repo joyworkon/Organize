@@ -1,0 +1,1776 @@
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request less than a minute ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  * Install Playwright Chromium
+  * Setup Supabase CLI
+  * Start local Supabase
+  * Export stack env (no keys echoed)
+  * Wait for Auth API
+  * Seed collab and anon e2e data
+  * Start collab-server (ws://127.0.0.1:1420)
+  * Build web (real backend + collab WS URL)
+  * Start web (port 3100)
+  * Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  * Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  * Start shared-rate-limit web instances (3101/3102)
+  * Verify shared rate limit (A06 two-instance acceptance)
+  * Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  * Install Playwright Chromium
+  * Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* sw-e2e (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  * Install Playwright Chromium
+  * Prebuild version N and N+1 (mock backend)
+  * Run SW update E2E (reuses prebuilt builds)
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* verify (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  * Lint (apps/web, zero warnings)
+  * Typecheck (apps/web)
+  * Test (apps/web)
+  * Build/typecheck (collab-server)
+  * Test (collab-server)
+  * Build (apps/web)
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* db-test (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  * Start local database
+  * Run database tests (pgTAP)
+  * Post Run actions/checkout@v4
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 1 minute ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  * Start local Supabase
+  * Export stack env (no keys echoed)
+  * Wait for Auth API
+  * Seed collab and anon e2e data
+  * Start collab-server (ws://127.0.0.1:1420)
+  * Build web (real backend + collab WS URL)
+  * Start web (port 3100)
+  * Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  * Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  * Start shared-rate-limit web instances (3101/3102)
+  * Verify shared rate limit (A06 two-instance acceptance)
+  * Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  * Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* sw-e2e (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  * Prebuild version N and N+1 (mock backend)
+  * Run SW update E2E (reuses prebuilt builds)
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* verify (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  * Test (apps/web)
+  * Build/typecheck (collab-server)
+  * Test (collab-server)
+  * Build (apps/web)
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* db-test (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  * Start local database
+  * Run database tests (pgTAP)
+  * Post Run actions/checkout@v4
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 1 minute ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  * Start local Supabase
+  * Export stack env (no keys echoed)
+  * Wait for Auth API
+  * Seed collab and anon e2e data
+  * Start collab-server (ws://127.0.0.1:1420)
+  * Build web (real backend + collab WS URL)
+  * Start web (port 3100)
+  * Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  * Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  * Start shared-rate-limit web instances (3101/3102)
+  * Verify shared rate limit (A06 two-instance acceptance)
+  * Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  * Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* sw-e2e (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  * Prebuild version N and N+1 (mock backend)
+  * Run SW update E2E (reuses prebuilt builds)
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* verify (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  * Test (apps/web)
+  * Build/typecheck (collab-server)
+  * Test (collab-server)
+  * Build (apps/web)
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 2 minutes ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  ✓ Start local Supabase
+  ✓ Export stack env (no keys echoed)
+  ✓ Wait for Auth API
+  ✓ Seed collab and anon e2e data
+  ✓ Start collab-server (ws://127.0.0.1:1420)
+  * Build web (real backend + collab WS URL)
+  * Start web (port 3100)
+  * Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  * Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  * Start shared-rate-limit web instances (3101/3102)
+  * Verify shared rate limit (A06 two-instance acceptance)
+  * Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  * Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* sw-e2e (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  * Prebuild version N and N+1 (mock backend)
+  * Run SW update E2E (reuses prebuilt builds)
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* verify (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  ✓ Test (apps/web)
+  ✓ Build/typecheck (collab-server)
+  ✓ Test (collab-server)
+  * Build (apps/web)
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+failed to get run: Get "https://api.github.com/repos/joyworkon/Organize/actions/runs/39692982087?exclude_pull_requests=true": local error: tls: bad record MAC
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 3 minutes ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  ✓ Start local Supabase
+  ✓ Export stack env (no keys echoed)
+  ✓ Wait for Auth API
+  ✓ Seed collab and anon e2e data
+  ✓ Start collab-server (ws://127.0.0.1:1420)
+  * Build web (real backend + collab WS URL)
+  * Start web (port 3100)
+  * Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  * Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  * Start shared-rate-limit web instances (3101/3102)
+  * Verify shared rate limit (A06 two-instance acceptance)
+  * Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* sw-e2e (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  * Prebuild version N and N+1 (mock backend)
+  * Run SW update E2E (reuses prebuilt builds)
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ verify in 2m54s (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  ✓ Test (apps/web)
+  ✓ Build/typecheck (collab-server)
+  ✓ Test (collab-server)
+  ✓ Build (apps/web)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+verify: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+verify: .github#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 3 minutes ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  ✓ Start local Supabase
+  ✓ Export stack env (no keys echoed)
+  ✓ Wait for Auth API
+  ✓ Seed collab and anon e2e data
+  ✓ Start collab-server (ws://127.0.0.1:1420)
+  ✓ Build web (real backend + collab WS URL)
+  ✓ Start web (port 3100)
+  * Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  * Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  * Start shared-rate-limit web instances (3101/3102)
+  * Verify shared rate limit (A06 two-instance acceptance)
+  * Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* sw-e2e (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Prebuild version N and N+1 (mock backend)
+  * Run SW update E2E (reuses prebuilt builds)
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ verify in 2m54s (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  ✓ Test (apps/web)
+  ✓ Build/typecheck (collab-server)
+  ✓ Test (collab-server)
+  ✓ Build (apps/web)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+verify: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+verify: .github#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 4 minutes ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  ✓ Start local Supabase
+  ✓ Export stack env (no keys echoed)
+  ✓ Wait for Auth API
+  ✓ Seed collab and anon e2e data
+  ✓ Start collab-server (ws://127.0.0.1:1420)
+  ✓ Build web (real backend + collab WS URL)
+  ✓ Start web (port 3100)
+  * Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  * Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  * Start shared-rate-limit web instances (3101/3102)
+  * Verify shared rate limit (A06 two-instance acceptance)
+  * Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ sw-e2e in 4m1s (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Prebuild version N and N+1 (mock backend)
+  ✓ Run SW update E2E (reuses prebuilt builds)
+  - Run actions/upload-artifact@v4
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ verify in 2m54s (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  ✓ Test (apps/web)
+  ✓ Build/typecheck (collab-server)
+  ✓ Test (collab-server)
+  ✓ Build (apps/web)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+verify: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+verify: .github#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 4 minutes ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  ✓ Start local Supabase
+  ✓ Export stack env (no keys echoed)
+  ✓ Wait for Auth API
+  ✓ Seed collab and anon e2e data
+  ✓ Start collab-server (ws://127.0.0.1:1420)
+  ✓ Build web (real backend + collab WS URL)
+  ✓ Start web (port 3100)
+  * Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  * Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  * Start shared-rate-limit web instances (3101/3102)
+  * Verify shared rate limit (A06 two-instance acceptance)
+  * Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ sw-e2e in 4m1s (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Prebuild version N and N+1 (mock backend)
+  ✓ Run SW update E2E (reuses prebuilt builds)
+  - Run actions/upload-artifact@v4
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ verify in 2m54s (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  ✓ Test (apps/web)
+  ✓ Build/typecheck (collab-server)
+  ✓ Test (collab-server)
+  ✓ Build (apps/web)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+verify: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+verify: .github#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 5 minutes ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  ✓ Start local Supabase
+  ✓ Export stack env (no keys echoed)
+  ✓ Wait for Auth API
+  ✓ Seed collab and anon e2e data
+  ✓ Start collab-server (ws://127.0.0.1:1420)
+  ✓ Build web (real backend + collab WS URL)
+  ✓ Start web (port 3100)
+  * Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  * Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  * Start shared-rate-limit web instances (3101/3102)
+  * Verify shared rate limit (A06 two-instance acceptance)
+  * Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ sw-e2e in 4m1s (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Prebuild version N and N+1 (mock backend)
+  ✓ Run SW update E2E (reuses prebuilt builds)
+  - Run actions/upload-artifact@v4
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ verify in 2m54s (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  ✓ Test (apps/web)
+  ✓ Build/typecheck (collab-server)
+  ✓ Test (collab-server)
+  ✓ Build (apps/web)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+verify: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+verify: .github#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 6 minutes ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  ✓ Start local Supabase
+  ✓ Export stack env (no keys echoed)
+  ✓ Wait for Auth API
+  ✓ Seed collab and anon e2e data
+  ✓ Start collab-server (ws://127.0.0.1:1420)
+  ✓ Build web (real backend + collab WS URL)
+  ✓ Start web (port 3100)
+  * Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  * Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  * Start shared-rate-limit web instances (3101/3102)
+  * Verify shared rate limit (A06 two-instance acceptance)
+  * Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ sw-e2e in 4m1s (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Prebuild version N and N+1 (mock backend)
+  ✓ Run SW update E2E (reuses prebuilt builds)
+  - Run actions/upload-artifact@v4
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ verify in 2m54s (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  ✓ Test (apps/web)
+  ✓ Build/typecheck (collab-server)
+  ✓ Test (collab-server)
+  ✓ Build (apps/web)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+verify: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+verify: .github#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 6 minutes ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  ✓ Start local Supabase
+  ✓ Export stack env (no keys echoed)
+  ✓ Wait for Auth API
+  ✓ Seed collab and anon e2e data
+  ✓ Start collab-server (ws://127.0.0.1:1420)
+  ✓ Build web (real backend + collab WS URL)
+  ✓ Start web (port 3100)
+  * Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  * Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  * Start shared-rate-limit web instances (3101/3102)
+  * Verify shared rate limit (A06 two-instance acceptance)
+  * Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ sw-e2e in 4m1s (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Prebuild version N and N+1 (mock backend)
+  ✓ Run SW update E2E (reuses prebuilt builds)
+  - Run actions/upload-artifact@v4
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ verify in 2m54s (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  ✓ Test (apps/web)
+  ✓ Build/typecheck (collab-server)
+  ✓ Test (collab-server)
+  ✓ Build (apps/web)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+verify: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+verify: .github#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 7 minutes ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  ✓ Start local Supabase
+  ✓ Export stack env (no keys echoed)
+  ✓ Wait for Auth API
+  ✓ Seed collab and anon e2e data
+  ✓ Start collab-server (ws://127.0.0.1:1420)
+  ✓ Build web (real backend + collab WS URL)
+  ✓ Start web (port 3100)
+  * Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  * Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  * Start shared-rate-limit web instances (3101/3102)
+  * Verify shared rate limit (A06 two-instance acceptance)
+  * Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ sw-e2e in 4m1s (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Prebuild version N and N+1 (mock backend)
+  ✓ Run SW update E2E (reuses prebuilt builds)
+  - Run actions/upload-artifact@v4
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ verify in 2m54s (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  ✓ Test (apps/web)
+  ✓ Build/typecheck (collab-server)
+  ✓ Test (collab-server)
+  ✓ Build (apps/web)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+verify: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+verify: .github#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 7 minutes ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  ✓ Start local Supabase
+  ✓ Export stack env (no keys echoed)
+  ✓ Wait for Auth API
+  ✓ Seed collab and anon e2e data
+  ✓ Start collab-server (ws://127.0.0.1:1420)
+  ✓ Build web (real backend + collab WS URL)
+  ✓ Start web (port 3100)
+  ✓ Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  ✓ Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  ✓ Start shared-rate-limit web instances (3101/3102)
+  * Verify shared rate limit (A06 two-instance acceptance)
+  * Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ sw-e2e in 4m1s (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Prebuild version N and N+1 (mock backend)
+  ✓ Run SW update E2E (reuses prebuilt builds)
+  - Run actions/upload-artifact@v4
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ verify in 2m54s (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  ✓ Test (apps/web)
+  ✓ Build/typecheck (collab-server)
+  ✓ Test (collab-server)
+  ✓ Build (apps/web)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+verify: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+verify: .github#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 8 minutes ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  ✓ Start local Supabase
+  ✓ Export stack env (no keys echoed)
+  ✓ Wait for Auth API
+  ✓ Seed collab and anon e2e data
+  ✓ Start collab-server (ws://127.0.0.1:1420)
+  ✓ Build web (real backend + collab WS URL)
+  ✓ Start web (port 3100)
+  ✓ Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  ✓ Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  ✓ Start shared-rate-limit web instances (3101/3102)
+  * Verify shared rate limit (A06 two-instance acceptance)
+  * Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ sw-e2e in 4m1s (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Prebuild version N and N+1 (mock backend)
+  ✓ Run SW update E2E (reuses prebuilt builds)
+  - Run actions/upload-artifact@v4
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ verify in 2m54s (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  ✓ Test (apps/web)
+  ✓ Build/typecheck (collab-server)
+  ✓ Test (collab-server)
+  ✓ Build (apps/web)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+verify: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+verify: .github#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 8 minutes ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  ✓ Start local Supabase
+  ✓ Export stack env (no keys echoed)
+  ✓ Wait for Auth API
+  ✓ Seed collab and anon e2e data
+  ✓ Start collab-server (ws://127.0.0.1:1420)
+  ✓ Build web (real backend + collab WS URL)
+  ✓ Start web (port 3100)
+  ✓ Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  ✓ Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  ✓ Start shared-rate-limit web instances (3101/3102)
+  * Verify shared rate limit (A06 two-instance acceptance)
+  * Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ sw-e2e in 4m1s (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Prebuild version N and N+1 (mock backend)
+  ✓ Run SW update E2E (reuses prebuilt builds)
+  - Run actions/upload-artifact@v4
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ verify in 2m54s (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  ✓ Test (apps/web)
+  ✓ Build/typecheck (collab-server)
+  ✓ Test (collab-server)
+  ✓ Build (apps/web)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+verify: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+verify: .github#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 9 minutes ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  ✓ Start local Supabase
+  ✓ Export stack env (no keys echoed)
+  ✓ Wait for Auth API
+  ✓ Seed collab and anon e2e data
+  ✓ Start collab-server (ws://127.0.0.1:1420)
+  ✓ Build web (real backend + collab WS URL)
+  ✓ Start web (port 3100)
+  ✓ Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  ✓ Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  ✓ Start shared-rate-limit web instances (3101/3102)
+  * Verify shared rate limit (A06 two-instance acceptance)
+  * Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ sw-e2e in 4m1s (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Prebuild version N and N+1 (mock backend)
+  ✓ Run SW update E2E (reuses prebuilt builds)
+  - Run actions/upload-artifact@v4
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ verify in 2m54s (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  ✓ Test (apps/web)
+  ✓ Build/typecheck (collab-server)
+  ✓ Test (collab-server)
+  ✓ Build (apps/web)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+verify: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+verify: .github#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 9 minutes ago
+
+JOBS
+* collab-e2e (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  ✓ Start local Supabase
+  ✓ Export stack env (no keys echoed)
+  ✓ Wait for Auth API
+  ✓ Seed collab and anon e2e data
+  ✓ Start collab-server (ws://127.0.0.1:1420)
+  ✓ Build web (real backend + collab WS URL)
+  ✓ Start web (port 3100)
+  ✓ Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  ✓ Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  ✓ Start shared-rate-limit web instances (3101/3102)
+  ✓ Verify shared rate limit (A06 two-instance acceptance)
+  - Upload diagnostics on failure
+  * Stop local Supabase
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ sw-e2e in 4m1s (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Prebuild version N and N+1 (mock backend)
+  ✓ Run SW update E2E (reuses prebuilt builds)
+  - Run actions/upload-artifact@v4
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ verify in 2m54s (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  ✓ Test (apps/web)
+  ✓ Build/typecheck (collab-server)
+  ✓ Test (collab-server)
+  ✓ Build (apps/web)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+verify: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+verify: .github#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 10 minutes ago
+
+JOBS
+✓ collab-e2e in 9m56s (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  ✓ Start local Supabase
+  ✓ Export stack env (no keys echoed)
+  ✓ Wait for Auth API
+  ✓ Seed collab and anon e2e data
+  ✓ Start collab-server (ws://127.0.0.1:1420)
+  ✓ Build web (real backend + collab WS URL)
+  ✓ Start web (port 3100)
+  ✓ Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  ✓ Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  ✓ Start shared-rate-limit web instances (3101/3102)
+  ✓ Verify shared rate limit (A06 two-instance acceptance)
+  - Upload diagnostics on failure
+  ✓ Stop local Supabase
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ sw-e2e in 4m1s (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Prebuild version N and N+1 (mock backend)
+  ✓ Run SW update E2E (reuses prebuilt builds)
+  - Run actions/upload-artifact@v4
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ verify in 2m54s (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  ✓ Test (apps/web)
+  ✓ Build/typecheck (collab-server)
+  ✓ Test (collab-server)
+  ✓ Build (apps/web)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+verify: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+verify: .github#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+Refreshing run status every 30 seconds. Press Ctrl+C to quit.
+
+* feat/canvas-free-shapes CI joyworkon/Organize#513 · 39692982087
+Triggered via pull_request about 11 minutes ago
+
+JOBS
+✓ collab-e2e in 9m56s (ID 119543443756)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Setup Supabase CLI
+  ✓ Start local Supabase
+  ✓ Export stack env (no keys echoed)
+  ✓ Wait for Auth API
+  ✓ Seed collab and anon e2e data
+  ✓ Start collab-server (ws://127.0.0.1:1420)
+  ✓ Build web (real backend + collab WS URL)
+  ✓ Start web (port 3100)
+  ✓ Run collab E2E (COLLAB_E2E=1, REAL_DB_E2E=1)
+  ✓ Start shared-rate-limit instances (web 3101/3102 + collab 1421/1422)
+  ✓ Start shared-rate-limit web instances (3101/3102)
+  ✓ Verify shared rate limit (A06 two-instance acceptance)
+  - Upload diagnostics on failure
+  ✓ Stop local Supabase
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* e2e-test (ID 119543443896)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Build (mock backend)
+  * Run Playwright smoke
+  * Run actions/upload-artifact@v4
+  * Post Run actions/setup-node@v4
+  * Post Run pnpm/action-setup@v4
+  * Post Run actions/checkout@v4
+✓ sw-e2e in 4m1s (ID 119543444005)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Install Playwright Chromium
+  ✓ Prebuild version N and N+1 (mock backend)
+  ✓ Run SW update E2E (reuses prebuilt builds)
+  - Run actions/upload-artifact@v4
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ verify in 2m54s (ID 119543444046)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Install dependencies
+  ✓ Audit production dependencies (Critical/High)
+  ✓ Lint (apps/web, zero warnings)
+  ✓ Typecheck (apps/web)
+  ✓ Test (apps/web)
+  ✓ Build/typecheck (collab-server)
+  ✓ Test (collab-server)
+  ✓ Build (apps/web)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ db-test in 1m29s (ID 119543444230)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Setup Supabase CLI
+  ✓ Start local database
+  ✓ Run database tests (pgTAP)
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+verify: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+verify: .github#1
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, supabase/setup-cli@v1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+db-test: .github#2
+
+- "The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"
+db-test: .github#1
+
+failed to get run: Get "https://api.github.com/repos/joyworkon/Organize/actions/runs/39692982087?exclude_pull_requests=true": local error: tls: bad record MAC

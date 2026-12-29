@@ -1,0 +1,188 @@
+
+  Hocuspocus v4.6.0 running at:
+
+  > HTTP: http://0.0.0.0:1420
+  > WebSocket: ws://0.0.0.0:1420
+[collab] listening on ws://0.0.0.0:1420
+[auth] begin note:ee100000-0000-4000-8000-000000000001 tokenLen 30
+[auth] ok anonymous role: editor
+[auth] done, readOnly = false
+[reauth] scheduled note:ee100000-0000-4000-8000-000000000001 every 3000ms
+[seed] note:ee100000-0000-4000-8000-000000000001 grant
+[seed] note:ee100000-0000-4000-8000-000000000001 wait
+[seed] note:ee100000-0000-4000-8000-000000000001 wait
+[auth] begin note:ee100000-0000-4000-8000-000000000001 tokenLen 30
+[auth] ok anonymous role: editor
+[auth] done, readOnly = false
+[reauth] scheduled note:ee100000-0000-4000-8000-000000000001 every 3000ms
+[ydoc] persisted note:ee100000-0000-4000-8000-000000000001 bytes 420
+[auth] begin note:ee100000-0000-4000-8000-000000000001 tokenLen 30
+[auth] ok anonymous role: editor
+[auth] done, readOnly = false
+[reauth] scheduled note:ee100000-0000-4000-8000-000000000001 every 3000ms
+[auth] begin note:ee100000-0000-4000-8000-000000000001 tokenLen 30
+[auth] ok anonymous role: editor
+[auth] done, readOnly = false
+[reauth] scheduled note:ee100000-0000-4000-8000-000000000001 every 3000ms
+[auth] begin note:ee000000-0000-4000-8000-000000000003 tokenLen 806
+[auth] ok 6c3eb546-1c5d-4136-9982-d1af8a401a5d role: editor
+[auth] done, readOnly = false
+[reauth] scheduled note:ee000000-0000-4000-8000-000000000003 every 3000ms
+[seed] note:ee000000-0000-4000-8000-000000000003 grant
+[auth] begin note:ee000000-0000-4000-8000-000000000003 tokenLen 806
+[ydoc] persisted note:ee000000-0000-4000-8000-000000000003 bytes 260
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[reauth] scheduled note:ee000000-0000-4000-8000-000000000003 every 3000ms
+[seed] note:ee000000-0000-4000-8000-000000000003 deny
+[ydoc] persist failed: forbidden
+[reauth] role change note:ee000000-0000-4000-8000-000000000003 editor -> viewer
+[auth] begin note:ee000000-0000-4000-8000-000000000003 tokenLen 806
+[auth] ok 6c3eb546-1c5d-4136-9982-d1af8a401a5d role: viewer
+[auth] done, readOnly = true
+[reauth] scheduled note:ee000000-0000-4000-8000-000000000003 every 3000ms
+[seed] note:ee000000-0000-4000-8000-000000000003 grant
+[reauth] close note:ee000000-0000-4000-8000-000000000003 6c3eb546-1c5d-4136-9982-d1af8a401a5d
+[onTokenSync] unauthorized
+Error: unauthorized
+    at Object.onTokenSync (/home/runner/work/Organize/Organize/apps/collab-server/src/server.ts:352:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Object.onTokenSyncCallback (/home/runner/work/Organize/Organize/node_modules/.pnpm/@hocuspocus+server@4.6.0_y-protocols@1.0.7_yjs@13.6.32__yjs@13.6.32/node_modules/@hocuspocus/server/src/ClientConnection.ts:388:12)
+[auth] begin note:ee000000-0000-4000-8000-000000000003 tokenLen 806
+[onAuthenticate] forbidden
+[auth] begin note:ee000000-0000-4000-8000-000000000003 tokenLen 806
+[onAuthenticate] forbidden
+[auth] begin note:ee000000-0000-4000-8000-000000000003 tokenLen 806
+[onAuthenticate] forbidden
+[auth] begin note:ee100000-0000-4000-8000-000000000001 tokenLen 30
+[auth] ok anonymous role: editor
+[auth] done, readOnly = false
+[reauth] scheduled note:ee100000-0000-4000-8000-000000000001 every 3000ms
+[seed] note:ee100000-0000-4000-8000-000000000001 grant
+[seed] note:ee100000-0000-4000-8000-000000000001 wait
+[seed] note:ee100000-0000-4000-8000-000000000001 wait
+[ydoc] persist failed: forbidden
+[reauth] close note:ee100000-0000-4000-8000-000000000001 anonymous
+[onTokenSync] unauthorized
+Error: unauthorized
+    at Object.onTokenSync (/home/runner/work/Organize/Organize/apps/collab-server/src/server.ts:352:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Object.onTokenSyncCallback (/home/runner/work/Organize/Organize/node_modules/.pnpm/@hocuspocus+server@4.6.0_y-protocols@1.0.7_yjs@13.6.32__yjs@13.6.32/node_modules/@hocuspocus/server/src/ClientConnection.ts:388:12)
+[auth] begin note:ee100000-0000-4000-8000-000000000001 tokenLen 30
+[onAuthenticate] forbidden
+[auth] begin note:ee100000-0000-4000-8000-000000000001 tokenLen 30
+[onAuthenticate] forbidden
+[auth] begin note:ee100000-0000-4000-8000-000000000001 tokenLen 30
+[onAuthenticate] forbidden
+[auth] begin note:ee000000-0000-4000-8000-000000000001 tokenLen 806
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[reauth] scheduled note:ee000000-0000-4000-8000-000000000001 every 3000ms
+[seed] note:ee000000-0000-4000-8000-000000000001 grant
+[ydoc] persisted note:ee000000-0000-4000-8000-000000000001 bytes 260
+[auth] begin note:ee000000-0000-4000-8000-000000000001 tokenLen 806
+[auth] ok 6c3eb546-1c5d-4136-9982-d1af8a401a5d role: editor
+[auth] done, readOnly = false
+[reauth] scheduled note:ee000000-0000-4000-8000-000000000001 every 3000ms
+[seed] note:ee000000-0000-4000-8000-000000000001 deny
+[ydoc] persisted note:ee000000-0000-4000-8000-000000000001 bytes 372
+[auth] begin note:ee000000-0000-4000-8000-000000000001 tokenLen 806
+[auth] ok 6c3eb546-1c5d-4136-9982-d1af8a401a5d role: editor
+[auth] done, readOnly = false
+[reauth] scheduled note:ee000000-0000-4000-8000-000000000001 every 3000ms
+[ydoc] persisted note:ee000000-0000-4000-8000-000000000001 bytes 400
+[auth] begin note:ee000000-0000-4000-8000-000000000001 tokenLen 806
+[auth] ok 6c3eb546-1c5d-4136-9982-d1af8a401a5d role: editor
+[auth] done, readOnly = false
+[reauth] scheduled note:ee000000-0000-4000-8000-000000000001 every 3000ms
+[auth] begin note:ee300000-0000-4000-8000-000000000001 tokenLen 806
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[reauth] scheduled note:ee300000-0000-4000-8000-000000000001 every 3000ms
+[seed] note:ee300000-0000-4000-8000-000000000001 grant
+[ydoc] persisted note:ee300000-0000-4000-8000-000000000001 bytes 196
+[auth] begin note:ee300000-0000-4000-8000-000000000002 tokenLen 806
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[auth] begin note:ee200000-0000-4000-8000-000000000011 tokenLen 806
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[reauth] scheduled note:ee200000-0000-4000-8000-000000000011 every 3000ms
+[seed] note:ee200000-0000-4000-8000-000000000011 grant
+[ydoc] persisted note:ee200000-0000-4000-8000-000000000011 bytes 964
+[auth] begin note:ee200000-0000-4000-8000-000000000011 tokenLen 806
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[ydoc] replayed note:ee200000-0000-4000-8000-000000000011 bytes 976
+[reauth] scheduled note:ee200000-0000-4000-8000-000000000011 every 3000ms
+[auth] begin note:ee200000-0000-4000-8000-000000000012 tokenLen 806
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[reauth] scheduled note:ee200000-0000-4000-8000-000000000012 every 3000ms
+[seed] note:ee200000-0000-4000-8000-000000000012 grant
+[ydoc] persisted note:ee200000-0000-4000-8000-000000000012 bytes 932
+[ydoc] persisted note:ee200000-0000-4000-8000-000000000011 bytes 1000
+[ydoc] persisted note:ee200000-0000-4000-8000-000000000011 bytes 1080
+[ydoc] persisted note:ee200000-0000-4000-8000-000000000012 bytes 1016
+[auth] begin note:ee200000-0000-4000-8000-000000000011 tokenLen 806
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[ydoc] replayed note:ee200000-0000-4000-8000-000000000011 bytes 1094
+[reauth] scheduled note:ee200000-0000-4000-8000-000000000011 every 3000ms
+[auth] begin note:ee200000-0000-4000-8000-000000000012 tokenLen 806
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[ydoc] replayed note:ee200000-0000-4000-8000-000000000012 bytes 1029
+[reauth] scheduled note:ee200000-0000-4000-8000-000000000012 every 3000ms
+[ydoc] persisted note:ee200000-0000-4000-8000-000000000012 bytes 1068
+[ydoc] persisted note:ee200000-0000-4000-8000-000000000011 bytes 1132
+[ydoc] persisted note:ee200000-0000-4000-8000-000000000012 bytes 1108
+[auth] begin note:ee200000-0000-4000-8000-000000000012 tokenLen 806
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[ydoc] replayed note:ee200000-0000-4000-8000-000000000012 bytes 1122
+[reauth] scheduled note:ee200000-0000-4000-8000-000000000012 every 3000ms
+[ydoc] persisted note:ee200000-0000-4000-8000-000000000012 bytes 1164
+[auth] begin note:ee200000-0000-4000-8000-000000000012 tokenLen 806
+[auth] begin note:ee200000-0000-4000-8000-000000000012 tokenLen 806
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[ydoc] replayed note:ee200000-0000-4000-8000-000000000012 bytes 1179
+[reauth] scheduled note:ee200000-0000-4000-8000-000000000012 every 3000ms
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[reauth] scheduled note:ee200000-0000-4000-8000-000000000012 every 3000ms
+[auth] begin note:ee200000-0000-4000-8000-000000000012 tokenLen 806
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[reauth] scheduled note:ee200000-0000-4000-8000-000000000012 every 3000ms
+[auth] begin note:ee200000-0000-4000-8000-000000000012 tokenLen 806
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[reauth] scheduled note:ee200000-0000-4000-8000-000000000012 every 3000ms
+[auth] begin note:ee200000-0000-4000-8000-000000000011 tokenLen 806
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[ydoc] replayed note:ee200000-0000-4000-8000-000000000011 bytes 1146
+[reauth] scheduled note:ee200000-0000-4000-8000-000000000011 every 3000ms
+[ydoc] persisted note:ee200000-0000-4000-8000-000000000011 bytes 1228
+[auth] begin note:ee200000-0000-4000-8000-000000000011 tokenLen 806
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[reauth] scheduled note:ee200000-0000-4000-8000-000000000011 every 3000ms
+[auth] begin note:ee200000-0000-4000-8000-000000000012 tokenLen 806
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[reauth] scheduled note:ee200000-0000-4000-8000-000000000012 every 3000ms
+[seed] note:ee200000-0000-4000-8000-000000000012 grant
+[ydoc] persisted note:ee200000-0000-4000-8000-000000000012 bytes 1124
+[auth] begin note:ee200000-0000-4000-8000-000000000012 tokenLen 806
+[auth] ok cb32847f-d581-4e21-bf01-a25c2c92e79b role: owner
+[auth] done, readOnly = false
+[reauth] scheduled note:ee200000-0000-4000-8000-000000000012 every 3000ms
+[auth] begin note:ee200000-0000-4000-8000-000000000011 tokenLen 806
+[auth] ok 6c3eb546-1c5d-4136-9982-d1af8a401a5d role: editor
+[auth] done, readOnly = false
+[reauth] scheduled note:ee200000-0000-4000-8000-000000000011 every 3000ms
+[seed] note:ee200000-0000-4000-8000-000000000011 grant
+[ydoc] persisted note:ee200000-0000-4000-8000-000000000011 bytes 1120

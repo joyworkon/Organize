@@ -15,3 +15,13 @@
   - `corepack pnpm -C apps/web exec tsc --noEmit` → exit 0
   - `corepack pnpm -C apps/web lint` → ✔ No ESLint warnings or errors（exit 0）
   - `corepack pnpm -C apps/web exec vitest run` → exit 0，**2060 passed / 2 skipped**（273 文件，基线 2055，+5 符合 ≥4）；单跑新文件 5/5 通过。stderr 里 `Not implemented: window.focus` 为 jsdom 既有噪音（notifications-click.test.ts），非失败。未跑 e2e。
+- 步骤 5：提交 `b0fbd55`（只含 4 个文件：resource-share-dialog.tsx / collaborator-grants-load.ts / .test.ts / 本目录 PROGRESS.md；其它 docs/handoff 改动未暂存）→ `git push -u origin fix/share-collaborator-grants-load-honesty` → `gh pr create` → **PR #406** https://github.com/joyworkon/Organize/pull/406。等 CI 五项。
+- CI（run 39119916706）五项全绿：db-test 2m26s / verify 3m22s / sw-e2e 4m20s / e2e-test 7m36s / collab-e2e 9m58s。
+- `gh pr merge 406 --squash --delete-branch` → 远端已合并（mergedAt 2026-10-18T10:47:38Z）；本地 `--delete-branch` 的切换步骤因本文件有未提交改动而中止（gh 的局部失败，不影响合并）。手动收尾：`git stash push -- <本文件>` → `git checkout master && git pull origin master`（HEAD **`7c807b5`** = #406 squash）→ `git branch -D fix/share-collaborator-grants-load-honesty` → 远端分支 gh 未删成，`git push origin --delete fix/share-collaborator-grants-load-honesty` 已删 → `git fetch --prune` → `git stash pop`。`git branch -a` 无残枝。
+- **最终状态（2026-10-18 Asia/Taipei，ZCode）**：
+  - PR **#406** 已 squash 合并进 master，合并提交 **`7c807b5`**；本地 master 已同步到该提交；本地与远端特性分支均已删除。
+  - vitest **2060 passed / 2 skipped**（基线 2055，+5）；tsc / lint exit 0；CI 五项全绿。
+  - 完成定义逐条：✅ CollaboratorGrants 加载失败不再伪装成「这篇内容通过协作空间与你共享」——无旧快照显示 `role="alert"` 错误行 +「重试」，有旧快照保留列表 + 下方错误行；真空态仅在成功且零行时显示。✅ 新增纯函数 `lib/share/collaborator-grants-load.ts` + 5 单测。✅ 未改 InviteSection / WorkspaceGrantsSection / TransferOwnershipSection / 公开链接 / transfer RPC / invite API / e2e / globals.css；`workspaces` 名称查询丢 error 的降级保留。
+  - 本条及步骤 5 之后的记录仅保留在本地 PROGRESS.md（未提交），按 TASK.md 步骤 6 不再开文档 PR。
+  - 遗留 follow-up（本任务范围外，供规划方参考）：`workspaces` 名称查询（`resource-share-dialog.tsx` CollaboratorGrants 内 `.from("workspaces").select("id, name")`）仍丢 `error` 并回退显示名「协作空间」，属「有授权行但名字缺失」，可单独立项。
+  - 进程退出。

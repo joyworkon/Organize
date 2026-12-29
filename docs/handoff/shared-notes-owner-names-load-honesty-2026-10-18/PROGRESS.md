@@ -18,3 +18,6 @@
    - `corepack pnpm -C apps/web exec tsc --noEmit` → exit 0
    - `corepack pnpm -C apps/web lint` → exit 0（No ESLint warnings or errors）
    - `corepack pnpm -C apps/web exec vitest run` → exit 0，**2213 passed / 2 skipped**（基线 2207，+6 = 新增单测数）
+5. **提交与 PR**：commit `88b9e43`（仅 5 个目标文件：helper + 单测 + hook + page + 本 PROGRESS.md），push 成功，PR **#432** 已创建。CI 监控中。
+6. **CI 与合并**（2026-10-19）：CI 五项全绿——verify pass 2m10s / db-test pass 2m37s / e2e-test pass 7m46s / sw-e2e pass 4m19s / collab-e2e pass 10m47s。`gh pr merge 432 --squash --delete-branch`：远端已 squash 合并并删除分支；本地切换时被本 PROGRESS.md 未提交改动卡住，按预案 stash → checkout master → pull → 删本地分支 → stash pop。
+7. **最终状态**：master HEAD = `090c36ebb618bddc44998951f15d04873fa5f8f0`（"fix: keep shared-note owner names on profile load failure (#432)"），本地 master 已同步，特性分支本地/远程均已删除。本 PROGRESS.md 保持未提交（不再开文档 PR）。任务完成，进程退出。

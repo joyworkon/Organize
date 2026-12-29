@@ -1,0 +1,308 @@
+e2e-test	Run Playwright smoke	﻿2026-10-21T05:00:36.6856730Z ##[group]Run npx playwright test
+e2e-test	Run Playwright smoke	2026-10-21T05:00:36.6857104Z ^[[36;1mnpx playwright test^[[0m
+e2e-test	Run Playwright smoke	2026-10-21T05:00:36.6887457Z shell: /usr/bin/bash -e {0}
+e2e-test	Run Playwright smoke	2026-10-21T05:00:36.6887778Z env:
+e2e-test	Run Playwright smoke	2026-10-21T05:00:36.6888147Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+e2e-test	Run Playwright smoke	2026-10-21T05:00:36.6888483Z   CI: true
+e2e-test	Run Playwright smoke	2026-10-21T05:00:36.6888715Z ##[endgroup]
+e2e-test	Run Playwright smoke	2026-10-21T05:00:38.0510556Z [WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+e2e-test	Run Playwright smoke	2026-10-21T05:00:38.0511113Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:00:38.0512243Z [WebServer] [env] WARN SUPABASE_SERVICE_ROLE_KEY: 缺少 service role key：账号删除与提醒 Cron 将不可用
+e2e-test	Run Playwright smoke	2026-10-21T05:00:38.0513078Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:00:38.0517737Z [WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+e2e-test	Run Playwright smoke	2026-10-21T05:00:38.1179591Z [WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+e2e-test	Run Playwright smoke	2026-10-21T05:00:38.1180071Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:00:38.1180095Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:00:38.1181413Z [WebServer] [env] WARN SUPABASE_SERVICE_ROLE_KEY: 缺少 service role key：账号删除与提醒 Cron 将不可用
+e2e-test	Run Playwright smoke	2026-10-21T05:00:38.1182342Z [WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+e2e-test	Run Playwright smoke	2026-10-21T05:00:39.1667878Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:00:39.1681907Z Running 187 tests using 1 worker
+e2e-test	Run Playwright smoke	2026-10-21T05:00:39.1682626Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:00:39.1966766Z [WebServer] (node:3142) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+e2e-test	Run Playwright smoke	2026-10-21T05:00:39.1967415Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:00:39.1967839Z [WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+e2e-test	Run Playwright smoke	2026-10-21T05:00:39.4523864Z [1/187] [chromium] › e2e/a11y-button-names.spec.ts:51:5 › C02 读屏名称回归：核心页面全部按钮有可访问名称
+e2e-test	Run Playwright smoke	2026-10-21T05:00:57.3057054Z [2/187] [chromium] › e2e/a11y-button-names.spec.ts:79:5 › C02 标题层级回归：页面有 h1 且标题不跳级
+e2e-test	Run Playwright smoke	2026-10-21T05:01:16.9590004Z [3/187] [chromium] › e2e/a11y-button-names.spec.ts:116:5 › C02 对比度与嵌套交互回归：核心页面与笔记编辑页无违规
+e2e-test	Run Playwright smoke	2026-10-21T05:01:33.3522816Z [4/187] [chromium] › e2e/calendar-complete-toggle.spec.ts:28:5 › 月视图就地勾选完成：不打开详情，toast 撤销可用
+e2e-test	Run Playwright smoke	2026-10-21T05:01:34.3958655Z [5/187] [chromium] › e2e/calendar-complete-toggle.spec.ts:49:5 › 显示选项：四项生效且刷新后保持
+e2e-test	Run Playwright smoke	2026-10-21T05:01:36.2587185Z [6/187] [chromium] › e2e/calendar-complete-toggle.spec.ts:83:5 › mobile 390：议程方框可点，显示菜单触控目标达标
+e2e-test	Run Playwright smoke	2026-10-21T05:01:37.1996320Z [7/187] [chromium] › e2e/calendar-quick-create.spec.ts:17:7 › desktop month edge, focus and schedule editing light
+e2e-test	Run Playwright smoke	2026-10-21T05:01:38.3334856Z [8/187] [chromium] › e2e/calendar-quick-create.spec.ts:43:7 › mobile bottom panel and nested date popover light
+e2e-test	Run Playwright smoke	2026-10-21T05:01:39.3286634Z [9/187] [chromium] › e2e/calendar-quick-create.spec.ts:17:7 › desktop month edge, focus and schedule editing dark
+e2e-test	Run Playwright smoke	2026-10-21T05:01:40.5633450Z [10/187] [chromium] › e2e/calendar-quick-create.spec.ts:43:7 › mobile bottom panel and nested date popover dark
+e2e-test	Run Playwright smoke	2026-10-21T05:01:41.6016957Z [11/187] [chromium] › e2e/calendar-quick-create.spec.ts:65:5 › day and week drag a range, type title, Enter creates precisely there
+e2e-test	Run Playwright smoke	2026-10-21T05:01:42.9755928Z [12/187] [chromium] › e2e/calendar-quick-create.spec.ts:93:5 › N, more options and countdown keep their creation paths
+e2e-test	Run Playwright smoke	2026-10-21T05:01:44.1868802Z [13/187] [chromium] › e2e/calendar-quick-create.spec.ts:112:5 › crowded month +N transfers to anchored creation without losing title focus
+e2e-test	Run Playwright smoke	2026-10-21T05:01:45.4721086Z [14/187] [chromium] › e2e/calendar-quick-create.spec.ts:131:5 › 15-minute selection keeps the live title visible without enlarging its range
+e2e-test	Run Playwright smoke	2026-10-21T05:01:46.2883997Z [15/187] [chromium] › e2e/canvas-connectors.spec.ts:39:7 › 连接、样式、标签、保存与历史 390
+e2e-test	Run Playwright smoke	2026-10-21T05:01:49.2171428Z [16/187] [chromium] › e2e/canvas-connectors.spec.ts:113:7 › 键盘连接与标签编辑、只读预览 390
+e2e-test	Run Playwright smoke	2026-10-21T05:01:50.9090208Z [17/187] [chromium] › e2e/canvas-connectors.spec.ts:39:7 › 连接、样式、标签、保存与历史 1440
+e2e-test	Run Playwright smoke	2026-10-21T05:01:54.0609607Z [18/187] [chromium] › e2e/canvas-connectors.spec.ts:113:7 › 键盘连接与标签编辑、只读预览 1440
+e2e-test	Run Playwright smoke	2026-10-21T05:01:55.9003013Z [19/187] [chromium] › e2e/canvas-connectors.spec.ts:138:5 › 拖线取消、实时跟随、级联删除、组复制粘贴与预览
+e2e-test	Run Playwright smoke	2026-10-21T05:01:58.2443708Z [20/187] [chromium] › e2e/canvas-editing.spec.ts:15:5 › 增列保留区块归属和模块边框，预览等于实际插入位置
+e2e-test	Run Playwright smoke	2026-10-21T05:01:59.8261632Z [21/187] [chromium] › e2e/canvas-editing.spec.ts:50:5 › 加号支持键盘激活，一次操作只新增一列/一块/一行
+e2e-test	Run Playwright smoke	2026-10-21T05:02:01.1719445Z [22/187] [chromium] › e2e/canvas-editing.spec.ts:74:5 › 区块入口不遮挡模块底部加号，鼠标可在当前列连续加块
+e2e-test	Run Playwright smoke	2026-10-21T05:02:02.5120759Z [23/187] [chromium] › e2e/canvas-editing.spec.ts:94:5 › 只有一个区块也能添加独立区块，预览和新增外框一致
+e2e-test	Run Playwright smoke	2026-10-21T05:02:03.6941195Z [24/187] [chromium] › e2e/canvas-editing.spec.ts:114:5 › 新建和适合全部避开面板，缩放控件可点击
+e2e-test	Run Playwright smoke	2026-10-21T05:02:04.8746010Z [25/187] [chromium] › e2e/canvas-editing.spec.ts:130:5 › 列表长行和尾部空项按实际内容宽测高，输入与展示不裁切
+e2e-test	Run Playwright smoke	2026-10-21T05:02:06.0567008Z [26/187] [chromium] › e2e/canvas-editing.spec.ts:151:5 › 区块内边距只生效一次，区块名称不覆盖第一行内容
+e2e-test	Run Playwright smoke	2026-10-21T05:02:07.6241397Z [27/187] [chromium] › e2e/canvas-editing.spec.ts:168:5 › 保存在途时继续输入：串行补发最新 revision，状态与持久内容一致
+e2e-test	Run Playwright smoke	2026-10-21T05:02:10.3973083Z [28/187] [chromium] › e2e/canvas-editing.spec.ts:195:5 › 智能图文比例只在编辑结束重算，手动列宽不被覆盖
+e2e-test	Run Playwright smoke	2026-10-21T05:02:12.1462250Z [29/187] [chromium] › e2e/canvas-editing.spec.ts:228:7 › 多行多列在 50% 缩放下保持区块坐标及输入内容归属
+e2e-test	Run Playwright smoke	2026-10-21T05:02:14.4943437Z [30/187] [chromium] › e2e/canvas-editing.spec.ts:228:7 › 多行多列在 100% 缩放下保持区块坐标及输入内容归属
+e2e-test	Run Playwright smoke	2026-10-21T05:02:17.1598834Z [31/187] [chromium] › e2e/canvas-editing.spec.ts:228:7 › 多行多列在 200% 缩放下保持区块坐标及输入内容归属
+e2e-test	Run Playwright smoke	2026-10-21T05:02:19.5564020Z [32/187] [chromium] › e2e/canvas-editing.spec.ts:271:5 › 页面→区块→行只应用一次偏移，多区块内容不越界
+e2e-test	Run Playwright smoke	2026-10-21T05:02:20.7086966Z [33/187] [chromium] › e2e/canvas-editing.spec.ts:300:5 › 输入态与展示态字号、行高、颜色、对齐及换行位置一致
+e2e-test	Run Playwright smoke	2026-10-21T05:02:22.0147827Z [34/187] [chromium] › e2e/canvas-editing.spec.ts:318:5 › Shift+Enter 末尾空行有足够输入高度，退出后容器不跳动
+e2e-test	Run Playwright smoke	2026-10-21T05:02:23.1738257Z [35/187] [chromium] › e2e/canvas-editing.spec.ts:340:5 › 自由文本多行输入保持全宽、完整高度及展示样式
+e2e-test	Run Playwright smoke	2026-10-21T05:02:24.3598618Z [36/187] [chromium] › e2e/canvas-editing.spec.ts:361:5 › Esc 退出文本编辑，Enter 新块后撤销重做恢复选中和输入焦点
+e2e-test	Run Playwright smoke	2026-10-21T05:02:25.5403524Z [37/187] [chromium] › e2e/canvas-free-resize.spec.ts:30:5 › 自由文本左右锚点、测量底边、修饰键、尺寸和撤销
+e2e-test	Run Playwright smoke	2026-10-21T05:02:27.2729050Z [38/187] [chromium] › e2e/canvas-free-resize.spec.ts:78:5 › 多选缩放保持比例和选择，一步撤销/重做；屏幕命中区恒定
+e2e-test	Run Playwright smoke	2026-10-21T05:02:28.9939764Z [39/187] [chromium] › e2e/canvas-insert.spec.ts:90:7 › 构思画布 B2：统一插入 › 落地页骨架：头部加标题+正文+图片，全部属于头部容器（DOM 归属）
+e2e-test	Run Playwright smoke	2026-10-21T05:02:31.2779029Z [40/187] [chromium] › e2e/canvas-insert.spec.ts:108:7 › 构思画布 B2：统一插入 › 目标提示随解析规则更新：空白→新页面，选中块→区块名
+e2e-test	Run Playwright smoke	2026-10-21T05:02:33.2733056Z [41/187] [chromium] › e2e/canvas-insert.spec.ts:116:7 › 构思画布 B2：统一插入 › 图片三入口：按钮选择/拖入/粘贴都落在目标列
+e2e-test	Run Playwright smoke	2026-10-21T05:02:35.9342699Z [42/187] [chromium] › e2e/canvas-insert.spec.ts:159:7 › 构思画布 B2：统一插入 › 区块间隙加号：在两个区块之间插入新区块
+e2e-test	Run Playwright smoke	2026-10-21T05:02:38.0560618Z [43/187] [chromium] › e2e/canvas-insert.spec.ts:168:7 › 构思画布 B2：统一插入 › 平移远离原点后经添加面板新建，新内容进入可视区
+e2e-test	Run Playwright smoke	2026-10-21T05:02:40.3496775Z [44/187] [chromium] › e2e/canvas-insert.spec.ts:199:7 › 构思画布 B2：统一插入 › 新块类型：分隔线/列表渲染与行为
+e2e-test	Run Playwright smoke	2026-10-21T05:02:42.5520240Z [45/187] [chromium] › e2e/canvas-insert.spec.ts:215:7 › 构思画布 B2：统一插入 › 行动按钮：编辑态点击=选中，预览态才是链接
+e2e-test	Run Playwright smoke	2026-10-21T05:02:44.9545019Z [46/187] [chromium] › e2e/canvas-insert.spec.ts:245:7 › 构思画布 B2：加号与悬停预览（多缩放） › 50%/100%/200% 缩放下加号与预览位置一致
+e2e-test	Run Playwright smoke	2026-10-21T05:02:49.2852502Z [47/187] [chromium] › e2e/canvas-insert.spec.ts:299:7 › 构思画布 B2：图片在途行为（mock 延时） › 上传中切换选区：图片仍落在快照目标列
+e2e-test	Run Playwright smoke	2026-10-21T05:02:52.3624161Z [48/187] [chromium] › e2e/canvas-insert.spec.ts:326:7 › 构思画布 B2：图片在途行为（mock 延时） › 上传中删除占位：转「待重新放置」自由图片并提示，绝不插回
+e2e-test	Run Playwright smoke	2026-10-21T05:02:55.3025103Z [49/187] [chromium] › e2e/canvas-insert.spec.ts:348:7 › 构思画布 B2：图片在途行为（mock 延时） › 上传中撤销占位插入：迟到的完成不插回，转自由图片
+e2e-test	Run Playwright smoke	2026-10-21T05:02:58.2115371Z [50/187] [chromium] › e2e/canvas-insert.spec.ts:367:7 › 构思画布 B2：图片在途行为（mock 延时） › 替换图片：保留块位置与设置；ratio 锁高后 fit 控件出现
+e2e-test	Run Playwright smoke	2026-10-21T05:03:01.1423500Z [51/187] [chromium] › e2e/canvas-insert.spec.ts:403:7 › 构思画布：链接 / 视频嵌入（mock /api/oembed） › 粘贴单行 https URL 生成链接卡片；⌘Z 撤销移除
+e2e-test	Run Playwright smoke	2026-10-21T05:03:03.2317340Z [52/187] [chromium] › e2e/canvas-insert.spec.ts:417:7 › 构思画布：链接 / 视频嵌入（mock /api/oembed） › 粘贴 Bilibili 视频链接生成可播嵌入，sandbox 无 allow-same-origin
+e2e-test	Run Playwright smoke	2026-10-21T05:03:05.3332635Z [53/187] [chromium] › e2e/canvas-insert.spec.ts:430:7 › 构思画布：链接 / 视频嵌入（mock /api/oembed） › 添加面板「链接 / 视频」：输入 URL 插入链接卡片，可改标题快照
+e2e-test	Run Playwright smoke	2026-10-21T05:03:08.0730465Z [54/187] [chromium] › e2e/canvas-interactions.spec.ts:29:37 › 列宽拖动使用当前几何及 50% 缩放，等分和撤销生效
+e2e-test	Run Playwright smoke	2026-10-21T05:03:10.2956564Z [55/187] [chromium] › e2e/canvas-interactions.spec.ts:29:37 › 列宽拖动使用当前几何及 100% 缩放，等分和撤销生效
+e2e-test	Run Playwright smoke	2026-10-21T05:03:12.4859092Z [56/187] [chromium] › e2e/canvas-interactions.spec.ts:29:37 › 列宽拖动使用当前几何及 200% 缩放，等分和撤销生效
+e2e-test	Run Playwright smoke	2026-10-21T05:03:14.2316023Z [57/187] [chromium] › e2e/canvas-interactions.spec.ts:51:5 › 框选多个模块、整组跨列移动、删除与撤销
+e2e-test	Run Playwright smoke	2026-10-21T05:03:16.2495043Z [58/187] [chromium] › e2e/canvas-interactions.spec.ts:79:5 › 模块跨区块移动保留文字，拖到空白后可以直接拖动自由内容
+e2e-test	Run Playwright smoke	2026-10-21T05:03:18.4793508Z [59/187] [chromium] › e2e/canvas-interactions.spec.ts:103:5 › 横向滚轮和超过100%的双指缩放取消浏览器默认动作
+e2e-test	Run Playwright smoke	2026-10-21T05:03:20.0955696Z [60/187] [chromium] › e2e/canvas-interactions.spec.ts:142:5 › 内容框四周留有16px内边距和浅色背景，显式内边距仍可修改
+e2e-test	Run Playwright smoke	2026-10-21T05:03:21.2404502Z [61/187] [chromium] › e2e/canvas-interactions.spec.ts:156:5 › 所在行的比例预设、列宽滑杆、行距及三种对齐都改变实际排版
+e2e-test	Run Playwright smoke	2026-10-21T05:03:22.9439856Z [62/187] [chromium] › e2e/canvas-interactions.spec.ts:181:5 › 模块复制、上下移、禁用边界、删除和保存都接通
+e2e-test	Run Playwright smoke	2026-10-21T05:03:25.6762665Z [63/187] [chromium] › e2e/canvas-interactions.spec.ts:205:5 › 新建页面的移动手柄可见，页面拖动、改宽、删除与撤销生效
+e2e-test	Run Playwright smoke	2026-10-21T05:03:28.0841820Z [64/187] [chromium] › e2e/canvas-interactions.spec.ts:233:5 › 上传中的图片移成自由内容后原位完成，撤销移动不会回到无响应的上传占位
+e2e-test	Run Playwright smoke	2026-10-21T05:03:31.8964466Z [65/187] [chromium] › e2e/canvas-list.spec.ts:28:7 › canvas list 390: 内容预览、搜索、菜单、撤销与键盘
+e2e-test	Run Playwright smoke	2026-10-21T05:03:34.7072298Z [66/187] [chromium] › e2e/canvas-list.spec.ts:28:7 › canvas list 1440: 内容预览、搜索、菜单、撤销与键盘
+e2e-test	Run Playwright smoke	2026-10-21T05:03:37.8710612Z [67/187] [chromium] › e2e/canvas-material.spec.ts:28:5 › 资料库「添加到画布」→ 新建画布 → 快照卡片可见（标题 + 来源行）
+e2e-test	Run Playwright smoke	2026-10-21T05:03:40.7683066Z [68/187] [chromium] › e2e/canvas-material.spec.ts:62:5 › 快照独立性：画布改卡片标题，原速记不变（验收 22）
+e2e-test	Run Playwright smoke	2026-10-21T05:03:44.1050699Z [69/187] [chromium] › e2e/canvas-material.spec.ts:87:5 › 画布「资料」面板：搜索 → 引用卡片 / 插入摘录（带来源引用）
+e2e-test	Run Playwright smoke	2026-10-21T05:03:47.5105012Z [70/187] [chromium] › e2e/canvas-material.spec.ts:123:5 › 添加目标可搜索、记住第二页区块、提示重复，手机宽度不溢出
+e2e-test	Run Playwright smoke	2026-10-21T05:04:00.0525932Z [71/187] [chromium] › e2e/canvas-shortcuts.spec.ts:19:5 › 全选复制一次撤销，文字输入与 IME 不触发画布复制
+e2e-test	Run Playwright smoke	2026-10-21T05:04:01.3328029Z [72/187] [chromium] › e2e/canvas-shortcuts.spec.ts:47:5 › 键盘与按钮围绕可视中心缩放，适合全部共用行为
+e2e-test	Run Playwright smoke	2026-10-21T05:04:02.7249783Z [73/187] [chromium] › e2e/canvas-shortcuts.spec.ts:82:5 › 速查独立打开、弹层让位，预览只保留选择与视图快捷键
+e2e-test	Run Playwright smoke	2026-10-21T05:04:04.7027945Z [74/187] [chromium] › e2e/canvas-shortcuts.spec.ts:114:5 › 页面大纲复制与改名、双击 fit，适合选区按钮与 Shift+2 一致
+e2e-test	Run Playwright smoke	2026-10-21T05:04:07.3253885Z [75/187] [chromium] › e2e/canvas.spec.ts:67:7 › 构思画布 › 新建后进入编辑器，保存状态如实标注演示模式
+e2e-test	Run Playwright smoke	2026-10-21T05:04:09.3381734Z [76/187] [chromium] › e2e/canvas.spec.ts:72:7 › 构思画布 › 双击建版面（100%）：出现在点击世界坐标，标题可输入（A01）
+e2e-test	Run Playwright smoke	2026-10-21T05:04:11.4377257Z [77/187] [chromium] › e2e/canvas.spec.ts:88:7 › 构思画布 › 标题输入 → Enter 通栏 → 左右加号 → 局部加号（A02–A04 布局边界）
+e2e-test	Run Playwright smoke	2026-10-21T05:04:14.9821949Z [78/187] (retries) [chromium] › e2e/canvas.spec.ts:88:7 › 构思画布 › 标题输入 → Enter 通栏 → 左右加号 → 局部加号（A02–A04 布局边界） (retry #1)
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0117768Z   1) [chromium] › e2e/canvas.spec.ts:88:7 › 构思画布 › 标题输入 → Enter 通栏 → 左右加号 → 局部加号（A02–A04 布局边界） ─────
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0118359Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0125575Z     Error: expect(received).toBe(expected) // Object.is equality
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0126139Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0126287Z     Expected: 560
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0126611Z     Received: 542.5
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0126888Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0127285Z       117 |     // 两列：列宽之和 + 间距 = 标题内容宽；标题宽度不变（A02）
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0127659Z       118 |     const titleAfter = await blockRect(page, 0);
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0128241Z     > 119 |     expect(titleAfter.width).toBe(titleBefore.width);
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0128649Z           |                              ^
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0129016Z       120 |     const count = countBefore + 1;
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0129550Z       121 |     const colA = await blockRect(page, count - 2);
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0130033Z       122 |     const colB = await blockRect(page, count - 1);
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0130589Z         at /home/runner/work/Organize/Organize/apps/web/e2e/canvas.spec.ts:119:30
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0130987Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0133818Z     Error Context: test-results/canvas-构思画布-标题输入-→-Enter-通栏-→-左右加号-→-局部加号（A02–A04-布局边界）-chromium/error-context.md
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0134236Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0134729Z     attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0135390Z     test-results/canvas-构思画布-标题输入-→-Enter-通栏-→-左右加号-→-局部加号（A02–A04-布局边界）-chromium/trace.zip
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0135781Z     Usage:
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0135917Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0136315Z         npx playwright show-trace test-results/canvas-构思画布-标题输入-→-Enter-通栏-→-左右加号-→-局部加号（A02–A04-布局边界）-chromium/trace.zip
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0136624Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0136917Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0137180Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0137466Z     Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0137755Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0137941Z     Error: expect(received).toBe(expected) // Object.is equality
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0138218Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0138305Z     Expected: 560
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0138571Z     Received: 542.5
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0138847Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0139103Z       117 |     // 两列：列宽之和 + 间距 = 标题内容宽；标题宽度不变（A02）
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0139459Z       118 |     const titleAfter = await blockRect(page, 0);
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0139864Z     > 119 |     expect(titleAfter.width).toBe(titleBefore.width);
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0140201Z           |                              ^
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0140532Z       120 |     const count = countBefore + 1;
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0140917Z       121 |     const colA = await blockRect(page, count - 2);
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0141291Z       122 |     const colB = await blockRect(page, count - 1);
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0141707Z         at /home/runner/work/Organize/Organize/apps/web/e2e/canvas.spec.ts:119:30
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0141982Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0142380Z     Error Context: test-results/canvas-构思画布-标题输入-→-Enter-通栏-→-左右加号-→-局部加号（A02–A04-布局边界）-chromium-retry1/error-context.md
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0142727Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0143002Z     attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0143653Z     test-results/canvas-构思画布-标题输入-→-Enter-通栏-→-左右加号-→-局部加号（A02–A04-布局边界）-chromium-retry1/trace.zip
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0144024Z     Usage:
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0144160Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0144693Z         npx playwright show-trace test-results/canvas-构思画布-标题输入-→-Enter-通栏-→-左右加号-→-局部加号（A02–A04-布局边界）-chromium-retry1/trace.zip
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0145075Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0145376Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0145603Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.0145608Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:04:18.3196502Z [79/187] [chromium] › e2e/canvas.spec.ts:140:7 › 构思画布 › 缩放到约 200% 后双击：新版面落在点击的世界坐标（A01）
+e2e-test	Run Playwright smoke	2026-10-21T05:04:20.7723401Z [80/187] [chromium] › e2e/canvas.spec.ts:160:7 › 构思画布 › 撤销（⌘Z）：连续结构编辑后原子回退（A09）
+e2e-test	Run Playwright smoke	2026-10-21T05:04:23.3480749Z [81/187] [chromium] › e2e/canvas.spec.ts:177:7 › 构思画布 › 工具条新建入口：空白页面与宣传落地页骨架（B1）
+e2e-test	Run Playwright smoke	2026-10-21T05:04:25.6068343Z [82/187] [chromium] › e2e/canvas.spec.ts:199:7 › 构思画布 › 结构面板：页面→区块树操作（B1，B2 起收进添加面板折叠区）
+e2e-test	Run Playwright smoke	2026-10-21T05:04:27.9960387Z [83/187] [chromium] › e2e/canvas.spec.ts:227:7 › 构思画布 › mock 保存与草稿恢复：远端缺失时本机草稿可另存为新画布（A15 可自动化部分）
+e2e-test	Run Playwright smoke	2026-10-21T05:04:29.9705749Z [84/187] [chromium] › e2e/canvas.spec.ts:300:7 › 构思画布 › 删除文档进垃圾箱，可在垃圾箱恢复（A13 可自动化部分，SPA 导航保持内存库）
+e2e-test	Run Playwright smoke	2026-10-21T05:04:33.0190053Z [85/187] [chromium] › e2e/dashboard-switcher.spec.ts:2:43 › 工作台三个视图切换后按钮位置固定 (390px)
+e2e-test	Run Playwright smoke	2026-10-21T05:04:33.8308985Z [86/187] [chromium] › e2e/dashboard-switcher.spec.ts:2:43 › 工作台三个视图切换后按钮位置固定 (768px)
+e2e-test	Run Playwright smoke	2026-10-21T05:04:34.6611541Z [87/187] [chromium] › e2e/dashboard-switcher.spec.ts:2:43 › 工作台三个视图切换后按钮位置固定 (1440px)
+e2e-test	Run Playwright smoke	2026-10-21T05:04:35.4820327Z [88/187] [chromium] › e2e/dashboard-workflows.spec.ts:9:5 › 未提交的快速记录在切换视图、刷新数据和重开后保留
+e2e-test	Run Playwright smoke	2026-10-21T05:04:36.7293020Z [89/187] [chromium] › e2e/dashboard-workflows.spec.ts:25:5 › 新建无日期待办后可从工作台打开具体任务
+e2e-test	Run Playwright smoke	2026-10-21T05:04:37.9279734Z [90/187] [chromium] › e2e/dashboard-workflows.spec.ts:37:5 › 全部待办入口保持全部范围，继续阅读包含在读文章
+e2e-test	Run Playwright smoke	2026-10-21T05:04:38.6683184Z [91/187] [chromium] › e2e/dashboard-workflows.spec.ts:47:5 › 手机回顾日期控件不挤压标题，历史空日期不混入今天的数据
+e2e-test	Run Playwright smoke	2026-10-21T05:04:39.4218119Z [92/187] [chromium] › e2e/dashboard-workflows.spec.ts:62:5 › 回顾日期输入遵循手机触控和桌面密度，最窄屏幕不溢出
+e2e-test	Run Playwright smoke	2026-10-21T05:04:40.3172464Z [93/187] [chromium] › e2e/dashboard-workflows.spec.ts:87:5 › 回顾中的已完成任务可以直接打开对应详情
+e2e-test	Run Playwright smoke	2026-10-21T05:04:41.1340559Z [94/187] [chromium] › e2e/dashboard-workflows.spec.ts:97:5 › 今天的任务支持键盘打开，手机完成按钮有独立触控范围
+e2e-test	Run Playwright smoke	2026-10-21T05:04:42.4019542Z [95/187] [chromium] › e2e/highlight-deep-link.spec.ts:22:5 › 任务关联阅读深链 ?hl= 定位到来源高亮
+e2e-test	Run Playwright smoke	2026-10-21T05:04:47.8206423Z [96/187] [chromium] › e2e/library-collections.spec.ts:38:5 › 新建集合 → 网页与速记加入 → 详情三源可见 → 深链与 URL 同步
+e2e-test	Run Playwright smoke	2026-10-21T05:04:50.7310210Z [97/187] [chromium] › e2e/library-collections.spec.ts:66:5 › 集合详情：移出、重命名、删除集合（来源保留）
+e2e-test	Run Playwright smoke	2026-10-21T05:04:54.6164935Z [98/187] [chromium] › e2e/library-collections.spec.ts:98:5 › 同批导入文件「本批加入集合」→ 文件来源在集合内可下载原件
+e2e-test	Run Playwright smoke	2026-10-21T05:04:56.6934827Z [99/187] [chromium] › e2e/library-collections.spec.ts:123:5 › 生成整理稿：勾选来源 → 预览确认；mock 下 AI 明确报错且来源不受影响
+e2e-test	Run Playwright smoke	2026-10-21T05:04:59.5098027Z [100/187] [chromium] › e2e/library-import.spec.ts:19:5 › 导入 Markdown：真解析建条目，文件行与统一视图可见
+e2e-test	Run Playwright smoke	2026-10-21T05:05:01.9123213Z [101/187] [chromium] › e2e/library-import.spec.ts:38:5 › 导入 PDF：mock 诚实失败，原因可见，可重试
+e2e-test	Run Playwright smoke	2026-10-21T05:05:03.5310701Z [102/187] [chromium] › e2e/library-import.spec.ts:57:5 › 一批两个同名文件（内容不同）：两行独立、各回各的 retryKey、不错配
+e2e-test	Run Playwright smoke	2026-10-21T05:05:05.1105950Z [103/187] [chromium] › e2e/library-unified.spec.ts:20:5 › 统一输入框：单链接 → 稍后读条目，全部视图可见
+e2e-test	Run Playwright smoke	2026-10-21T05:05:06.9916637Z [104/187] [chromium] › e2e/library-unified.spec.ts:28:5 › 统一输入框：多链接逐条保存，逐项可见
+e2e-test	Run Playwright smoke	2026-10-21T05:05:08.8537767Z [105/187] [chromium] › e2e/library-unified.spec.ts:38:5 › 统一输入框：文字夹带链接 → 完整文字存速记，toast 可另存其中链接
+e2e-test	Run Playwright smoke	2026-10-21T05:05:11.1814887Z [106/187] [chromium] › e2e/library-unified.spec.ts:51:5 › 统一输入框：>5000 字长文 → 物料条目（不截断）
+e2e-test	Run Playwright smoke	2026-10-21T05:05:13.0788427Z [107/187] [chromium] › e2e/library-unified.spec.ts:60:5 › /memos?compose=1 重定向保留 view=memos 并聚焦统一输入框
+e2e-test	Run Playwright smoke	2026-10-21T05:05:14.6359814Z [108/187] [chromium] › e2e/library-unified.spec.ts:66:5 › /memos?memo=<id> 深链到速记视图并高亮目标速记
+e2e-test	Run Playwright smoke	2026-10-21T05:05:16.1749235Z [109/187] [chromium] › e2e/library-unified.spec.ts:78:5 › 侧栏：资料库入口保留标签分组，行内「+」聚焦统一输入框，速记一级项移除
+e2e-test	Run Playwright smoke	2026-10-21T05:05:17.7257051Z [110/187] [chromium] › e2e/library-unified.spec.ts:88:5 › 全部视图：两页游标翻页无重复无遗漏（主列表只含阅读物）
+e2e-test	Run Playwright smoke	2026-10-21T05:05:19.8306543Z [111/187] [chromium] › e2e/library-unified.spec.ts:117:5 › 全部视图：速记不混入主列表，收在「最近速记」条并可跳转
+e2e-test	Run Playwright smoke	2026-10-21T05:05:21.4285839Z [112/187] [chromium] › e2e/library-unified.spec.ts:128:5 › 旧文章详情链接可达：稍后读视图卡片进入 /library/[id]
+e2e-test	Run Playwright smoke	2026-10-21T05:05:23.1055607Z [113/187] [chromium] › e2e/note-backlinks.spec.ts:41:7 › B03 反链读路径（v2 切读） › 打开被引用笔记，反链面板列出来源标题
+e2e-test	Run Playwright smoke	2026-10-21T05:05:23.1093082Z [114/187] [chromium] › e2e/note-edit-state.spec.ts:54:5 › offline create survives reload, recovers the newer draft and saves on reconnect
+e2e-test	Run Playwright smoke	2026-10-21T05:05:24.8091138Z [115/187] [chromium] › e2e/note-edit-state.spec.ts:83:5 › another account's pending create is neither shown nor removed
+e2e-test	Run Playwright smoke	2026-10-21T05:05:25.6061487Z [116/187] [chromium] › e2e/note-edit-state.spec.ts:97:7 › offline edits show pending status and fit the 320px viewport
+e2e-test	Run Playwright smoke	2026-10-21T05:05:26.4288042Z [117/187] [chromium] › e2e/note-edit-state.spec.ts:97:7 › offline edits show pending status and fit the 390px viewport
+e2e-test	Run Playwright smoke	2026-10-21T05:05:27.2187144Z [118/187] [chromium] › e2e/note-edit-state.spec.ts:97:7 › offline edits show pending status and fit the 1440px viewport
+e2e-test	Run Playwright smoke	2026-10-21T05:05:28.3947759Z [119/187] [chromium] › e2e/note-edit-state.spec.ts:117:5 › IME confirmation keeps the title intact and preserves the mounted editor and block IDs
+e2e-test	Run Playwright smoke	2026-10-21T05:05:30.6130394Z [120/187] [chromium] › e2e/note-first-keystroke.spec.ts:8:5 › new note: first keystroke after clicking the body never lands in the title
+e2e-test	Run Playwright smoke	2026-10-21T05:05:32.0200549Z [121/187] [chromium] › e2e/note-groups.spec.ts:9:5 › note groups: create, move via menu, filter, rename, delete
+e2e-test	Run Playwright smoke	2026-10-21T05:05:34.9877134Z [122/187] [chromium] › e2e/note-groups.spec.ts:37:5 › note groups: auto-group shows an editable preview and applies only on confirm
+e2e-test	Run Playwright smoke	2026-10-21T05:05:35.6182491Z [123/187] [chromium] › e2e/note-image-controls.spec.ts:23:7 › image controls and viewer fit 320px
+e2e-test	Run Playwright smoke	2026-10-21T05:05:36.9419033Z [124/187] [chromium] › e2e/note-image-controls.spec.ts:23:7 › image controls and viewer fit 390px
+e2e-test	Run Playwright smoke	2026-10-21T05:05:38.2699061Z [125/187] [chromium] › e2e/note-image-controls.spec.ts:23:7 › image controls and viewer fit 768px
+e2e-test	Run Playwright smoke	2026-10-21T05:05:39.7375732Z [126/187] [chromium] › e2e/note-image-controls.spec.ts:23:7 › image controls and viewer fit 1440px
+e2e-test	Run Playwright smoke	2026-10-21T05:05:41.6359431Z [127/187] [chromium] › e2e/note-image-controls.spec.ts:72:5 › image alt and deletion use undoable transactions in the real NodeView
+e2e-test	Run Playwright smoke	2026-10-21T05:05:42.9692892Z [128/187] [chromium] › e2e/note-link-tools.spec.ts:26:7 › link card and inline editor work at 390px without changing block IDs
+e2e-test	Run Playwright smoke	2026-10-21T05:05:44.7035305Z [129/187] [chromium] › e2e/note-link-tools.spec.ts:26:7 › link card and inline editor work at 1440px without changing block IDs
+e2e-test	Run Playwright smoke	2026-10-21T05:05:47.0095162Z [130/187] [chromium] › e2e/note-link-tools.spec.ts:58:5 › selection paste preserves text; toolbar uses inline editing; bare URL paste/input link automatically; global command K still opens
+e2e-test	Run Playwright smoke	2026-10-21T05:05:48.6872047Z [131/187] [chromium] › e2e/note-link-tools.spec.ts:100:5 › image clipboard files keep priority over URL text
+e2e-test	Run Playwright smoke	2026-10-21T05:05:49.5151227Z [132/187] [chromium] › e2e/note-multi-block-actions.spec.ts:33:7 › multi-block toolbar converts, colors, moves and wraps at 390px
+e2e-test	Run Playwright smoke	2026-10-21T05:05:51.8560943Z [133/187] [chromium] › e2e/note-multi-block-actions.spec.ts:33:7 › multi-block toolbar converts, colors, moves and wraps at 1440px
+e2e-test	Run Playwright smoke	2026-10-21T05:05:54.3930660Z [134/187] [chromium] › e2e/note-page-header.spec.ts:9:5 › title Enter split and bidirectional start navigation preserve text and IME
+e2e-test	Run Playwright smoke	2026-10-21T05:05:56.7343090Z [135/187] [chromium] › e2e/note-page-header.spec.ts:33:5 › icon picker search, arrow keys, Enter, Escape and recent icons
+e2e-test	Run Playwright smoke	2026-10-21T05:05:58.6301612Z [136/187] [chromium] › e2e/note-page-header.spec.ts:45:5 › cover upload and pointer/keyboard reposition can cancel and confirm
+e2e-test	Run Playwright smoke	2026-10-21T05:05:59.7518094Z [137/187] [chromium] › e2e/note-slash-menu.spec.ts:8:5 › slash menu filters inline, keeps focus in the editor and remembers recent blocks
+e2e-test	Run Playwright smoke	2026-10-21T05:06:01.5172757Z [138/187] [chromium] › e2e/note-table-column-resize.spec.ts:40:11 › 390px column resizing › drag, keyboard, cancel, equalize and reload (regular)
+e2e-test	Run Playwright smoke	2026-10-21T05:06:03.7449920Z [139/187] [chromium] › e2e/note-table-column-resize.spec.ts:40:11 › 390px column resizing › drag, keyboard, cancel, equalize and reload (merged)
+e2e-test	Run Playwright smoke	2026-10-21T05:06:06.1571396Z [140/187] [chromium] › e2e/note-table-column-resize.spec.ts:40:11 › 1440px column resizing › drag, keyboard, cancel, equalize and reload (regular)
+e2e-test	Run Playwright smoke	2026-10-21T05:06:08.7109550Z [141/187] [chromium] › e2e/note-table-column-resize.spec.ts:40:11 › 1440px column resizing › drag, keyboard, cancel, equalize and reload (merged)
+e2e-test	Run Playwright smoke	2026-10-21T05:06:11.4160390Z [142/187] [chromium] › e2e/note-templates.spec.ts:9:5 › note templates: editable headings, separate cards, bold and persisted appearance
+e2e-test	Run Playwright smoke	2026-10-21T05:06:16.6157457Z [143/187] [chromium] › e2e/real-import-canvas.spec.ts:57:7 › 真实后端导入与画布联动（收口阶段 5） › 导入链路 + 中断回收 + 重试 + 刷新恢复
+e2e-test	Run Playwright smoke	2026-10-21T05:06:16.6159321Z [144/187] [chromium] › e2e/real-import-canvas.spec.ts:138:7 › 真实后端导入与画布联动（收口阶段 5） › 画布联动：真实落库持久 + 引用卡片 + 来源删除角标
+e2e-test	Run Playwright smoke	2026-10-21T05:06:16.6185565Z [145/187] [chromium] › e2e/smoke.spec.ts:28:5 › 登录：邮箱密码登录后进入工作台
+e2e-test	Run Playwright smoke	2026-10-21T05:06:18.2544695Z [146/187] [chromium] › e2e/smoke.spec.ts:36:5 › 稍后读保存：统一输入框粘贴链接回车保存，列表出现抓取标题
+e2e-test	Run Playwright smoke	2026-10-21T05:06:20.1929611Z [147/187] [chromium] › e2e/smoke.spec.ts:45:5 › 笔记保存后导航往返：内容持久化
+e2e-test	Run Playwright smoke	2026-10-21T05:06:25.7899820Z [148/187] [chromium] › e2e/smoke.spec.ts:68:5 › 任务完成：快速添加后勾选完成
+e2e-test	Run Playwright smoke	2026-10-21T05:06:27.4185412Z [149/187] [chromium] › e2e/smoke.spec.ts:84:5 › 备份恢复：校验合同 + 非空账户 409 拒绝
+e2e-test	Run Playwright smoke	2026-10-21T05:06:29.0862553Z [150/187] [chromium] › e2e/sw-update.spec.ts:169:7 › SW 跨版本更新与离线边界 › 版本 N：版本化缓存建立，页面与构建产物分别入缓存
+e2e-test	Run Playwright smoke	2026-10-21T05:06:29.0863817Z [151/187] [chromium] › e2e/sw-update.spec.ts:203:7 › SW 跨版本更新与离线边界 › N→N+1 部署：等待版本非阻塞提示、不强制刷新；旧标签页已缓存路由仍可导航
+e2e-test	Run Playwright smoke	2026-10-21T05:06:29.0864987Z [152/187] [chromium] › e2e/sw-update.spec.ts:221:7 › SW 跨版本更新与离线边界 › N→N+1 部署：旧标签页导航未访问过的路由也保持可用（服务端按需拉新版资源）
+e2e-test	Run Playwright smoke	2026-10-21T05:06:29.0865887Z [153/187] [chromium] › e2e/sw-update.spec.ts:240:7 › SW 跨版本更新与离线边界 › 点击「立即更新」：新版本接管并刷新；上一版缓存保留（其他旧标签页的回退源）
+e2e-test	Run Playwright smoke	2026-10-21T05:06:29.0866842Z [154/187] [chromium] › e2e/sw-update.spec.ts:254:7 › SW 跨版本更新与离线边界 › 断网边界：脚本不回退 HTML；已缓存页面可开；未缓存路由回退 /offline
+e2e-test	Run Playwright smoke	2026-10-21T05:06:29.0867660Z [155/187] [chromium] › e2e/sw-update.spec.ts:292:7 › SW 跨版本更新与离线边界 › 账号边界：缓存 HTML 全是客户端壳，不含账号私密数据（无邮箱形态）
+e2e-test	Run Playwright smoke	2026-10-21T05:06:29.0868566Z [156/187] [chromium] › e2e/synced-block.spec.ts:252:7 › 同步块双浏览器可靠性（真实后端） › 旧 hydrated=true 不被信任：挂载必拉服务端内容
+e2e-test	Run Playwright smoke	2026-10-21T05:06:29.0869453Z [157/187] [chromium] › e2e/synced-block.spec.ts:267:7 › 同步块双浏览器可靠性（真实后端） › 两页引用同块：页二编辑 → 页一聚焦后拿到新内容；摘要事件一致
+e2e-test	Run Playwright smoke	2026-10-21T05:06:29.0870862Z [158/187] [chromium] › e2e/synced-block.spec.ts:291:7 › 同步块双浏览器可靠性（真实后端） › 并发分叉不自动覆盖：离线改 A / 在线改 B → 回线 stale + 显式动作收敛
+e2e-test	Run Playwright smoke	2026-10-21T05:06:29.0871938Z [159/187] [chromium] › e2e/synced-block.spec.ts:329:7 › 同步块双浏览器可靠性（真实后端） › 断网改 → 关页 → 重开：pending 恢复、上线重试收敛
+e2e-test	Run Playwright smoke	2026-10-21T05:06:29.0872912Z [160/187] [chromium] › e2e/synced-block.spec.ts:380:7 › 同步块双浏览器可靠性（真实后端） › 响应丢失幂等命中：PATCH 已写库但响应丢弃 → 重试 409 → 幂等收敛
+e2e-test	Run Playwright smoke	2026-10-21T05:06:29.0873931Z [161/187] [chromium] › e2e/synced-block.spec.ts:414:7 › 同步块双浏览器可靠性（真实后端） › localStorage 配额失败不阻塞：内存 pending 兜底，服务器仍同步成功
+e2e-test	Run Playwright smoke	2026-10-21T05:06:29.0875184Z [162/187] [chromium] › e2e/synced-block.spec.ts:441:7 › 同步块双浏览器可靠性（真实后端） › 无权视角（撤权等价态）：B 可读笔记但拿不到同步块，编辑不落库不假成功
+e2e-test	Run Playwright smoke	2026-10-21T05:06:29.0888116Z [163/187] [chromium] › e2e/toc-minimap.spec.ts:4:5 › note editor: toc minimap hover card, click jump and scroll-spy
+e2e-test	Run Playwright smoke	2026-10-21T05:06:31.3674924Z [164/187] [chromium] › e2e/toc-minimap.spec.ts:45:5 › toc minimap hides on narrow screens
+e2e-test	Run Playwright smoke	2026-10-21T05:06:32.0333791Z [165/187] [chromium] › e2e/ui-adoption.spec.ts:14:9 › all route families fit 1440px light
+e2e-test	Run Playwright smoke	2026-10-21T05:06:38.3555901Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:06:38.3556604Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:06:38.3557854Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:06:38.3558210Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:06:38.6670137Z [166/187] [chromium] › e2e/ui-adoption.spec.ts:14:9 › all route families fit 1440px dark
+e2e-test	Run Playwright smoke	2026-10-21T05:06:44.9536517Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:06:44.9537024Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:06:44.9537301Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:06:44.9537778Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:06:45.2434263Z [167/187] [chromium] › e2e/ui-adoption.spec.ts:14:9 › all route families fit 1024px light
+e2e-test	Run Playwright smoke	2026-10-21T05:06:51.4627534Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:06:51.4628100Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:06:51.4629022Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:06:51.4629564Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:06:51.7711323Z [168/187] [chromium] › e2e/ui-adoption.spec.ts:14:9 › all route families fit 1024px dark
+e2e-test	Run Playwright smoke	2026-10-21T05:06:57.8901034Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:06:57.8901686Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:06:57.8902502Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:06:57.8902890Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:06:58.1986310Z [169/187] [chromium] › e2e/ui-adoption.spec.ts:14:9 › all route families fit 768px light
+e2e-test	Run Playwright smoke	2026-10-21T05:07:04.3938712Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:07:04.3939348Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:07:04.3939878Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:07:04.3940123Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:07:04.7271841Z [170/187] [chromium] › e2e/ui-adoption.spec.ts:14:9 › all route families fit 768px dark
+e2e-test	Run Playwright smoke	2026-10-21T05:07:10.8532825Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:07:10.8533507Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:07:10.8533854Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:07:10.8534286Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:07:11.1410170Z [171/187] [chromium] › e2e/ui-adoption.spec.ts:14:9 › all route families fit 430px light
+e2e-test	Run Playwright smoke	2026-10-21T05:07:15.3651424Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:07:15.3651762Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:07:15.3651932Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:07:15.3652606Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:07:15.6629432Z [172/187] [chromium] › e2e/ui-adoption.spec.ts:14:9 › all route families fit 430px dark
+e2e-test	Run Playwright smoke	2026-10-21T05:07:20.1054368Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:07:20.1055067Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:07:20.1055087Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:07:20.1055852Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:07:20.4541102Z [173/187] [chromium] › e2e/ui-adoption.spec.ts:14:9 › all route families fit 390px light
+e2e-test	Run Playwright smoke	2026-10-21T05:07:25.0100128Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:07:25.0100635Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:07:25.0100888Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:07:25.0101481Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:07:25.3337662Z [174/187] [chromium] › e2e/ui-adoption.spec.ts:14:9 › all route families fit 390px dark
+e2e-test	Run Playwright smoke	2026-10-21T05:07:29.7949227Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:07:29.7949735Z 
+e2e-test	Run Playwright smoke	2026-10-21T05:07:29.7950627Z [WebServer] Public share lookup failed: TypeError: fetch failed
+e2e-test	Run Playwright smoke	2026-10-21T05:07:30.0964907Z [175/187] [chromium] › e2e/ui-adoption.spec.ts:36:5 › mobile drawer preserves task lists, routes and search focus
+e2e-test	Run Playwright smoke	2026-10-21T05:07:31.1034257Z [176/187] [chromium] › e2e/ui-adoption.spec.ts:55:5 › calendar modes, date popover and primary contrast stay coherent
+e2e-test	Run Playwright smoke	2026-10-21T05:07:33.3345324Z [177/187] [chromium] › e2e/ui-adoption.spec.ts:100:5 › note title reflows after desktop/mobile resize without changing text
+e2e-test	Run Playwright smoke	2026-10-21T05:07:34.4634996Z [178/187] [chromium] › e2e/visual-canvas.spec.ts:11:5 › visual: 搭建完整骨架并截图
+e2e-test	Run Playwright smoke	2026-10-21T05:07:39.2869298Z [179/187] [chromium] › e2e/visual-canvas.spec.ts:67:5 › visual: 手机内容预览与连接提示
+e2e-test	Run Playwright smoke	2026-10-21T05:07:42.4509214Z [180/187] [chromium] › e2e/visual-canvas.spec.ts:80:5 › visual: IME 组合期 Enter 不建块（合成事件模拟）
+e2e-test	Run Playwright smoke	2026-10-21T05:07:45.2538635Z [181/187] [chromium] › e2e/visual-canvas.spec.ts:111:5 › visual: organize:fonts-ready 触发重测且几何保持一致
+e2e-test	Run Playwright smoke	2026-10-21T05:07:48.2209749Z [182/187] [chromium] › e2e/visual-canvas.spec.ts:139:5 › visual: 初始化时 data-fonts-ready=true 直接重测一次
+e2e-test	Run Playwright smoke	2026-10-21T05:07:50.6334294Z [183/187] [chromium] › e2e/anon-collab.spec.ts:52:7 › 072 匿名公开链接实时协同 › 双匿名浏览器并发编辑不丢字，远端光标可见，刷新内容仍在
+e2e-test	Run Playwright smoke	2026-10-21T05:07:50.6335844Z [184/187] [chromium] › e2e/anon-collab.spec.ts:91:7 › 072 匿名公开链接实时协同 › public_read 链接不可编辑（保持静态只读页）
+e2e-test	Run Playwright smoke	2026-10-21T05:07:50.6337145Z [185/187] [chromium] › e2e/collab-revocation.spec.ts:150:7 › A05 存量连接撤权（真实后端） › editor→viewer 降级：存量连接免重连变只读，撤权后输入不再到达属主
+e2e-test	Run Playwright smoke	2026-10-21T05:07:50.6338262Z [186/187] [chromium] › e2e/collab-revocation.spec.ts:184:7 › A05 存量连接撤权（真实后端） › 移除访问：重验关闭连接 → 客户端退避耗尽降级本地保存，页面存活不崩
+e2e-test	Run Playwright smoke	2026-10-21T05:07:50.6339384Z [187/187] [chromium] › e2e/collab-revocation.spec.ts:209:7 › A05 存量连接撤权（真实后端） › 公开链接关闭：匿名连接重验关闭 → 分享页降级只读快照提示
+e2e-test	Run Playwright smoke	2026-10-21T05:07:50.6340384Z [188/187] [chromium] › e2e/collab.spec.ts:80:5 › P5-03 双账号协作验证 › 双浏览器并发编辑不丢字，重连后内容合并，快照落库可刷新恢复
+e2e-test	Run Playwright smoke	2026-10-21T05:07:51.1239517Z   1 failed
+e2e-test	Run Playwright smoke	2026-10-21T05:07:51.1240612Z     [chromium] › e2e/canvas.spec.ts:88:7 › 构思画布 › 标题输入 → Enter 通栏 → 左右加号 → 局部加号（A02–A04 布局边界） ──────
+e2e-test	Run Playwright smoke	2026-10-21T05:07:51.1241232Z   22 skipped
+e2e-test	Run Playwright smoke	2026-10-21T05:07:51.1241498Z   164 passed (7.2m)
+e2e-test	Run Playwright smoke	2026-10-21T05:07:51.1452664Z ##[error]Process completed with exit code 1.

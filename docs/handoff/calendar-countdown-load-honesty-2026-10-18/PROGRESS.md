@@ -8,3 +8,7 @@
 - 2026-10-18：`corepack pnpm -C apps/web lint` 退出码 0，无 ESLint warning / error（仅 Next.js 自带的 `next lint` 弃用提示）。
 - 2026-10-18：`corepack pnpm -C apps/web exec vitest run` 退出码 0；Test Files 281 passed / 1 skipped（282），Tests **2128 passed / 2 skipped**（2130），与基线持平。输出仅有既有 jsdom `window.focus` 未实现日志与 SW 测试版本提示，无失败。未运行本地 e2e。
 - 2026-10-18：提交范围核对完成：`apps/web` 下仅日历页有改动；本次只暂存该页与本目录 `PROGRESS.md`，同目录 TASK/PROMPT 及其他 handoff 文件保持未暂存。
+- 2026-10-18：业务提交 `17854f8`（`fix(tasks): surface calendar countdown load failures`）已推送，已创建 PR **#418**：https://github.com/joyworkon/Organize/pull/418。等待 verify / db-test / e2e-test / sw-e2e / collab-e2e。后续状态先写本地 PROGRESS，不再额外提交文档 PR。
+- 2026-10-18：远端 PR 文件清单复核仍只有日历页与本 PROGRESS；CI 已确认 verify（3m28s）、db-test（1m31s）、sw-e2e（4m28s）通过，e2e-test / collab-e2e 继续等待。
+- 2026-10-18：PR #418 CI 五项全绿：verify 3m28s、db-test 1m31s、e2e-test 7m49s、sw-e2e 4m28s、collab-e2e 11m0s；`gh pr checks 418 --watch` 退出码 0。准备 squash 合并。
+- 2026-10-18：完成。PR **#418** 已于 2026-10-18T19:38:05Z squash 合并，合并提交 **`10f2cb3ad3f41025cfba0f321b0763ae05028627`**；本地与远程特性分支均已删除。当前在 `master`，`git pull origin master` 为 Already up to date，HEAD 与合并提交一致。最终状态仅写入本地 PROGRESS，不再开文档 PR。

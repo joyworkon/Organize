@@ -1,0 +1,16 @@
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+[WebServer] (node:21945) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+
+Running 3 tests using 1 worker
+
+(node:21955) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › e2e/canvas-sticky.spec.ts:21:5 › 键盘新建便签自动聚焦，一次撤销整张便签，预览和手机隐藏入口 (1.3s)
+  ✓  2 [chromium] › e2e/canvas-sticky.spec.ts:49:7 › light：普通文本染色、便签清除背景与撤销，样式写入自动保存 (2.9s)
+  ✓  3 [chromium] › e2e/canvas-sticky.spec.ts:49:7 › dark：普通文本染色、便签清除背景与撤销，样式写入自动保存 (3.0s)
+
+  3 passed (8.3s)

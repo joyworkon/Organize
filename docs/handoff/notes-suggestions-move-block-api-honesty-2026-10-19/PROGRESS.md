@@ -10,3 +10,9 @@
 - [x] 重写两个 route：统一 `serverError`（不再回显 error.message）、authorize 区分 PGRST116 与真实故障。
 - [x] 对齐 mock shim：四个 handler 补非对象/类型校验，moveBlock 不存在→404「笔记不存在或无权限」、块不存在→404「块不存在」，listSuggestions 倒序。
 - [x] 新增 `suggestions-api.test.ts` / `move-block-api.test.ts`；api-shim.test.ts 更新期望并补对齐用例。目标测试 51 过；tsc / lint 过。
+
+## 最终结果（2026-10-19，已完成）
+- 全量 vitest：**2429 passed / 2 skipped**（基线 2411 → +18）。
+- PR：**#453**，CI 五项全绿（verify 2m35s / db-test 1m50s / e2e-test 9m3s / sw-e2e 4m8s / collab-e2e 11m30s）。
+- squash 合并提交：**9bc41c8** `fix(notes): suggestions / move-block API 诚实性 (#453)`；远端特性分支已删除（gh --delete-branch），本地已切回 master 且同步（Already up to date），本地特性分支已由合并流程删除。
+- 合并后未再开文档 PR；本条仅写本地 PROGRESS.md。

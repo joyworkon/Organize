@@ -36,3 +36,15 @@
 - `corepack pnpm -C apps/web exec tsc --noEmit` → exit 0
 - `corepack pnpm -C apps/web lint` → exit 0（No ESLint warnings or errors）
 - `corepack pnpm -C apps/web exec vitest run` → exit 0，**2237 passed / 2 skipped**（基线 2232 + 新增 5 用例；299 文件 passed / 1 skipped）
+
+## 2026-10-19 Step 4: 提交 + PR
+
+- 提交 `56f48ac`（仅 4 个文件：database-block.tsx、block-mutation-result.ts、block-mutation-result.test.ts、本 PROGRESS.md）；其它 handoff 目录保持未暂存/未跟踪。
+- 已 push `fix/database-block-mutation-honesty`，PR **#437** 已创建，等 CI 五项（verify / db-test / e2e-test / sw-e2e / collab-e2e）。
+
+## 2026-10-19 Step 5: CI + 合并（终态，仅本地记录不提交）
+
+- CI 五项全绿：verify 3m10s / db-test 1m31s / e2e-test 8m38s / sw-e2e 4m13s / collab-e2e 11m8s（run 39210286720）。
+- `gh pr merge 437 --squash --delete-branch`：远端已合并（squash commit **`92b7e5c`**，2026-10-19T06:41:57Z）；本地切 master 时被脏工作区卡住 → stash → checkout master → pull（HEAD = `92b7e5c`）→ 删本地分支 → stash pop（其它 handoff PROGRESS 改动已还原为未暂存）。
+- gh --delete-branch 的远端删除因上述中断未执行，已手动 `git push origin --delete fix/database-block-mutation-honesty`，ls-remote 确认为空。
+- 完成定义核对：PR #437 已 squash 合并、本地 master 已同步、远端+本地特性分支已删；写失败有可见 toast + 乐观态回滚，`!res.ok` 按失败处理；未改勿做清单文件；tsc/lint/vitest（2237 passed / 2 skipped）与 CI 五项全绿。无后续文档 PR。

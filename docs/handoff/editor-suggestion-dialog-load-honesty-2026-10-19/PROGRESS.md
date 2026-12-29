@@ -26,5 +26,18 @@
 ### 3. 本地验证 ✅（仓库根目录）
 - `corepack pnpm -C apps/web exec tsc --noEmit` → exit 0
 - `corepack pnpm -C apps/web lint` → exit 0（No ESLint warnings or errors）
-- `corepack pnpm -C apps/web exec vitest run` → exit 0；**2247 passed / 2 skipped**（基线 2242 + 新增 5；301 文件 passed / 1 skipped）。jsdom `window.focus` Not implemented 日志为既有用例噪音，非失败。
+### 4. 提交 / PR ✅
+- vitest 记录补充：`corepack pnpm -C apps/web exec vitest run` → exit 0；**2247 passed / 2 skipped**（基线 2242 + 新增 5；301 文件 passed / 1 skipped）。jsdom `window.focus` Not implemented 日志为既有用例噪音，非失败。
+- 提交 `e62d61d`（仅 4 个本任务文件：editor-dialogs.tsx、block-suggestions-load.ts(.test.ts)、本目录 PROGRESS.md；其它 handoff dirty 文件保持未暂存）。
+- 已 push 分支并开 PR **#440**：https://github.com/joyworkon/Organize/pull/440
+- CI 五项（verify / db-test / e2e-test / sw-e2e / collab-e2e）等待中…
+
+### 5. CI / 合并 ✅（任务完成）
+- CI 五项全绿（run 39218395951）：verify 3m27s ✅、db-test 2m37s ✅、sw-e2e 4m28s ✅、e2e-test 7m22s ✅、collab-e2e 11m36s ✅。（首次 watch 因 GitHub API EOF 中断，重挂后确认，非 CI 失败。）
+- `gh pr merge 440 --squash --delete-branch`：首次被本地 dirty 的本文件卡住 → 按预案 `git stash push`（仅已跟踪改动）后合并成功，随后 `stash pop` 恢复；特性分支上无本地 merge 提交。
+- Squash 合并提交：**`4fd8b5adf2c366a25e450b9c9afd598b3c0b1b24`** `fix: make editor suggestion dialog load honest (#440)`。
+- 本地已切回 master 并 `git pull` → Already up to date（HEAD = 4fd8b5a）。
+- 远端特性分支：`--delete-branch` 未生效（ls-remote 仍在），已 `git push origin --delete` 补删，确认 `ls-remote` = 0；本地分支已随合并删除。
+- 完成定义核对：PR 已 squash 合并 ✅、本地 master 已同步 ✅、远端分支已删 ✅；加载失败有可见错误 + 重试、保留上次成功列表、不再静默、不再未处理 rejection ✅；保存成功刷新失败不再误报保存失败 ✅；勿做清单文件均未改 ✅；tsc / lint / vitest / CI 全绿 ✅。
+- 本 PROGRESS.md 最终状态保持本地未提交，不再开文档 PR。进程退出。
 

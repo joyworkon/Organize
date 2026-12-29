@@ -1,0 +1,18 @@
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+[WebServer] (node:52317) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+
+Running 5 tests using 1 worker
+
+(node:52323) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › e2e/note-image-controls.spec.ts:23:7 › image controls and viewer fit 320px (694ms)
+  ✓  2 [chromium] › e2e/note-image-controls.spec.ts:23:7 › image controls and viewer fit 390px (617ms)
+  ✓  3 [chromium] › e2e/note-image-controls.spec.ts:23:7 › image controls and viewer fit 768px (652ms)
+  ✓  4 [chromium] › e2e/note-image-controls.spec.ts:23:7 › image controls and viewer fit 1440px (872ms)
+  ✓  5 [chromium] › e2e/note-image-controls.spec.ts:72:5 › image alt and deletion use undoable transactions in the real NodeView (598ms)
+
+  5 passed (4.5s)

@@ -40,6 +40,15 @@
 - `corepack pnpm -C apps/web exec vitest run` → exit 0，**1969 passed / 2 skipped**（基线 1963 passed / 2 skipped，+6 为本任务新用例，无失败）
 - e2e 按要求未在本地跑。
 
-## 步骤 6：提交 / PR / CI
+## 步骤 6：提交 / PR / CI（已完成）
 
-（待补）
+- 提交 `1c29c5d`（只含 4 个本任务文件：纯函数 + 单测 + 对话框 + 本 PROGRESS），push → 开 **PR #389**。
+- CI 五项全绿：verify（3m22s）/ db-test（2m32s）/ e2e-test（8m41s）/ sw-e2e（4m15s）/ collab-e2e（11m45s），无需 rerun。
+- `gh pr merge 389 --squash --delete-branch` → master squash 提交 **`5df554b`**；本地切回 master 并 pull 成功；本地/远程特性分支均已删除。
+- 全程未 force push、未直推 master、未扩大范围。
+
+## 完成定义核对
+
+- ✅ PR 已 squash 合并进 master（#389，`5df554b`），本地 master 已 pull。
+- ✅ 模板列表请求失败不再显示「还没有任务模板」：无快照 → 错误空态 + 重试；有快照 → 保留列表 + 行内 alert 提示 + 重试；离线不弹 destructive toast（isOnline 门控）。
+- ✅ 纯函数 6 用例覆盖全部分支；tsc/lint/vitest 全绿（1969 passed / 2 skipped）；CI 五项全绿。

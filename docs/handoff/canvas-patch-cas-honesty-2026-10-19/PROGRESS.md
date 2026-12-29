@@ -95,4 +95,21 @@ e2e 核对：`e2e/canvas-editing.spec.ts:168-193` 只拦截 PATCH 加延迟并�
 
 ## PR / CI
 
-（待填）
+- PR **#449**（提交 `22e4182`），CI 五项全绿：verify 2m58s / db-test 2m38s /
+  e2e-test 8m44s / sw-e2e 4m22s / collab-e2e 10m18s（run 39261539060）。
+- `gh pr merge 449 --squash --delete-branch` 成功：squash 提交 **`b9e22de`**
+  （`fix(canvas): PATCH 乐观锁真正生效 + title 缺省保留 + 写路径诚实性 (#449)`）。
+- 本地已自动切回 master 且已同步（pull: Already up to date）；远端特性分支已删
+  （`git ls-remote` 无结果），本地特性分支已随合并删除。
+
+## 最终状态（完成定义核对）
+
+- ✅ PR 已 squash 合并进 master，本地 master 已同步，远端分支已删。
+- ✅ 画布 PATCH 乐观锁真正生效：客户端发 `expected_revision`，过期 → 409 +
+  current.revision（api-shim 单测覆盖；真实 RPC CAS 语义不变）。
+- ✅ 只改内容不再清空标题（路由读当前行补齐缺省侧；shim 一致）。
+- ✅ 非法 JSON / 非对象 / 空 PATCH / 非字符串 title → 400 且不调 RPC。
+- ✅ PATCH/DELETE 不再泄露数据库报错（serverError；22023 → 400）。
+- ✅ 正常改名 / autosave / 追加到画布流程不受影响（CI e2e 全绿）；tsc / lint /
+  vitest 全绿（2363 passed / 2 skipped，+26）。
+- 本文档保持本地未提交状态（按要求不再开文档 PR）。

@@ -1,0 +1,98 @@
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+[WebServer] (node:69016) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+
+Running 18 tests using 1 worker
+
+(node:69028) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [chromium] › e2e/calendar-allday-span.spec.ts:23:5 › 周视图全天行连续条：单节点跨列、拖动改期、日视图延续端 (998ms)
+  ✓   2 [chromium] › e2e/calendar-quick-create.spec.ts:17:7 › desktop month edge, focus and schedule editing light (436ms)
+  ✓   3 [chromium] › e2e/calendar-quick-create.spec.ts:43:7 › mobile bottom panel and nested date popover light (429ms)
+  ✓   4 [chromium] › e2e/calendar-quick-create.spec.ts:17:7 › desktop month edge, focus and schedule editing dark (487ms)
+  ✓   5 [chromium] › e2e/calendar-quick-create.spec.ts:43:7 › mobile bottom panel and nested date popover dark (439ms)
+  ✓   6 [chromium] › e2e/calendar-quick-create.spec.ts:65:5 › day and week drag a range, type title, Enter creates precisely there (624ms)
+  ✓   7 [chromium] › e2e/calendar-quick-create.spec.ts:93:5 › N, more options and countdown keep their creation paths (480ms)
+  ✓   8 [chromium] › e2e/calendar-quick-create.spec.ts:112:5 › crowded month +N transfers to anchored creation without losing title focus (583ms)
+  ✓   9 [chromium] › e2e/calendar-quick-create.spec.ts:134:5 › 15-minute selection keeps the live title visible without enlarging its range (391ms)
+  ✓  10 [chromium] › e2e/calendar-quick-create.spec.ts:154:7 › mobile create follows selected date through month/week/day light (6.1s)
+  ✓  11 [chromium] › e2e/calendar-quick-create.spec.ts:154:7 › mobile create follows selected date through month/week/day dark (6.1s)
+  ✓  12 [chromium] › e2e/calendar-task-menu.spec.ts:66:5 › 月视图右键菜单：改期到明天，撤销恢复 (528ms)
+  ✓  13 [chromium] › e2e/calendar-task-menu.spec.ts:88:5 › 月视图右键删除进垃圾箱，撤销恢复 (5.7s)
+  ✓  14 [chromium] › e2e/calendar-task-menu.spec.ts:101:5 › 键盘：Delete 删除撤销，Shift+F10 打开菜单后方向键 + Enter 完成 (447ms)
+  ✓  15 [chromium] › e2e/calendar-task-menu.spec.ts:123:5 › 周/日视图：右键清除日期可撤销，日视图菜单标记完成 (611ms)
+  ✓  16 [chromium] › e2e/calendar-task-menu.spec.ts:150:7 › mobile 390 长按 › 月议程行长按改期；周议程行长按完成 (3.1s)
+  ✘  17 [chromium] › e2e/calendar-timed-overlap.spec.ts:21:7 › 日/周：重叠任务三块 +1，弹层勾选、菜单和打开隐藏任务 light (6.4s)
+(node:69123) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  18 [chromium] › e2e/calendar-timed-overlap.spec.ts:21:7 › 日/周：重叠任务三块 +1，弹层勾选、菜单和打开隐藏任务 dark (6.5s)
+
+
+  1) [chromium] › e2e/calendar-timed-overlap.spec.ts:21:7 › 日/周：重叠任务三块 +1，弹层勾选、菜单和打开隐藏任务 light ─────
+
+    Error: locator.getAttribute: Error: strict mode violation: locator('[data-calendar-created="true"]') resolved to 2 elements:
+        1) <button type="button" data-calendar-created="true" data-calendar-task-id="7ce46422-4352-44e9-8edd-71d244d5886b" class="absolute z-10 flex items-center gap-1 px-1.5 text-left text-xs transition-colors hover:brightness-95 cursor-grab select-none active:cursor-grabbing border border-border bg-accent text-foreground rounded-l rounded-r">…</button> aka getByRole('button', { name: '完成任务：重叠会议4 重叠会议4 09:' })
+        2) <div data-calendar-created="true" data-calendar-task-id="7ce46422-4352-44e9-8edd-71d244d5886b" class="flex min-h-14 select-none items-center gap-3 border-b px-3 py-2 last:border-b-0">…</div> aka getByText('重叠会议409:00改期')
+
+    Call log:
+      - waiting for locator('[data-calendar-created="true"]')
+
+
+      30 |     await expect(page.locator(".organize-calendar-screen .animate-spin")).toHaveCount(0);
+      31 |     for (let i = 1; i <= 4; i++) await createTimedTask(page, `重叠会议${i}`);
+    > 32 |     const createdId = await page.locator('[data-calendar-created="true"]').getAttribute("data-calendar-task-id");
+         |                                                                            ^
+      33 |     expect(createdId).toBeTruthy();
+      34 |
+      35 |     for (const mode of ["周", "日"]) {
+        at /Users/k/Documents/ZCode/Organize/apps/web/e2e/calendar-timed-overlap.spec.ts:32:76
+
+    Error Context: test-results/calendar-timed-overlap-日-周：重叠任务三块-1，弹层勾选、菜单和打开隐藏任务-light-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/calendar-timed-overlap-日-周：重叠任务三块-1，弹层勾选、菜单和打开隐藏任务-light-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/calendar-timed-overlap-日-周：重叠任务三块-1，弹层勾选、菜单和打开隐藏任务-light-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › e2e/calendar-timed-overlap.spec.ts:21:7 › 日/周：重叠任务三块 +1，弹层勾选、菜单和打开隐藏任务 dark ──────
+
+    Error: locator.getAttribute: Error: strict mode violation: locator('[data-calendar-created="true"]') resolved to 2 elements:
+        1) <button type="button" data-calendar-created="true" data-calendar-task-id="edb96ef0-b78f-4959-aa4f-6e3459c32e14" class="absolute z-10 flex items-center gap-1 px-1.5 text-left text-xs transition-colors hover:brightness-95 cursor-grab select-none active:cursor-grabbing border border-border bg-accent text-foreground rounded-l rounded-r">…</button> aka getByRole('button', { name: '完成任务：重叠会议4 重叠会议4 09:' })
+        2) <div data-calendar-created="true" data-calendar-task-id="edb96ef0-b78f-4959-aa4f-6e3459c32e14" class="flex min-h-14 select-none items-center gap-3 border-b px-3 py-2 last:border-b-0">…</div> aka getByText('重叠会议409:00改期')
+
+    Call log:
+      - waiting for locator('[data-calendar-created="true"]')
+
+
+      30 |     await expect(page.locator(".organize-calendar-screen .animate-spin")).toHaveCount(0);
+      31 |     for (let i = 1; i <= 4; i++) await createTimedTask(page, `重叠会议${i}`);
+    > 32 |     const createdId = await page.locator('[data-calendar-created="true"]').getAttribute("data-calendar-task-id");
+         |                                                                            ^
+      33 |     expect(createdId).toBeTruthy();
+      34 |
+      35 |     for (const mode of ["周", "日"]) {
+        at /Users/k/Documents/ZCode/Organize/apps/web/e2e/calendar-timed-overlap.spec.ts:32:76
+
+    Error Context: test-results/calendar-timed-overlap-日-周：重叠任务三块-1，弹层勾选、菜单和打开隐藏任务-dark-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/calendar-timed-overlap-日-周：重叠任务三块-1，弹层勾选、菜单和打开隐藏任务-dark-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/calendar-timed-overlap-日-周：重叠任务三块-1，弹层勾选、菜单和打开隐藏任务-dark-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › e2e/calendar-timed-overlap.spec.ts:21:7 › 日/周：重叠任务三块 +1，弹层勾选、菜单和打开隐藏任务 light ──────
+    [chromium] › e2e/calendar-timed-overlap.spec.ts:21:7 › 日/周：重叠任务三块 +1，弹层勾选、菜单和打开隐藏任务 dark ───────
+  16 passed (42.4s)
+undefined
+/Users/k/Documents/ZCode/Organize/apps/web:
+ ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: playwright test e2e/calendar-timed-overlap.spec.ts e2e/calendar-allday-span.spec.ts e2e/calendar-quick-create.spec.ts e2e/calendar-task-menu.spec.ts

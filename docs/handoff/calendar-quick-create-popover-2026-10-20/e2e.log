@@ -1,0 +1,15 @@
+
+Running 8 tests using 1 worker
+
+(node:43755) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › e2e/calendar-quick-create.spec.ts:17:7 › desktop month edge, focus and schedule editing light (6.1s)
+  ✓  2 [chromium] › e2e/calendar-quick-create.spec.ts:43:7 › mobile bottom panel and nested date popover light (1.3s)
+  ✓  3 [chromium] › e2e/calendar-quick-create.spec.ts:17:7 › desktop month edge, focus and schedule editing dark (1.3s)
+  ✓  4 [chromium] › e2e/calendar-quick-create.spec.ts:43:7 › mobile bottom panel and nested date popover dark (1.3s)
+  ✓  5 [chromium] › e2e/calendar-quick-create.spec.ts:65:5 › day and week drag a range, type title, Enter creates precisely there (1.4s)
+  ✓  6 [chromium] › e2e/calendar-quick-create.spec.ts:93:5 › N, more options and countdown keep their creation paths (1.3s)
+  ✓  7 [chromium] › e2e/calendar-quick-create.spec.ts:112:5 › crowded month +N transfers to anchored creation without losing title focus (1.5s)
+  ✓  8 [chromium] › e2e/calendar-quick-create.spec.ts:131:5 › 15-minute selection keeps the live title visible without enlarging its range (1.0s)
+
+  8 passed (15.5s)

@@ -1,5 +1,7 @@
 # 执行进度：侧边栏笔记树加载诚实化（fix/sidebar-note-tree-load-honesty）
 
+> **最终状态（2026-10-18）**：PR **#401** 已 squash 合并进 master，合并提交 **`0a30b85`**，本地 master 已同步，本地/远程特性分支已删除。CI 五项全绿（verify 3m34s / db-test 1m29s / e2e-test 6m48s / sw-e2e 3m21s / collab-e2e 11m44s）；本地 vitest **2029 passed / 2 skipped**（基线 2024/2，+5）。任务完成，无遗留。
+
 ## 步骤 1：同步 master + 建分支 ✅
 - `git pull origin master` → Already up to date，HEAD = `f5f8020`（与任务基线一致）。
 - `git checkout -b fix/sidebar-note-tree-load-honesty`。
@@ -23,5 +25,14 @@
 - `corepack pnpm -C apps/web exec tsc --noEmit` → 退出码 0。
 - `corepack pnpm -C apps/web lint` → 退出码 0，No ESLint warnings or errors。
 - `corepack pnpm -C apps/web exec vitest run` → 退出码 0，**2029 passed / 2 skipped**（基线 2024/2 → +5，与新增 5 用例一致）。未跑 e2e（按约束）。
+
+## 步骤 5：提交 → PR → CI → 合并 ✅
+- 提交 `835d11b`（只含 3 个业务文件 + 本目录 PROGRESS.md），push 分支，创建 **PR #401**。
+- CI 五项全部通过：verify pass / db-test pass / e2e-test pass / sw-e2e pass / collab-e2e pass（11m44s）。
+- `gh pr merge 401 --squash --delete-branch` → 合并提交 **`0a30b85`**，本地与远程特性分支已删；本地 master 已同步到 `0a30b85`。
+
+## 步骤 6：合并后收尾 ✅
+- 按约束不再开文档 PR；最终状态写入本 PROGRESS.md（保持本地未提交）。完成定义全部满足。
+
 
 

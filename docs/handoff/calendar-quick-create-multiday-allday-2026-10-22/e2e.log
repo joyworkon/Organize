@@ -1,0 +1,28 @@
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+[WebServer] (node:6710) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] [env] WARN NEXT_PUBLIC_MOCK_BACKEND: mock 后端模式：仅限本地开发使用，不得部署到生产
+[WebServer] [env] WARN CRON_SECRET: 缺少 CRON_SECRET：提醒 Cron 无法调用（调度侧会告警）
+
+Running 15 tests using 1 worker
+
+(node:6725) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [chromium] › e2e/calendar-allday-span.spec.ts:23:5 › 周视图全天行连续条：单节点跨列、拖动改期、日视图延续端 (979ms)
+  ✓   2 [chromium] › e2e/calendar-quick-create-multiday.spec.ts:31:7 › 跨天全天快速新建：月/周/日预览、取消及连续条 light (1.1s)
+  ✓   3 [chromium] › e2e/calendar-quick-create-multiday.spec.ts:66:7 › 手机全天区间：空日期也有预览，取消移除临时分组 light (418ms)
+  ✓   4 [chromium] › e2e/calendar-quick-create-multiday.spec.ts:31:7 › 跨天全天快速新建：月/周/日预览、取消及连续条 dark (1.2s)
+  ✓   5 [chromium] › e2e/calendar-quick-create-multiday.spec.ts:66:7 › 手机全天区间：空日期也有预览，取消移除临时分组 dark (522ms)
+  ✓   6 [chromium] › e2e/calendar-quick-create.spec.ts:17:7 › desktop month edge, focus and schedule editing light (410ms)
+  ✓   7 [chromium] › e2e/calendar-quick-create.spec.ts:43:7 › mobile bottom panel and nested date popover light (406ms)
+  ✓   8 [chromium] › e2e/calendar-quick-create.spec.ts:17:7 › desktop month edge, focus and schedule editing dark (532ms)
+  ✓   9 [chromium] › e2e/calendar-quick-create.spec.ts:43:7 › mobile bottom panel and nested date popover dark (446ms)
+  ✓  10 [chromium] › e2e/calendar-quick-create.spec.ts:65:5 › day and week drag a range, type title, Enter creates precisely there (659ms)
+  ✓  11 [chromium] › e2e/calendar-quick-create.spec.ts:93:5 › N, more options and countdown keep their creation paths (487ms)
+  ✓  12 [chromium] › e2e/calendar-quick-create.spec.ts:112:5 › crowded month +N transfers to anchored creation without losing title focus (574ms)
+  ✓  13 [chromium] › e2e/calendar-quick-create.spec.ts:134:5 › 15-minute selection keeps the live title visible without enlarging its range (379ms)
+  ✓  14 [chromium] › e2e/calendar-quick-create.spec.ts:154:7 › mobile create follows selected date through month/week/day light (6.1s)
+  ✓  15 [chromium] › e2e/calendar-quick-create.spec.ts:154:7 › mobile create follows selected date through month/week/day dark (6.1s)
+
+  15 passed (21.9s)

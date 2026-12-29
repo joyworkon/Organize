@@ -1,0 +1,118 @@
+   ▲ Next.js 15.5.25
+   - Environments: .env.local
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 8.2s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/61) ...
+   Generating static pages (15/61) 
+   Generating static pages (30/61) 
+   Generating static pages (45/61) 
+ ✓ Generating static pages (61/61)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                  Size  First Load JS
+┌ ○ /                                       17 kB         285 kB
+├ ○ /_not-found                             285 B         105 kB
+├ ƒ /api/account                            285 B         105 kB
+├ ƒ /api/ai/ask                             285 B         105 kB
+├ ƒ /api/ai/materials                       285 B         105 kB
+├ ƒ /api/ai/notes                           285 B         105 kB
+├ ƒ /api/ai/settings                        285 B         105 kB
+├ ƒ /api/ai/tags/suggest                    285 B         105 kB
+├ ƒ /api/backup/restore                     285 B         105 kB
+├ ƒ /api/canvases                           285 B         105 kB
+├ ƒ /api/canvases/[id]                      285 B         105 kB
+├ ƒ /api/collections                        285 B         105 kB
+├ ƒ /api/collections/[id]                   285 B         105 kB
+├ ƒ /api/collections/[id]/digest            285 B         105 kB
+├ ƒ /api/collections/[id]/items             285 B         105 kB
+├ ƒ /api/cron/share-spread-alerts           285 B         105 kB
+├ ƒ /api/cron/task-reminders                285 B         105 kB
+├ ƒ /api/databases                          285 B         105 kB
+├ ƒ /api/databases/[id]                     285 B         105 kB
+├ ƒ /api/databases/[id]/rows                285 B         105 kB
+├ ƒ /api/databases/[id]/rows/[rowId]        285 B         105 kB
+├ ƒ /api/health                             285 B         105 kB
+├ ƒ /api/imports                            285 B         105 kB
+├ ƒ /api/imports/file                       285 B         105 kB
+├ ƒ /api/library/items                      285 B         105 kB
+├ ƒ /api/memos                              285 B         105 kB
+├ ƒ /api/memos/[id]                         285 B         105 kB
+├ ƒ /api/memos/tags                         285 B         105 kB
+├ ƒ /api/notes                              285 B         105 kB
+├ ƒ /api/notes/[id]                         285 B         105 kB
+├ ƒ /api/notes/[id]/comments                285 B         105 kB
+├ ƒ /api/notes/[id]/move-block              285 B         105 kB
+├ ƒ /api/notes/[id]/suggestions             285 B         105 kB
+├ ƒ /api/notes/[id]/tags                    285 B         105 kB
+├ ƒ /api/notes/[id]/versions                285 B         105 kB
+├ ƒ /api/notes/[id]/versions/[versionId]    285 B         105 kB
+├ ƒ /api/notes/auto-group                   285 B         105 kB
+├ ƒ /api/oembed                             285 B         105 kB
+├ ƒ /api/plugins                            285 B         105 kB
+├ ƒ /api/plugins/[id]                       285 B         105 kB
+├ ƒ /api/public-share/[token]/claim         285 B         105 kB
+├ ƒ /api/public-share/[token]/save          285 B         105 kB
+├ ƒ /api/push/subscriptions                 285 B         105 kB
+├ ƒ /api/reading-items/[id]/tags            285 B         105 kB
+├ ƒ /api/reading-items/batch                285 B         105 kB
+├ ƒ /api/scrape                             285 B         105 kB
+├ ƒ /api/share                              285 B         105 kB
+├ ƒ /api/share/[token]                      285 B         105 kB
+├ ƒ /api/share/invite                       285 B         105 kB
+├ ƒ /api/stats                              285 B         105 kB
+├ ƒ /api/synced-blocks                      285 B         105 kB
+├ ƒ /api/synced-blocks/[id]                 285 B         105 kB
+├ ƒ /api/tags                               285 B         105 kB
+├ ƒ /api/tags/[id]                          285 B         105 kB
+├ ƒ /api/tasks/due-soon                     285 B         105 kB
+├ ƒ /api/trash                              285 B         105 kB
+├ ƒ /api/upload                             285 B         105 kB
+├ ƒ /auth/callback                          285 B         105 kB
+├ ○ /canvas                               11.5 kB         222 kB
+├ ƒ /canvas/[id]                          1.96 kB         181 kB
+├ ○ /desktop/notch                        11.2 kB         233 kB
+├ ○ /favorites                            6.83 kB         228 kB
+├ ○ /graph                                6.94 kB         224 kB
+├ ○ /inbox                                  285 B         105 kB
+├ ƒ /invites/[token]                        967 B         222 kB
+├ ○ /lessons                                285 B         105 kB
+├ ƒ /lessons/[id]                         10.3 kB         281 kB
+├ ○ /library                              48.5 kB         338 kB
+├ ƒ /library/[id]                         18.5 kB         306 kB
+├ ○ /login                                4.29 kB         154 kB
+├ ƒ /memos                                  285 B         105 kB
+├ ○ /notes                                24.5 kB         456 kB
+├ ƒ /notes/[id]                           38.1 kB         745 kB
+├ ○ /plugins                              5.21 kB         184 kB
+├ ○ /reset                                3.06 kB         153 kB
+├ ○ /review                                 285 B         105 kB
+├ ○ /robots.txt                             285 B         105 kB
+├ ƒ /s/[token]                            6.84 kB         675 kB
+├ ○ /settings                             28.7 kB         268 kB
+├ ○ /share                                2.35 kB         224 kB
+├ ○ /shared                               4.65 kB         222 kB
+├ ○ /spaces                               11.4 kB         294 kB
+├ ○ /stats                                  285 B         105 kB
+├ ○ /tags                                   13 kB         245 kB
+├ ○ /tasks                                17.2 kB         316 kB
+├ ƒ /tasks/[id]                           12.7 kB         288 kB
+├ ○ /tasks/calendar                       34.1 kB         327 kB
+├ ○ /tasks/countdown                      12.7 kB         242 kB
+├ ○ /tasks/lessons                        11.2 kB         271 kB
+├ ○ /tasks/search                         4.51 kB         249 kB
+└ ○ /trash                                6.06 kB         185 kB
++ First Load JS shared by all              104 kB
+  ├ chunks/9145-55410957f7c1aecb.js       46.5 kB
+  ├ chunks/a5c91be6-de766fc50916314b.js   54.2 kB
+  └ other shared chunks (total)           3.44 kB
+
+
+ƒ Middleware                              64.2 kB
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

@@ -39,3 +39,10 @@
 - `corepack pnpm -C apps/web exec tsc --noEmit` → 退出码 0。
 - `corepack pnpm -C apps/web lint` → 退出码 0，No ESLint warnings or errors。
 - `corepack pnpm -C apps/web exec vitest run`（全量）→ **2337 passed / 2 skipped（2339 总）**，307 文件通过 / 1 跳过；基线 2319 + 新增 18（api-mutation 15 + api-shim 3），数目吻合。未在本地跑 e2e。
+
+### 6. PR 与合并（完成定义已达成）
+- PR **#448** https://github.com/joyworkon/Organize/pull/448 （提交 `4e07447`，7 文件 +381/-30）。
+- CI 五项全绿（run 39254539577）：verify 3m25s ✓ / db-test 1m42s ✓ / e2e-test 6m52s ✓ / sw-e2e 4m21s ✓ / collab-e2e 11m53s ✓。
+- `gh pr merge 448 --squash --delete-branch` → master 合并提交 **`583adae`**；本地 master 已 pull 同步；远端特性分支已删（`git ls-remote` 无记录），本地特性分支由 gh 自动删除；未 force push、未直推 master。
+- vitest 最终数：**2337 passed / 2 skipped**；tsc / lint 退出码 0。
+- 本文件最终状态保持本地未提交，不再开文档 PR。任务完成。

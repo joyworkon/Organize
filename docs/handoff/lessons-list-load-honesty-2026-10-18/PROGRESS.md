@@ -42,3 +42,16 @@
 | `corepack pnpm -C apps/web exec vitest run` | 0，**1963 passed / 2 skipped**（基线 1957 passed / 2 skipped，净增 6，无失败） |
 
 e2e 未在本地跑（遵守任务约束，交由 CI）。
+
+## 步骤 6：PR 与合并 ✅
+
+- 提交 `a660574`（只含 3 个业务文件 + 本 PROGRESS.md），push 后 `gh pr create` → **PR #388**。
+- CI 五项全绿：verify 3m19s / db-test 1m35s / e2e-test 8m45s / sw-e2e 4m11s / collab-e2e 9m52s，无重跑。
+- `gh pr merge 388 --squash --delete-branch` 成功：master `a2644e1..8a353a7`，squash 提交 `8a353a7 fix(lessons): surface lessons list load failures instead of empty state (#388)`。
+- 本地已切回 master 并 pull（HEAD = `8a353a7`）；本地与远程特性分支均已删除、引用已 prune；工作区无未提交业务改动。
+
+## 完成
+
+任务完成定义全部满足：PR 已 squash 合并进 master 且本地已 pull；复盘列表请求失败不再显示「还没有复盘」/假「没有匹配的复盘」（错误 EmptyState + 重试）；已有列表刷新失败保留上次快照 + 行内提示 + 就地重试；离线不弹 destructive toast（isOnline 门控）；纯函数 6 用例覆盖全部分支；tsc/lint/vitest 全绿（1963 passed / 2 skipped）；CI 五项全绿。
+
+（本节为合并后在本地工作区追加的收尾记录，随任务汇报存档，不另开文档 PR。）

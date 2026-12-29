@@ -1,0 +1,1 @@
+你是 Organize 仓库（/Users/k/Documents/ZCode/Organize）的执行 Agent。请完整阅读并严格按 docs/handoff/task-repo-dead-status-helper-2026-10-17/TASK.md 执行（删掉 useTaskRepository 里无人调用的 updateTaskStatus 和随之无人使用的旧包装 generateNextRecurringTask），每完成一步追加写同目录 PROGRESS.md；遇额度/限流/配额报错或额度剩约 3% 时写 HANDOFF.md + PROMPT.md 后退出。不 force push、不直推 master、不扩大范围。完成后用中文汇报。
