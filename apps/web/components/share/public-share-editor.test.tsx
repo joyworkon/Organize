@@ -10,7 +10,7 @@ import PublicShareEditor from "./public-share-editor";
 type Content = Record<string, unknown>;
 type Binding = { editable: boolean; onUpdate: (content: Content, source: TransactionSource) => void };
 const { session, view } = vi.hoisted(() => ({
-  session: { provider: { document: { clientID: 1 } }, synced: true, readOnly: false, hasRoomContent: true },
+  session: { provider: { document: { clientID: 1 } }, synced: true, connectionSynced: true, readOnly: false, hasRoomContent: true },
   view: {} as Binding,
 }));
 vi.mock("@/hooks/use-note-collab", () => ({ useNoteCollab: () => session }));
@@ -35,6 +35,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_COLLAB_WS_URL", "ws://127.0.0.1:1420");
   vi.stubGlobal("fetch", fetchSave.mockReset().mockImplementation(async () => Response.json({ status: "ok" })));
   session.hasRoomContent = true;
+  session.connectionSynced = true;
   session.readOnly = false;
   root = createRoot(document.createElement("div"));
   render();
@@ -78,6 +79,26 @@ it("慢请求期间的后续编辑在上一轮完成后保存，不重叠、不�
   await tick();
   expect(sent(1)).toEqual({ text: "新版" });
   expect(fetchSave).toHaveBeenCalledTimes(2);
+});
+
+it("网络先恢复但房间未同步时，不提交离线单方快照，重连后保存合并版", async () => {
+  session.connectionSynced = false;
+  render();
+  expect(view.editable).toBe(true);
+  update("离线期间的编辑");
+  act(() => { window.dispatchEvent(new Event("online")); });
+  await tick();
+  const canLeave = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  expect(canLeave()).toBe(false);
+  hide();
+  expect(fetchSave).not.toHaveBeenCalled();
+  update("合并双方修改", "remote-sync");
+  session.connectionSynced = true;
+  render();
+  await tick();
+  expect(fetchSave).toHaveBeenCalledTimes(1);
+  expect(sent(0)).toEqual({ text: "合并双方修改" });
+  expect(canLeave()).toBe(true);
 });
 
 it("临时断网后有限重试，重试期间合并远端更新", async () => {

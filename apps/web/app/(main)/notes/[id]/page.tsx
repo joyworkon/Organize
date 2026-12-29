@@ -276,10 +276,9 @@ function NoteEditorContent({ noteId, invalidateRef }: {
       : null,
     [liveProvider, cursor, seedContent, canSeed]
   );
-  const collabConnectedRef = useRef(false);
-  useEffect(() => {
-    collabConnectedRef.current = collab.connected && collab.synced;
-  }, [collab.connected, collab.synced]);
+  // 保留本地 Y.Doc 和可编辑状态。重连的第一次同步完成前只存本机草稿，
+  // 否则 online 会提前用断线前的 revision 提交，造成冲突，甚至写回单方正文。
+  const awaitingResync = !!collab.provider && collab.synced && !collab.connectionSynced;
   // 会话定形门控（A05 设计 §3.4 D4/D6）：协作配置时，首次同步未完成（或已降级）
   // 前不得放行编辑与草稿恢复——此窗口输入会随编辑器实例重建丢失，恢复草稿会把
   // 本地内容插进未同步的空 ydoc 造成翻倍。降级后单向回本地乐观锁链。
@@ -362,8 +361,8 @@ function NoteEditorContent({ noteId, invalidateRef }: {
     accountId,
     draftRef,
     getRole: () => collab.readOnly ? "viewer" : noteRoleRef.current,
-    isCollabActive: () => collabConnectedRef.current,
-    isOnline: () => isOnline(),
+    isCollabActive: () => collab.connectionSynced,
+    isOnline: () => isOnline() && !awaitingResync,
     isTaskNoteLinkEnabled,
     createTransport: () => createSupabaseNoteSaveTransport(supabase, noteId),
     consumeSkipFlush: () => {
@@ -846,12 +845,14 @@ function NoteEditorContent({ noteId, invalidateRef }: {
   // X1：联网后立即同步未保存改动（含滞留的离线创建）；断网瞬间如实点亮待同步
   useEffect(() => {
     if (!saveSession || recoveryDraft) return;
-    if (online) {
-      if (saveSession.isDirty() || findNoteCreate(localStorage, noteId)) void saveSession.flush();
+    if (online && !awaitingResync) {
+      if (!saveSession.getUiState().conflict && (saveSession.isDirty() || findNoteCreate(localStorage, noteId))) {
+        void saveSession.flush();
+      }
     } else if (saveSession.isDirty()) {
       saveSession.markOfflinePending();
     }
-  }, [online, noteId, saveSession, recoveryDraft]);
+  }, [online, awaitingResync, noteId, saveSession, recoveryDraft]);
 
   // R05：同步块待同步状态聚合——存在未同步块时页面不得宣称全部已同步
   useEffect(() => {
@@ -1031,6 +1032,7 @@ function NoteEditorContent({ noteId, invalidateRef }: {
       return true;
     });
     editor.commands.focus(cursorPos ?? "start");
+    editor.view.focus();
     if (!title.trim()) {
       handleTitleChange(starterTemplateDefaultTitle(id, new Date()));
     }

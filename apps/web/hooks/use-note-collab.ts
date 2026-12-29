@@ -81,6 +81,8 @@ export interface NoteCollab {
   readOnly: boolean;
   /** 首次同步至少完成过一次。降级后保持 true，是否仍允许写入另看 provider / readOnly。 */
   synced: boolean;
+  /** 当前连接也已收完同步。网络或 socket 先恢复时，尚不能把离线单方内容当作合并版提交。 */
+  connectionSynced: boolean;
   connected: boolean;
   status: CollabStatus;
   selfClientId: number | null;
@@ -118,6 +120,7 @@ export function useNoteCollab({
   const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
   const [peers, setPeers] = useState<CollabPeer[]>([]);
   const [synced, setSynced] = useState(false);
+  const [connectionSynced, setConnectionSynced] = useState(false);
   const [readOnly, setReadOnly] = useState(false);
   const [hasRoomContent, setHasRoomContent] = useState(false);
   const [connected, setConnected] = useState(false);
@@ -209,6 +212,7 @@ export function useNoteCollab({
       setProvider(null);
       setStatus("error");
       setConnected(false);
+      setConnectionSynced(false);
     };
     setStatus("connecting");
     // 门控计时从会话建立起点算（A05 实测教训）：若从 provider 创建起算，
@@ -263,6 +267,7 @@ export function useNoteCollab({
         onStatus: ({ status: wsStatus }) => {
           if (cancelled || dead) return;
           setConnected(wsStatus === "connected");
+          if (wsStatus !== "connected") setConnectionSynced(false);
           // 首次同步完成前如实反映握手阶段；降级后不再翻回（单向转换）
           setStatus((prev) =>
             prev === "error"
@@ -274,6 +279,7 @@ export function useNoteCollab({
         },
         onAuthenticationFailed: ({ reason }) => {
           if (cancelled || dead) return;
+          setConnectionSynced(false);
           if (authRetries >= AUTH_RETRY_DELAYS_MS.length) {
             degrade();
             return;
@@ -336,6 +342,7 @@ export function useNoteCollab({
       // 独立于鉴权退避的简单指数预算（1s 起、上限 10s），synced 后复位。
       p.on("close", () => {
         if (cancelled || dead) return;
+        setConnectionSynced(false);
         const delay = Math.min(10_000, 1_000 * 2 ** Math.min(closeRetries, 4));
         closeRetries += 1;
         rehandshake(delay);
@@ -369,7 +376,11 @@ export function useNoteCollab({
 
       p.on("synced", () => {
         if (cancelled || dead) return;
+        // 连接可能已自行恢复，不能再让旧的退避定时器切断刚完成的同步。
+        if (retryTimer) clearTimeout(retryTimer);
+        retryTimer = null;
         closeRetries = 0;
+        setConnectionSynced(true);
         if (settled) return;
         settled = true;
         // 首次同步完成：解除门控（effect 起点的计时器在此回收）
@@ -393,6 +404,7 @@ export function useNoteCollab({
       setProvider(null);
       setPeers([]);
       setSynced(false);
+      setConnectionSynced(false);
       setReadOnly(false);
       setHasRoomContent(false);
       setConnected(false);
@@ -417,6 +429,7 @@ export function useNoteCollab({
     hasRoomContent,
     readOnly,
     synced,
+    connectionSynced,
     connected,
     status,
     selfClientId: awarenessRef.current?.clientID ?? null,

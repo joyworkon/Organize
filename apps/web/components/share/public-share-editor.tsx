@@ -70,6 +70,7 @@ export default function PublicShareEditor({
   const pendingRef = useRef(false);
   const savingRef = useRef(false);
   const writableRef = useRef(false);
+  const syncedRef = useRef(false);
   // null 表示没有定时保存，0 是首轮。用轮次区分同步失败后的重试，避免 React
   // 合并同一批次中的 false → true，导致 effect 不再调度。
   const [saveAttempt, setSaveAttempt] = useState<number | null>(null);
@@ -81,10 +82,11 @@ export default function PublicShareEditor({
   // 等实际同步/播种完成再收本地变更。用正文是否仍包含原文来判断会误拦正常改写。
   const editable = !!binding && (!seedContent || collab.hasRoomContent) && !collab.readOnly && !revoked;
   writableRef.current = editable && !quotaBlocked;
+  syncedRef.current = collab.connectionSynced;
 
   const flushSave = useCallback(async (attempt: number) => {
     const json = lastJsonRef.current;
-    if (!json || !pendingRef.current || !writableRef.current || savingRef.current) return;
+    if (!json || !pendingRef.current || !writableRef.current || !syncedRef.current || savingRef.current) return;
     pendingRef.current = false;
     setSaveAttempt(null);
     savingRef.current = true;
@@ -132,11 +134,11 @@ export default function PublicShareEditor({
 
   // 在途保存期间的输入保留在下一轮，不能在前一轮结束前清掉。
   useEffect(() => {
-    if (saveAttempt === null || saving || !editable || quotaBlocked) return;
+    if (saveAttempt === null || saving || !editable || quotaBlocked || !collab.connectionSynced) return;
     const delay = SAVE_THROTTLE_MS * Math.max(1, saveAttempt);
     const timer = setTimeout(() => void flushSave(saveAttempt), delay);
     return () => clearTimeout(timer);
-  }, [saveAttempt, saving, editable, quotaBlocked, flushSave]);
+  }, [saveAttempt, saving, editable, quotaBlocked, collab.connectionSynced, flushSave]);
 
   useEffect(() => {
     const onOnline = () => {
@@ -149,8 +151,14 @@ export default function PublicShareEditor({
 
   // 卸载/切页前尽力补一次快照（fetch keepalive，页面关闭也能发出）
   useEffect(() => {
+    // 访客没有账号草稿。断线时禁止提交单方快照，关闭前提醒保留尚未同步的输入。
+    const warnIfDisconnected = (event: BeforeUnloadEvent) => {
+      if (!writableRef.current || syncedRef.current || !pendingRef.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
     const handler = () => {
-      if (!writableRef.current || !pendingRef.current || !lastJsonRef.current) return;
+      if (!writableRef.current || !syncedRef.current || !pendingRef.current || !lastJsonRef.current) return;
       pendingRef.current = false;
       setSaveAttempt(null);
       void fetch(`/api/public-share/${token}/save`, {
@@ -160,8 +168,10 @@ export default function PublicShareEditor({
         keepalive: true,
       }).catch(() => { pendingRef.current = true; });
     };
+    window.addEventListener("beforeunload", warnIfDisconnected);
     window.addEventListener("pagehide", handler);
     return () => {
+      window.removeEventListener("beforeunload", warnIfDisconnected);
       window.removeEventListener("pagehide", handler);
       handler();
     };
@@ -217,6 +227,9 @@ export default function PublicShareEditor({
           text="今天的编辑次数已达这条链接的上限，改动暂时无法保存（实时会话内仍可编辑）。明天恢复，或请分享者重新分享。"
         />
       ) : null}
+      {editable && !collab.connectionSynced && !quotaBlocked && (
+        <Notice tone="warning" text="正在重新连接。请保持页面打开，连接恢复后再同步这段时间的修改。" />
+      )}
       {!collab.synced && collab.status !== "error" && (
         <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />

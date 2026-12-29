@@ -528,6 +528,14 @@ export function createNoteSaveSession(deps: NoteSaveSessionDeps): NoteSaveSessio
         }
         let lastRound: Awaited<ReturnType<typeof runSaveRound>> | null = null;
         while (dirty) {
+          // 上一轮 RPC / 补交创建等待期间连接或权限可能变化。此时保留新输入等下一次同步。
+          if (!deps.isOnline()) {
+            persistDraft();
+            ui.offlinePending = true;
+            return { status: "offline-pending" };
+          }
+          const role = deps.getRole();
+          if (!role || role === "viewer") return { status: "not-needed" };
           lastRound = await runSaveRound();
           if (lastRound.kind !== "ok") break;
         }

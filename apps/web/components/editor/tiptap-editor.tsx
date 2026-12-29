@@ -432,10 +432,10 @@ export function TipTapEditor({
         // 下方 setEditable effect 内的 syncEditorAriaReadonly 保证任意时刻一致
         ...editorTextboxAria(editable && !collabSeedBlocked),
       },
-      // 原生 selectionchange 晚于鼠标松开。若这时收到他人的光标装饰，视图会用旧选区
-      // 重绘，导致点击首段后仍在末段输入。单击普通正文时先同步落点，其余交互交回插件。
+      // 原生 selectionchange 晚于鼠标松开。装饰刷新或立即输入可能复用旧选区，
+      // 甚至替换之前选中的公式、图表。单击普通正文时先同步落点，其余交互交回插件。
       handleClick: (view, pos, event) => {
-        if (!collab || !view.editable || view.composing || !view.hasFocus() ||
+        if (!view.editable || view.composing || !view.hasFocus() ||
             event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey ||
             !(event.target instanceof Element) ||
             !event.target.closest("p,h1,h2,h3,h4,h5,h6") ||

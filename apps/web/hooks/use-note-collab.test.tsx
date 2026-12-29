@@ -266,11 +266,22 @@ describe("useNoteCollab 会话与 token（072 + A05）", () => {
     expect(out.current?.resolved).toBe(false);
     act(() => p.simulateSynced());
     expect(out.current?.synced).toBe(true);
+    expect(out.current?.connectionSynced).toBe(true);
     expect(out.current?.resolved).toBe(true);
     // 断线重连中不丢 resolved（内容已在本地 ydoc，可继续离线编辑）
     act(() => p.simulateStatus("connecting"));
     expect(out.current?.status).toBe("connecting");
     expect(out.current?.resolved).toBe(true);
+    expect(out.current?.connectionSynced).toBe(false);
+    act(() => p.simulateStatus("connected"));
+    expect(out.current?.connectionSynced).toBe(false);
+    act(() => p.simulateSynced());
+    expect(out.current?.connectionSynced).toBe(true);
+    act(() => p.emit("close"));
+    expect(out.current?.connectionSynced).toBe(false);
+    act(() => p.simulateSynced());
+    act(() => vi.advanceTimersByTime(1200));
+    expect(p.disconnectCount).toBe(0);
     unmount();
   });
 

@@ -267,6 +267,25 @@ describe("note-save-session：冲突", () => {
 });
 
 describe("note-save-session：离线与离线创建", () => {
+  it("上次保存返回前断线，后来的修改暂留本机，重连合并后再发", async () => {
+    let online = true;
+    const { deps, transport } = makeDeps({ isOnline: () => online, isCollabActive: () => online });
+    const session = createNoteSaveSession(deps);
+    session.setContent({ text: "首次" }, "user");
+    const first = session.flush();
+    online = false;
+    session.setContent({ text: "离线" }, "user");
+    expect((await first).status).toBe("offline-pending");
+    expect(transport.save).toHaveBeenCalledTimes(1);
+    expect(session.isDirty()).toBe(true);
+    online = true;
+    session.setContent({ text: "已合并" }, "remote-sync");
+    expect((await session.flush()).status).toBe("saved");
+    expect(vi.mocked(transport.save).mock.calls[1][0]).toMatchObject({
+      pExpectedNoteRevision: null, pContent: { text: "已合并" },
+    });
+  });
+
   it("离线：保留 dirty 并报 offline-pending，不发起请求", async () => {
     const { deps, transport } = makeDeps();
     const session = createNoteSaveSession({ ...deps, isOnline: () => false });

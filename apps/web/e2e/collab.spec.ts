@@ -214,4 +214,62 @@ test("双浏览器并发编辑不丢字，重连后内容合并，快照落库�
   await contextA.close();
   await contextB.close();
 });
+
+test("一端断网期间两人继续编辑，重连第一份快照就包含两端输入", async ({ browser }) => {
+  const a = await browser.newContext();
+  const b = await browser.newContext();
+  try {
+    // Chromium 的 setOffline 可能保留已建立的 WS。断开旧连接但保持原页面和 Y.Doc。
+    await b.addInitScript(() => {
+      const NativeSocket = window.WebSocket;
+      window.WebSocket = class extends NativeSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          window.addEventListener("offline", () => this.close(1000), { once: true });
+        }
+      };
+    });
+    const left = await a.newPage();
+    const right = await b.newPage();
+    await Promise.all([login(left, seed.userA.email, seed.userA.password), login(right, seed.userB.email, seed.userB.password)]);
+    const first = (page: Page) => page.locator(".ProseMirror > p").first();
+    const socket = right.waitForEvent("websocket");
+    await Promise.all([left, right].map(async (page) => {
+      await page.goto(`/notes/${seed.listNoteId}`);
+      await expect(page.locator('.note-page[data-collab-session="ready"] .ProseMirror')).toBeEditable();
+      await expect(page.locator(".ProseMirror [data-id='p-255']")).toHaveText("清单第 256 项");
+    }));
+    const suffix = Date.now().toString(36);
+    const local = "暂离乙" + suffix;
+    const remote = "在线甲" + suffix;
+    const write = async (page: Page, text: string) => {
+      await first(page).click();
+      await page.keyboard.insertText(text);
+      await expect(first(page)).toContainText(text);
+    };
+    const nextSave = (page: Page, text: string) => page.waitForResponse((r) =>
+      r.url().includes("/rpc/save_note_with_tasks") && r.request().method() === "POST" &&
+      JSON.stringify(r.request().postDataJSON().p_content).includes(text), { timeout: 25_000 });
+    const closed = (await socket).waitForEvent("close");
+    await b.setOffline(true);
+    await closed;
+    await right.waitForFunction(() => !navigator.onLine);
+    await write(right, local);
+    const savedA = nextSave(left, remote);
+    await write(left, remote);
+    expect((await (await savedA).json()).status).toBe("ok");
+    await expect(first(left)).not.toContainText(local);
+    await expect(first(right)).not.toContainText(remote);
+    const savedB = nextSave(right, local);
+    await b.setOffline(false);
+    const result = await savedB;
+    expect((await result.json()).status).toBe("ok");
+    expect(result.request().postDataJSON().p_expected_note_revision).toBeNull();
+    expect(JSON.stringify(result.request().postDataJSON().p_content)).toContain(remote);
+    await expect(first(left)).toContainText(local);
+    await expect(first(right)).toContainText(remote);
+  } finally {
+    await Promise.all([a.close(), b.close()]);
+  }
+});
 });
