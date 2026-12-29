@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { pastePlainText } from "./paste-plain-text";
 
 /**
  * 资料库统一入口（阶段 C）e2e：mock 后端模式下验证
@@ -33,6 +34,30 @@ test("统一输入框：多链接逐条保存，逐项可见", async ({ page }) 
   await page.keyboard.press("Enter");
   await expect(page.getByText("Batch one").first()).toBeVisible();
   await expect(page.getByText("Batch two").first()).toBeVisible();
+});
+
+test("勾选粘贴即收录后可连续粘贴，保护批注，刷新后恢复手动确认", async ({ page }) => {
+  await openPage(page, "/library");
+  const input = page.getByLabel("资料库统一输入");
+  const toggle = page.getByRole("checkbox", { name: "粘贴即收录" });
+  const paste = (text: string) => pastePlainText(input, text);
+  await input.focus();
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await expect(input).toBeFocused();
+  const result = page.getByRole("region", { name: "链接导入结果" });
+  expect(await paste("https://example.com/instant-one")).toBe(false);
+  await expect(result.getByRole("link")).toHaveCount(1);
+  await expect(input).toHaveValue("");
+  expect(await paste("https://mp.weixin.qq.com/s/abc\n小林发布了一篇小红书笔记 https://xhslink.com/o/1")).toBe(false);
+  await expect(result.getByRole("link")).toHaveCount(2);
+  await expect(input).toHaveValue("");
+  expect(await paste("我的笔记 https://example.com/own-words")).toBe(true);
+  await expect(result.getByRole("link")).toHaveCount(2);
+  await page.reload();
+  await input.focus();
+  await expect(toggle).not.toBeChecked();
+  expect(await paste("https://example.com/manual-again")).toBe(true);
 });
 
 test("统一输入框：文字夹带链接 → 完整文字存速记，toast 可另存其中链接", async ({ page }) => {

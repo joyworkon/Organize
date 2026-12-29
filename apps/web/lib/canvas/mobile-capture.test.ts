@@ -44,6 +44,18 @@ describe("手机画布添加", () => {
     expect(captureViewport(layout, "gone", 288, 500)).toBeNull();
   });
 
+  it("浏览长便签只按所选便签的宽度放大，从首行开始阅读", () => {
+    const added = append(emptyDoc(), "长文".repeat(200));
+    if (!added.ok) throw new Error(added.message);
+    const layout = computeScene(added.doc, () => 1600);
+    const note = layout.freeItems[0];
+    const focused = captureViewport(layout, note.itemId, 358, 540, { focusOnly: true })!;
+    expect(focused.zoom).toBe(1);
+    expect(focused.x + note.x + note.width / 2).toBe(179);
+    expect(focused.y + note.y).toBe(68);
+    expect(captureViewport(layout, note.itemId, 358, 540)!.zoom).toBeLessThan(focused.zoom);
+  });
+
   it("过长的速记首行只展示一遍，按种类回到来源，不截断成损坏的字符或链接", () => {
     const excerpt = "甲".repeat(198) + "🌱" + "乙".repeat(78) + "🌱丙";
     const first = append(emptyDoc(), { ...article, source_type: "memo", id: "memo/?", title: null, excerpt, url: null });

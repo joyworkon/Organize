@@ -26,7 +26,7 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
-  Download,
+  ArrowDownToLine,
   Eye,
   Loader2,
   Maximize2,
@@ -100,6 +100,10 @@ import { BLOCK_CHROME, computeScene } from "@/lib/canvas/layout";
 import { createCanvasMeasure, useCanvasScene, useFontsReady } from "./use-canvas-scene";
 import { useSourceStatus } from "./use-source-status";
 import { CanvasMobileActions } from "./canvas-mobile-actions";
+import { CanvasLinkDialog, OutlineNotesDialog } from "./canvas-import-dialogs";
+import { buildOutlineNotes, type NotesLayout } from "@/lib/canvas/outline-notes";
+import { appendMobileCapture, stickySnapshot } from "@/lib/canvas/mobile-capture";
+import { CANVAS_LIMITS } from "@/lib/canvas/validation";
 import { CanvasMaterialPanel } from "./canvas-material-panel";
 import {
   excerptSnapshot,
@@ -107,6 +111,7 @@ import {
   fetchReadingSnapshot,
   fetchSourceSnapshot,
   sourceRefFromLibraryItem,
+  type SourceItem,
 } from "@/lib/library/material-source";
 import type { LibraryItem } from "@organize/shared";
 import { CanvasViewportView, clampZoom, zoomToFit, zoomToFitBounds } from "./canvas-viewport";
@@ -196,7 +201,7 @@ function CanvasSession({
   const handledFocus = useRef<string | null>(null);
   const [load, setLoad] = useState<LoadState>({ phase: "loading" });
   const [spaceHeld, setSpaceHeld] = useState(false);
-  const [assetDoc, setAssetDoc] = useState<CanvasDoc | null>(null);
+  const [initialAssetDoc, setInitialAssetDoc] = useState<CanvasDoc | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [findQuery, setFindQuery] = useState("");
@@ -224,8 +229,10 @@ function CanvasSession({
   useEffect(() => {
     setStarterDismissed(false);
   }, [documentId]);
-  /** PNG 导出：目标页面 id（非 null 时挂载离屏静态层并执行一次导出）。 */
-  const [exportJob, setExportJob] = useState<string | null>(null);
+  /** 固定点击时的文档和几何，导出期间的新编辑不会错位。boardId 为空表示整图。 */
+  const [exportJob, setExportJob] = useState<{
+    boardId: string | null; doc: CanvasDoc; scene: ReturnType<typeof computeScene>; title: string;
+  } | null>(null);
   const exportStageRef = useRef<HTMLDivElement | null>(null);
   const exportingRef = useRef(false);
   const [contextMenu, setContextMenu] = useState<CanvasContextMenuRequest | null>(null);
@@ -239,9 +246,15 @@ function CanvasSession({
   }, []);
   const [userId, setUserId] = useState("");
   const narrow = useIsNarrowViewport();
-  const [minimapOpen, toggleMinimap] = useMinimapOpen(narrow);
+
   /** 左侧面板折叠（窄空间可折叠，默认展开）。 */
   const [panelOpen, setPanelOpen] = useState(true);
+  const [workAreaWidth, setWorkAreaWidth] = useState(0);
+  const compact = workAreaWidth > 0 && workAreaWidth < 820;
+  const [minimapOpen, toggleMinimap] = useMinimapOpen(narrow || compact);
+  const pendingFit = useRef<"all" | CanvasSelection>(null);
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [linkDraft, setLinkDraft] = useState<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   /** 自由放置「自由图片」的独立选择器（显式次级入口）。 */
   const freeImageInputRef = useRef<HTMLInputElement | null>(null);
@@ -272,6 +285,7 @@ function CanvasSession({
   const draftWriteFailed = useCanvasSelector(store, useCallback((s) => s.draftWriteFailed, []));
   const recovered = useCanvasSelector(store, useCallback((s) => s.recoveredFromDraft, []));
   const revision = useCanvasSelector(store, useCallback((s) => s.revision, []));
+  const tool = useCanvasSelector(store, useCallback((s) => s.tool, []));
   const viewport = useCanvasSelector(store, useCallback((s) => s.viewport, []));
   const selection = useCanvasSelector(store, useCallback((s) => s.selection, []));
   const editingBlockId = useCanvasSelector(store, useCallback((s) => s.editingBlockId, []));
@@ -319,7 +333,7 @@ function CanvasSession({
       if (cancelled) return;
       persistence.current = bindCanvasPersistence(store, uid, remote.row, draft, readOnly);
       loadedWorkspace.current = { documentId, store };
-      setAssetDoc(store.getState().doc);
+      setInitialAssetDoc(store.getState().doc);
       setLoad({ phase: "ready" });
       if (readOnly) return;
       unsub = store.subscribe((state, prev) => {
@@ -341,12 +355,18 @@ function CanvasSession({
       unsub?.();
       persistence.current?.dispose();
       persistence.current = null;
+      // 当前会话的预览供撤销、重做复用。离开画布时释放，文档中只保留持久地址。
+      for (const url of new Set(Object.values(store.getState().assetUrls))) {
+        if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+      }
     };
   }, [documentId, readOnly, store, measurer, seed]);
 
-  // 图片解析不阻塞草稿订阅。切换到云端版本后，旧的异步结果不再写入。
+  // 演示模式新增、粘贴、替换的图片也需要读本机 Blob。真实上传有自己的预览和
+  // 存储地址，只需首次打开时恢复未上传的本机图，避免每次编辑都扫描整篇文档。
+  const assetDoc = isMockBackend() ? doc : initialAssetDoc;
   useEffect(() => {
-    if (!assetDoc) return;
+    if (!assetDoc || !userId || load.phase !== "ready") return;
     let cancelled = false;
     void (async () => {
       // 解析本机图片（mock-image: / pending）为可渲染对象 URL
@@ -362,15 +382,20 @@ function CanvasSession({
         if (item.block.type === "image" && item.block.asset)
           assets.push({ blockId: item.id, asset: item.block.asset });
       for (const entry of assets) {
-        if (!entry.asset.url || entry.asset.url.startsWith("mock-image:")) {
-          const url = await resolveAssetUrl(entry.asset, userId);
+        if (entry.asset.url && !entry.asset.url.startsWith("mock-image:")) continue;
+        const key = displayKey(entry.blockId, entry.asset);
+        if (store.getState().assetUrls[key]) continue;
+        const url = await resolveAssetUrl(entry.asset, userId);
+        if (cancelled || store.getState().assetUrls[key]) {
+          if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
           if (cancelled) return;
-          if (url) store.getState().setAssetUrl(displayKey(entry.blockId, entry.asset), url);
+        } else if (url) {
+          store.getState().setAssetUrl(key, url);
         }
       }
     })();
     return () => { cancelled = true; };
-  }, [assetDoc, userId, store]);
+  }, [assetDoc, userId, store, load.phase]);
 
   const selectCloud = (row: CanvasRow) => {
     if (persistence.current?.discardForCloud(row)) onUseCloud(row, userId);
@@ -434,6 +459,30 @@ function CanvasSession({
 
   // ---------------- 工具条动作 ----------------
 
+  // 按实际工作区宽度判断，兼容侧栏开合。空间不足时，添加和属性面板交替使用。
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!shell || load.phase !== "ready") return;
+    let previousWidth = 0;
+    const update = () => {
+      const width = shell.clientWidth;
+      if (!width) return;
+      setWorkAreaWidth(width);
+      if (width < 640 && (!previousWidth || previousWidth >= 640)) setPanelOpen(false);
+      if (width >= 820 && previousWidth > 0 && previousWidth < 640) setPanelOpen(true);
+      previousWidth = width;
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(shell);
+    return () => observer.disconnect();
+  }, [load.phase]);
+
+  useEffect(() => {
+    if (compact && selection && selection.kind !== "connector") setPanelOpen(false);
+  }, [compact, selection]);
+
   /** 浮动添加/属性面板覆盖的区域不算可用画布，新建与适合全部使用同一矩形。 */
   const visibleViewportNow = useCallback(() => {
     const shell = shellRef.current;
@@ -472,6 +521,35 @@ function CanvasSession({
       rect ?? { width: 1200, height: 800 },
     );
   }, [scene, store, visibleViewportNow]);
+
+  // 首次打开已有内容或工作区宽度变化时重定位，不因文档更新而重置手动视口或深链接。
+  const fitted = useRef<{ id: string; mobile: boolean; width: number } | null>(null);
+  useEffect(() => {
+    if (load.phase !== "ready" || !fontsReady || loadedWorkspace.current?.documentId !== documentId) return;
+    // 宽度跨过断点且已有选区时，先等左、右面板完成切换。不能把过渡帧记为已定位。
+    if (compact && panelOpen && selection && selection.kind !== "connector") return;
+    const previous = fitted.current;
+    if (!workAreaWidth || (previous?.id === documentId && previous.mobile === mobileMode && previous.width === workAreaWidth)) return;
+    const updated = { id: documentId, mobile: mobileMode, width: workAreaWidth };
+    if (focusBlockId !== null || isCanvasDocEmpty(doc) || (!previous && store.getState().localSeq > 0)) {
+      fitted.current = updated;
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      fitted.current = updated;
+      fitAll();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [load.phase, fontsReady, documentId, doc, mobileMode, fitAll, focusBlockId, store, workAreaWidth, compact, panelOpen, selection]);
+
+  // 选中时紧凑布局会把添加面板换成属性栏。等布局提交后再取可用宽度，避免内容藏到右面板后。
+  useEffect(() => {
+    const target = pendingFit.current;
+    if (!target || (compact && panelOpen && selection)) return;
+    pendingFit.current = null;
+    if (target === "all") fitAll();
+    else fitSelection(target);
+  }, [compact, panelOpen, selection, fitAll, fitSelection]);
 
   // ---------------- 画布内查找（只读 UI） ----------------
 
@@ -555,14 +633,14 @@ function CanvasSession({
 
   /** 导出入口（属性栏/大纲/把手/预览指示条共用）：只读副作用，不写文档。 */
   const startBoardExport = useCallback(
-    (boardId: string) => {
+    (boardId: string | null) => {
       if (exportingRef.current) return;
       if (!membersForBoardExport(store.getState().doc, scene, boardId)) {
         toast({ title: "无法导出", description: "页面不存在或画布为空", variant: "destructive" });
         return;
       }
       exportingRef.current = true;
-      setExportJob(boardId);
+      setExportJob({ boardId, doc: store.getState().doc, scene, title: store.getState().title });
     },
     [scene, store],
   );
@@ -573,14 +651,13 @@ function CanvasSession({
     let cancelled = false;
     const raf = requestAnimationFrame(() => {
       void (async () => {
-        const state = store.getState();
         try {
           await runBoardExport({
             stage: exportStageRef.current,
-            boardId: exportJob,
-            doc: state.doc,
-            scene,
-            canvasTitle: state.title,
+            boardId: exportJob.boardId,
+            doc: exportJob.doc,
+            scene: exportJob.scene,
+            canvasTitle: exportJob.title,
             fontsReady,
           });
           if (!cancelled) toast({ title: "已导出 PNG" });
@@ -677,6 +754,7 @@ function CanvasSession({
       pointer: request.world,
       explicit,
       atPointer: request.scope === "canvas",
+      onShareText: setLinkDraft,
       onInsertEmbed: (url, pasteExplicit) => embedInsertRef.current?.(url, pasteExplicit),
     });
   }, [fitAll, scene, store]);
@@ -990,26 +1068,51 @@ function CanvasSession({
 
   /**
    * 空白画布「快速开始」：以可用视口中心为锚点，一次事务插入整套结构（⌘Z 一步回到空白），
-   * 然后按最新文档现场计算场景并适合视口（React 尚未提交新 scene，不能用闭包里的旧值）。
+   * React 提交最新场景后再按实际可用宽度适合视口。
    */
   const applyStarterTemplate = useCallback(
     (template: CanvasStarterTemplateId) => {
       const state = store.getState();
       if (state.readOnly || state.previewMode || !isCanvasDocEmpty(state.doc)) return;
       const center = worldCenterNow();
-      state.apply(`快速开始：${canvasStarterTemplateName(template)}`, (d) =>
+      pendingFit.current = "all";
+      if (compact) setPanelOpen(false);
+      state.apply("快速开始 " + canvasStarterTemplateName(template), (d) =>
         applyCanvasStarterTemplate(d, { template, center }),
       );
-      const rect = visibleViewportNow();
-      const liveScene = computeScene(store.getState().doc, createCanvasMeasure(measurer));
-      zoomToFit(
-        liveScene,
-        (vp) => store.getState().setViewport({ ...vp, x: (vp.x ?? 0) + (rect?.x ?? 0), y: (vp.y ?? 0) + (rect?.y ?? 0) }),
-        rect ? { width: rect.width, height: rect.height } : { width: 1200, height: 800 },
-      );
     },
-    [store, measurer, worldCenterNow, visibleViewportNow],
+    [store, worldCenterNow, compact],
   );
+
+  /** 导入整组便签只占一个历史记录。等属性栏挂载后再按选区实测范围定位。 */
+  const commitNotes = (label: string, next: CanvasDoc, ids: string[]) => {
+    const state = store.getState();
+    const target = ids.length === 1 ? { kind: "free" as const, itemId: ids[0] } :
+      { kind: "frees" as const, itemIds: ids };
+    pendingFit.current = target;
+    if (compact) setPanelOpen(false);
+    state.setTool("select");
+    state.apply(label, () => ({ doc: next, focus: target }));
+  };
+
+  const addOutline = (text: string, layout: NotesLayout) => {
+    const state = store.getState();
+    if (state.readOnly || state.previewMode || mobileMode) return "请先回到桌面编辑模式";
+    const result = buildOutlineNotes(state.doc, text, layout, worldCenterNow(), createCanvasMeasure(measurer));
+    if (!result.ok) return result.message;
+    commitNotes(layout === "tree" ? "生成分支图" : "批量添加便签", result.doc, result.ids);
+    return null;
+  };
+
+  const insertSourceNote = (item: SourceItem) => {
+    const state = store.getState();
+    if (state.readOnly || state.previewMode || mobileMode) return "请先回到桌面编辑模式";
+    const live = computeScene(state.doc, createCanvasMeasure(measurer));
+    const result = appendMobileCapture(state.doc, live, { kind: "source", item });
+    if (!result.ok) return result.message;
+    commitNotes("添加资料便签", result.doc, [result.itemId]);
+    return null;
+  };
 
   /** 链接 / 视频插入编排（添加面板 prompt 与粘贴 URL 两入口共用）。 */
   const runEmbedInsert = useCallback(
@@ -1260,12 +1363,16 @@ function CanvasSession({
   const refreshMaterialSnapshot = useCallback(
     async (blockId: string) => {
       const state = store.getState();
-      const block = state.doc.boards
-        .flatMap((b) => b.regions)
-        .flatMap((r) => r.sections)
-        .flatMap((s) => s.columns)
-        .flatMap((c) => c.blocks)
-        .find((bl) => bl.id === blockId);
+      if (state.readOnly || state.previewMode) return;
+      const free = state.doc.freeItems.find((item) => item.block.id === blockId);
+      const block = findBlockLocation(state.doc, blockId)?.block ?? free?.block;
+      const current = () => {
+        const live = store.getState();
+        const latest = findBlockLocation(live.doc, blockId)?.block ?? live.doc.freeItems.find((item) => item.block.id === blockId)?.block;
+        if (!live.readOnly && !live.previewMode && JSON.stringify(latest) === JSON.stringify(block)) return true;
+        toast({ title: "画布内容已更改，已保留当前内容" });
+        return false;
+      };
       const ref =
         block && (block.type === "materialCard" || block.type === "text" || block.type === "image")
           ? block.sourceRef
@@ -1274,6 +1381,7 @@ function CanvasSession({
       try {
         const supabase = createClient();
         const snapshot = await fetchSourceSnapshot(supabase, ref);
+        if (!current()) return;
         if (!snapshot) {
           toast({ title: "来源已删除或无权限", description: "已保留画布中的快照内容。", variant: "destructive" });
           return;
@@ -1287,6 +1395,7 @@ function CanvasSession({
           const blob = await fetchImageBlob(snapshot.imageSrc);
           const file = new File([blob], snapshot.imageAlt || "source-image", { type: blob.type || "image/png" });
           const outcome = await uploadCanvasImage(file, userId || "anonymous");
+          if (!current()) return;
           store.getState().apply("更新快照", (d) =>
             updateMaterialSnapshot(d, { blockId, asset: outcome.asset, alt: snapshot.imageAlt ?? undefined, sourceRef: snapshot.sourceRef }),
           );
@@ -1301,7 +1410,8 @@ function CanvasSession({
           updateMaterialSnapshot(d, {
             blockId,
             title: snapshot.title,
-            text: snapshot.text,
+            text: free ? stickySnapshot({ id: ref.id, source_type: ref.kind, title: snapshot.title,
+              excerpt: snapshot.text, url: snapshot.sourceRef.url ?? null }).text : snapshot.text,
             sourceRef: snapshot.sourceRef,
           }),
         );
@@ -1412,6 +1522,15 @@ function CanvasSession({
           aria-label="查找画布内容" title={`查找（${shortcutLabels.mod}F）`} onClick={openFind}>
           <Search className="h-4 w-4" />
         </Button>
+        {!mobileMode && (
+          <Button type="button" variant="ghost" size="icon" className="canvas-export-all shrink-0 gap-1.5 text-muted-foreground xl:w-auto xl:px-2"
+            aria-label="导出整张画布为 PNG" title={exportingBoard ? "正在导出…" : "导出整张画布为 PNG"}
+            disabled={exportingBoard || (!doc.boards.length && !doc.freeItems.length)}
+            onClick={() => startBoardExport(null)}>
+            <ArrowDownToLine className="h-4 w-4" />
+            <span className="hidden text-xs xl:inline">{exportingBoard ? "导出中…" : "导出整图"}</span>
+          </Button>
+        )}
         {readOnly && (
           <div className="canvas-header-actions">
             <Button
@@ -1431,7 +1550,7 @@ function CanvasSession({
                 startBoardExport(first.id);
               }}
             >
-              <Download className="h-4 w-4" /> {exportingBoard ? "正在导出…" : "导出 PNG"}
+              <ArrowDownToLine className="h-4 w-4" /> {exportingBoard ? "正在导出…" : "导出 PNG"}
             </Button>
           </div>
         )}
@@ -1518,19 +1637,21 @@ function CanvasSession({
             <div className="canvas-add-panel-topbar">
               <Button
                 type="button"
-                variant={selection === null ? "secondary" : "ghost"}
+                variant={tool === "select" ? "secondary" : "ghost"}
                 size="icon"
                 className="shrink-0"
-                aria-pressed={selection === null}
+                aria-pressed={tool === "select"}
                 title="选择（点击空白取消选择）"
                 aria-label="选择工具"
                 onClick={() => {
+                  store.getState().setTool("select");
                   store.getState().select(null);
                   store.getState().stopEdit();
                 }}
               >
                 <MousePointerClick className="h-4 w-4" />
               </Button>
+              <span className="canvas-tool-title">画布工具</span>
               <Button
                 type="button"
                 variant="ghost"
@@ -1546,8 +1667,10 @@ function CanvasSession({
             <CanvasAddPanel
               store={store}
               hint={insertHint}
-              narrow={narrow}
+              narrow={narrow || compact}
               onAddBlock={addBlock}
+              onOutline={() => setOutlineOpen(true)}
+              onCollectLink={() => setLinkDraft("")}
               onAddBlankBoard={addBlankBoard}
               onAddLandingBoard={addLandingBoard}
               onAddFreeText={addFreeText}
@@ -1563,6 +1686,10 @@ function CanvasSession({
               material={
                 <CanvasMaterialPanel
                   onInsertCard={insertMaterialCard}
+                  onInsertNote={(item) => {
+                    const error = insertSourceNote(item);
+                    toast(error ? { title: MATERIAL_ADD_ERROR, description: error, variant: "destructive" } : { title: MATERIAL_ADD_SUCCESS });
+                  }}
                   onInsertExcerpt={insertMaterialExcerpt}
                   onInsertImage={(item) => void insertMaterialImage(item)}
                 />
@@ -1631,6 +1758,7 @@ function CanvasSession({
           }}
           onReplaceImage={onReplaceImage}
           onInsertFiles={onInsertFiles}
+          onShareText={setLinkDraft}
           onInsertEmbed={(url, explicit) => void runEmbedInsert(url, explicit)}
           onOpenContextMenu={openContextMenu}
           onExportBoard={startBoardExport}
@@ -1639,13 +1767,14 @@ function CanvasSession({
       </div>
 
       {/* 右侧属性栏 */}
-      {interactive && (
+      {interactive && (!compact || !panelOpen) && (
         <CanvasPropertyBar
           store={store}
           measurer={measurer}
           onReplaceImage={onReplaceImage}
           sourceStatuses={sourceStatuses}
           onRefreshSource={(blockId) => void refreshMaterialSnapshot(blockId)}
+          onCollectLink={setLinkDraft}
           freeBoxes={scene.freeItems}
           scene={scene}
           onExportBoard={startBoardExport}
@@ -1666,14 +1795,10 @@ function CanvasSession({
         >
           <Minus className="h-4 w-4" />
         </Button>
-        {narrow ? (
-          <Button type="button" variant="ghost" size="icon" className="canvas-zoom-value"
+        <Button type="button" variant="ghost" size="icon" className="canvas-zoom-value" aria-live="polite"
             aria-label="重置为 100%" title="重置为 100%" onClick={() => changeCanvasZoom(1)}>
             {Math.round(viewport.zoom * 100)}%
           </Button>
-        ) : (
-          <span className="canvas-zoom-value" aria-live="polite">{Math.round(viewport.zoom * 100)}%</span>
-        )}
         <Button
           type="button"
           variant="ghost"
@@ -1685,11 +1810,6 @@ function CanvasSession({
         >
           <Plus className="h-4 w-4" />
         </Button>
-        {!narrow && (
-          <Button type="button" variant="ghost" size="sm" aria-label="重置为 100%" onClick={() => changeCanvasZoom(1)} title={`重置为 100%（${shortcutLabels.mod}0）`}>
-            100%
-          </Button>
-        )}
         <Button
           type="button"
           variant="ghost"
@@ -1723,13 +1843,17 @@ function CanvasSession({
         )}
       </div>
       <CanvasMinimap
-        open={minimapOpen}
+        open={minimapOpen && (doc.boards.length > 0 || doc.freeItems.length > 0)}
         scene={scene}
         names={Object.fromEntries(doc.boards.map((board) => [board.id, board.name]))}
         viewport={viewport}
         shellRef={shellRef}
         onViewport={(next) => store.getState().setViewport(next)}
       />
+      {interactive && outlineOpen && <OutlineNotesDialog remaining={CANVAS_LIMITS.maxFreeItems - doc.freeItems.length}
+        onClose={() => setOutlineOpen(false)} onCreate={addOutline} />}
+      {interactive && linkDraft !== null && <CanvasLinkDialog key={documentId} initial={linkDraft} userId={userId}
+        onClose={() => setLinkDraft(null)} onInsert={insertSourceNote} />}
       <CanvasShortcutsDialog open={showShortcuts} onOpenChange={setShowShortcuts} labels={shortcutLabels} />
       {contextMenu && (
         <CanvasClipboardMenu
@@ -1783,7 +1907,7 @@ function CanvasSession({
               disabled={exportingBoard}
               onClick={() => startBoardExport(pagerBoard.id)}
             >
-              <Download className="h-4 w-4" />
+              <ArrowDownToLine className="h-4 w-4" />
             </Button>
             <span className="canvas-preview-pager-exit">Esc 退出</span>
           </div>
@@ -1798,12 +1922,12 @@ function CanvasSession({
       {exportJob !== null && (
         <div className="canvas-export-stage" ref={exportStageRef} aria-hidden="true">
           <CanvasBoardExportSurface
-            doc={doc}
-            scene={scene}
+            doc={exportJob.doc}
+            scene={exportJob.scene}
             store={store}
             assetUrls={assetUrls}
             sourceStatuses={sourceStatuses}
-            boardId={exportJob}
+            boardId={exportJob.boardId}
           />
         </div>
       )}

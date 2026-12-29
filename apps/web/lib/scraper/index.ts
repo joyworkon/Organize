@@ -8,6 +8,10 @@ import {
   safeFetchHtml,
   type HttpRequester,
 } from "./safe-fetch";
+import { fetchXPost, parseXPage, xPostId } from "./x-post";
+import { wechatPictureUrls, xhsDetailMap } from "./social-state";
+import { readingPlatform } from "@/lib/reading/platform";
+import { PUBLIC_PREVIEW_MARKER } from "@/lib/reading/source";
 import type { AddressLookup } from "./url-safety";
 
 const FETCH_TIMEOUT = 15000;
@@ -48,6 +52,7 @@ export async function scrapeUrl(
   options: ScrapeOptions = {}
 ): Promise<{ data?: ScrapeResult; error?: ScrapeError }> {
   const { timeout = FETCH_TIMEOUT, userAgent = USER_AGENT } = options;
+  const end = Date.now() + timeout;
   let html: string;
   let finalUrl: URL;
   try {
@@ -62,6 +67,10 @@ export async function scrapeUrl(
     html = result.html;
     finalUrl = result.finalUrl;
   } catch (error) {
+    if (error instanceof SafeFetchError && error.code === "HTTP_ERROR" && xPostId(new URL(url))) {
+      const post = await fetchXPost(new URL(url), { ...options, userAgent, timeout: end - Date.now() });
+      if (post) return finishArticle(post, new URL(url));
+    }
     if (error instanceof SafeFetchError) {
       return {
         error: {
@@ -74,41 +83,100 @@ export async function scrapeUrl(
     return { error: { code: "FETCH_FAILED", message: "无法获取页面内容" } };
   }
 
-  // 解析内容
   try {
-    const result = parseHtml(html, finalUrl);
-    const content = normalizeContentImages(result.content, finalUrl);
-    // 入库前清洗 HTML：移除脚本/事件处理器等，防止存储型 XSS
-    return { data: { ...result, content: sanitizeContent(content) } };
+    const original = new URL(url);
+    // 已知原文平台或条目编号时，失效跳转不能把其它文章的内容存到原链接下。
+    const platform = readingPlatform(original.hostname);
+    if (platform === "wechat" && readingPlatform(finalUrl.hostname) !== platform) {
+      return unavailable("微信公众号未返回原文，可能需要在微信内验证");
+    }
+    if (platform === "xiaohongshu") {
+      const noteId = xiaohongshuNoteId(original);
+      if (readingPlatform(finalUrl.hostname) !== platform || (noteId && noteId !== xiaohongshuNoteId(finalUrl))) {
+        return unavailable("小红书笔记当前不可访问");
+      }
+    }
+    const $ = cheerio.load(html);
+    const requestedPost = xPostId(original);
+    const finalPost = xPostId(finalUrl);
+    if (requestedPost || finalPost) {
+      const postUrl = requestedPost ? original : finalUrl;
+      const samePost = finalPost && (!requestedPost || requestedPost === finalPost) &&
+        !declaresDifferentItem($, finalUrl, finalPost, xPostId);
+      const page = samePost ? parseXPage($, finalUrl) : null;
+      const data = page && !page.previewOnly ? page :
+        await fetchXPost(postUrl, { ...options, userAgent, timeout: end - Date.now() }) ?? page;
+      if (!data) return unavailable("X 暂未提供这条推文的公开内容");
+      if (data !== page && page?.cover_image) {
+        const images = cheerio.load(page.content, null, false);
+        data.content += images("figure").toString();
+        data.cover_image = page.cover_image;
+      }
+      return finishArticle(data, postUrl);
+    }
+    return finishArticle(parseHtml(html, finalUrl, $), finalUrl);
   } catch {
-    return { error: { code: "PARSE_FAILED", message: "无法解析页面内容" } };
+    return unavailable("无法解析页面内容");
   }
 }
 
-/**
- * 解析 HTML 提取文章信息
- */
-function parseHtml(html: string, url: URL): ScrapeResult {
-  // 微信公众号文章：使用专用解析器（Readability 无法处理其隐藏正文容器）
-  if (url.hostname === "mp.weixin.qq.com") {
-    const wechat = parseWechat(html, url);
-    if (wechat) return wechat;
-  }
+function unavailable(message: string): { error: ScrapeError } {
+  return { error: { code: "PARSE_FAILED", message } };
+}
 
-  const $ = cheerio.load(html);
+/** 页面未跳转也可能只返回推荐内容。只在明确提供了同平台的另一条编号时排除。 */
+function declaresDifferentItem(
+  $: cheerio.CheerioAPI, url: URL, expected: string, identify: (candidate: URL) => string | null | undefined,
+) {
+  for (const el of $('head link[rel~="canonical"][href], head meta[property="og:url"][content]').toArray()) {
+    const value = $(el).attr(el.name === "link" ? "href" : "content");
+    if (!value) continue;
+    try {
+      const id = identify(new URL(value, url));
+      if (id && id !== expected) return true;
+    } catch { /* 无效的元数据不能用于判断条目归属 */ }
+  }
+  return false;
+}
+
+function finishArticle(result: ScrapeResult, url: URL): { data: ScrapeResult } | { error: ScrapeError } {
+  const content = sanitizeContent(normalizeContentImages(result.content, url));
+  const $ = cheerio.load(content, null, false);
+  const text = $.root().text().replace(/[\s\u200b-\u200d\ufeff]+/g, " ").trim();
+  if (!text && !$("img[src]").length) return unavailable("网页没有可读取的正文或图片");
+  return { data: {
+    ...result, content: result.previewOnly ? PUBLIC_PREVIEW_MARKER + content : content,
+    title: result.title.trim() || text.slice(0, 70) || url.hostname,
+    excerpt: (result.excerpt.trim() || text).slice(0, 500),
+    cover_image: result.cover_image || $("img[src]").first().attr("src") || null,
+  } };
+}
+
+function parseHtml(html: string, url: URL, $: cheerio.CheerioAPI): ScrapeResult {
+  if (url.hostname === "mp.weixin.qq.com") {
+    const wechat = parseWechat($, url);
+    if (!wechat) throw new Error("微信未提供原文");
+    return wechat;
+  }
+  const pageTitle = $("title").first().text().trim();
+  if (/^(?:Just a moment\.{0,3}|Attention Required! \| Cloudflare|Access Denied|安全验证|访问验证|请输入验证码|人机验证|环境异常|403 Forbidden|404 Not Found)$/i.test(pageTitle) ||
+    ($("#captcha-form, #challenge-running, #js_verify").length && !$("article").length)) {
+    throw new Error("需要访问验证");
+  }
 
   const youtube = parseYoutube($, url);
   if (youtube) return youtube;
 
   const xiaohongshu = parseXiaohongshu(html, $, url);
   if (xiaohongshu) return xiaohongshu;
-  if (isXiaohongshuUnavailablePage($, url)) {
+  if (readingPlatform(url.hostname) === "xiaohongshu") {
     throw new Error("小红书笔记当前不可访问");
   }
 
   const dom = new JSDOM(html, { url: url.toString() });
   const reader = new Readability(dom.window.document);
-  const article = reader.parse();
+  let article;
+  try { article = reader.parse(); } finally { dom.window.close(); }
 
   if (!article) {
     // Fallback: 使用 meta 标签提取基本信息
@@ -130,9 +198,7 @@ function parseHtml(html: string, url: URL): ScrapeResult {
     return {
       url: url.toString(),
       title,
-      content: isXHostname(url.hostname)
-        ? buildXContent(excerpt, coverImage, title)
-        : "",
+      content: $("article, main").first().html() || "",
       excerpt,
       cover_image: coverImage,
       site_name: $("meta[property='og:site_name']").attr("content") || url.hostname,
@@ -148,9 +214,7 @@ function parseHtml(html: string, url: URL): ScrapeResult {
       url
     ) || (article.content ? extractFirstImage(article.content, url) : null);
   // readability 0.6 起 title/content/excerpt 类型为可空，按既有 excerpt 兜底风格收窄
-  const content = isXHostname(url.hostname)
-    ? addXMediaToContent(article.content ?? "", coverImage, article.title || "")
-    : article.content ?? "";
+  const content = article.content ?? "";
 
   return {
     url: url.toString(),
@@ -168,17 +232,7 @@ function parseHtml(html: string, url: URL): ScrapeResult {
 function extractFirstImage(html: string, url: URL): string | null {
   const $ = cheerio.load(html, null, false);
   const img = $("img").first();
-  const lazySource = readFirstAttribute(img, [
-    "data-original",
-    "data-original-src",
-    "data-lazy-src",
-    "data-img-src",
-    "data-actualsrc",
-    "data-url",
-    "data-src",
-    "data-lazyload",
-    "data-echo",
-  ]);
+  const lazySource = readFirstAttribute(img, LAZY_IMAGE_ATTRIBUTES);
   return (
     resolveAssetUrl(lazySource, url) ||
     resolveAssetUrl(img.attr("src"), url) ||
@@ -192,11 +246,11 @@ function resolveAssetUrl(
 ): string | null {
   const raw = value?.trim();
   if (!raw) return null;
-  if (raw.startsWith("data:")) return raw;
+  if (/^data:image\/(?:png|gif|jpeg|webp|avif);base64,/i.test(raw)) return raw;
 
   try {
     const resolved = new URL(raw, baseUrl);
-    if (resolved.protocol !== "http:" && resolved.protocol !== "https:") {
+    if (resolved.username || resolved.password || (resolved.protocol !== "http:" && resolved.protocol !== "https:")) {
       return null;
     }
     if (
@@ -238,6 +292,17 @@ function normalizeContentImages(html: string, baseUrl: URL): string {
   if (!html) return "";
 
   const $ = cheerio.load(html, null, false);
+  $("script, style, iframe, noscript, template, [hidden]").remove();
+  // 外站 CSS、类名不能影响阅读页交互或遮住正文；代码语言交给已有 data-language。
+  $("[style], [class]").removeAttr("style class");
+  $("a[href]").each((_, element) => {
+    const link = $(element);
+    const raw = link.attr("href")?.trim();
+    if (!raw || /^(mailto:|tel:)/i.test(raw)) return;
+    const target = resolveAssetUrl(raw, baseUrl);
+    if (target && !target.startsWith("data:")) link.attr("href", target);
+    else link.removeAttr("href");
+  });
   $("img").each((_, element) => {
     const image = $(element);
     const lazySource = readFirstAttribute(image, LAZY_IMAGE_ATTRIBUTES);
@@ -249,7 +314,9 @@ function normalizeContentImages(html: string, baseUrl: URL): string {
       resolveAssetUrl(image.attr("src"), baseUrl) ||
       responsiveSource;
 
-    if (source) image.attr("src", source);
+    if (!source) { image.remove(); return; }
+    image.attr("src", source);
+    if (image.attr("width") === "0" || image.attr("height") === "0") image.removeAttr("width height");
 
     const normalizedSrcset = normalizeSrcset(
       image.attr("data-srcset") || image.attr("srcset"),
@@ -275,7 +342,9 @@ function normalizeContentImages(html: string, baseUrl: URL): string {
       resolveAssetUrl(source.attr("src"), baseUrl);
 
     if (srcset) source.attr("srcset", srcset);
+    else source.removeAttr("srcset");
     if (src) source.attr("src", src);
+    else source.removeAttr("src");
     source.removeAttr("data-src data-srcset");
   });
 
@@ -323,14 +392,14 @@ function normalizeSrcset(
 ): string | null {
   const raw = value?.trim();
   if (!raw) return null;
-  if (raw.startsWith("data:")) return raw;
+  if (/^data:/i.test(raw)) return /^data:image\/(?:png|gif|jpeg|webp|avif);base64,[A-Za-z0-9+/=]+$/i.test(raw) ? raw : null;
 
   const normalized = raw
     .split(",")
     .map((candidate) => {
       const [source, ...descriptor] = candidate.trim().split(/\s+/);
       const resolved = resolveAssetUrl(source, baseUrl);
-      if (!resolved) return null;
+      if (!resolved || descriptor.length > 1 || (descriptor.length && !/^(?:\d+w|(?:\d*\.)?\d+x)$/.test(descriptor[0]))) return null;
       return [resolved, ...descriptor].join(" ");
     })
     .filter((candidate): candidate is string => Boolean(candidate));
@@ -345,49 +414,37 @@ function normalizeSrcset(
  * 这会导致 Readability 误判为隐藏内容而跳过。图片使用 data-src 懒加载。
  * 因此需要直接提取 #js_content 并修复图片地址。
  */
-function parseWechat(html: string, url: URL): ScrapeResult | null {
-  const $ = cheerio.load(html);
-  const contentEl = $("#js_content");
-
-  if (!contentEl.length) return null;
-
-  // 1. 修复图片：微信用 data-src 懒加载，src 常是透明占位 gif
-  //    兼容多种懒加载字段：微信原生 data-src、秀米/135编辑器 data-original 等
-  contentEl.find("img").each((_, el) => {
-    const $el = $(el);
-    // 优先级：data-original > data-lazy-src > data-img-src > data-src > src
-    const lazySource = readFirstAttribute($el, LAZY_IMAGE_ATTRIBUTES);
-    const normalized =
-      resolveAssetUrl(lazySource, url) ||
-      resolveAssetUrl($el.attr("src"), url);
-
-    if (normalized) {
-      $el.attr("src", normalized);
-    }
-    // 移除懒加载相关属性，避免前端 JS 再次处理
-    $el.removeAttr("data-src data-original data-lazy-src data-img-src");
-    $el.removeAttr("data-type data-ratio data-w data-s");
-    // 确保图片可见（微信有时用 width/height 0 占位），用 max-width 保证响应式
-    $el.removeAttr("width height");
-    $el.css("max-width", "100%").css("height", "auto");
-  });
-
-  // 2. 移除脚本/样式/嵌入等噪音节点
-  contentEl.find("script, style, iframe, svg").remove();
-
-  // 3. 清理所有 data-* 属性（保留 inline style 以维持排版）
-  contentEl.find("*").each((_, el) => {
-    const attribs = (el as { attribs?: Record<string, string> }).attribs;
-    if (attribs) {
-      for (const key of Object.keys(attribs)) {
-        if (key.startsWith("data-")) {
-          $(el).removeAttr(key);
-        }
+function parseWechat($: cheerio.CheerioAPI, url: URL): ScrapeResult | null {
+  const article = $("#js_content").first();
+  if (/\/(?:wappoc_appmsgcaptcha|mp\/verify|mp\/appmsgerr)/i.test(url.pathname) ||
+    ($("#js_verify, #js_unset, #captcha").length && !article.length)) return null;
+  // 普通长文也可能带 picture_page_info_list，正文优先，避免重复拼图。
+  article.find("script, style, iframe, svg, #js_article_bottom_bar").remove();
+  article.find("img").removeAttr("width height");
+  let content = article.html()?.trim() || "";
+  const caption = $("#js_image_desc, #js_picture_desc, .rich_media_content .js_image_desc").first();
+  if (!article.find("img").length) {
+    const photos = new Set<string>();
+    $("script").each((_, script) => {
+      const source = $(script).text();
+      if (!source.includes("picture_page_info_list")) return;
+      for (const raw of wechatPictureUrls(source)) {
+        const image = resolveAssetUrl(raw, url);
+        if (image && /^https:\/\//.test(image)) photos.add(image);
       }
-    }
-  });
-
-  const content = contentEl.html()?.trim() || "";
+    });
+    $("#js_image_list img, #js_picture_list img, .swiper-slide img").each((_, el) => {
+      const img = $(el);
+      const image = resolveAssetUrl(readFirstAttribute(img, LAZY_IMAGE_ATTRIBUTES) || img.attr("src"), url);
+      if (image) photos.add(image);
+    });
+    if (photos.size) {
+      const description = article.text().trim() ? content : caption.html() ||
+        escapeHtml($('meta[property="og:description"]').attr("content") || "").replace(/\r?\n/g, "<br>");
+      content = Array.from(photos, (src, i) =>
+        '<figure><img src="' + escapeHtml(src) + '" alt="图片 ' + (i + 1) + '"></figure>').join("") + description;
+    } else if (!article.text().trim()) return null;
+  }
   if (!content) return null;
 
   const title =
@@ -456,6 +513,7 @@ function parseYoutube(
     excerpt,
     cover_image: coverImage,
     site_name: "YouTube",
+    previewOnly: true,
     author:
       $("meta[itemprop='author']").attr("content") ||
       $("link[itemprop='name']").attr("content") ||
@@ -488,52 +546,9 @@ function extractYoutubeId(url: URL): string | null {
   );
 }
 
-function isXHostname(hostname: string): boolean {
-  const normalized = hostname.toLowerCase();
-  return (
-    normalized === "x.com" ||
-    normalized.endsWith(".x.com") ||
-    normalized === "twitter.com" ||
-    normalized.endsWith(".twitter.com")
-  );
-}
-
-function isXMediaUrl(value: string | null): value is string {
-  if (!value) return false;
-  try {
-    const url = new URL(value);
-    return (
-      (url.hostname === "pbs.twimg.com" &&
-        /^\/(?:media|ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb)\//.test(
-          url.pathname
-        )) ||
-      url.hostname === "video.twimg.com"
-    );
-  } catch {
-    return false;
-  }
-}
-
-function buildXContent(
-  excerpt: string,
-  coverImage: string | null,
-  title: string
-): string {
-  return [
-    isXMediaUrl(coverImage)
-      ? `<figure><img src="${escapeHtml(coverImage)}" alt="${escapeHtml(title)}"></figure>`
-      : "",
-    excerpt ? `<p>${escapeHtml(excerpt).replace(/\r?\n/g, "<br>")}</p>` : "",
-  ].join("");
-}
-
-function addXMediaToContent(
-  content: string,
-  coverImage: string | null,
-  title: string
-): string {
-  if (!isXMediaUrl(coverImage) || content.includes(coverImage)) return content;
-  return `<figure><img src="${escapeHtml(coverImage)}" alt="${escapeHtml(title)}"></figure>${content}`;
+function xiaohongshuNoteId(url: URL): string | undefined {
+  if (!isXiaohongshuHostname(url.hostname)) return undefined;
+  return url.pathname.match(/\/(?:explore|discovery\/item|user\/profile\/[^/]+)\/([^/?]+)/i)?.[1];
 }
 
 function parseXiaohongshu(
@@ -541,11 +556,9 @@ function parseXiaohongshu(
   $: cheerio.CheerioAPI,
   url: URL
 ): ScrapeResult | null {
-  if (!isXiaohongshuHostname(url.hostname)) return null;
-
-  const state = extractXiaohongshuState(html);
-  const noteId =
-    url.pathname.match(/\/(?:explore|discovery\/item)\/([^/?]+)/i)?.[1] || "";
+  const noteId = xiaohongshuNoteId(url);
+  if (!noteId || declaresDifferentItem($, url, noteId, xiaohongshuNoteId)) return null;
+  const state = xhsDetailMap(html);
   const note = findXiaohongshuNote(state, noteId);
   if (!note) return parseXiaohongshuMeta($, url, noteId);
 
@@ -560,6 +573,7 @@ function parseXiaohongshu(
     $("meta[property='og:description']").attr("content")?.trim() ||
     "";
   const imageUrls = extractXiaohongshuImages(note, url);
+  if (!imageUrls.length) imageUrls.push(...xhsMetaImages($, url));
   const content = [
     excerpt ? `<p>${escapeHtml(excerpt).replace(/\r?\n/g, "<br>")}</p>` : "",
     ...imageUrls.map(
@@ -580,7 +594,7 @@ function parseXiaohongshu(
       resolveAssetUrl($("meta[property='og:image']").attr("content"), url),
     site_name: "小红书",
     author: user ? readString(user.nickName) || readString(user.nickname) : null,
-    published_time: readString(note.time),
+    published_time: typeof note.time === "number" && note.time > 0 && note.time < 1e14 ? new Date(note.time < 1e11 ? note.time * 1000 : note.time).toISOString() : readString(note.time),
   };
 }
 
@@ -589,22 +603,13 @@ function isXiaohongshuHostname(hostname: string): boolean {
   return normalized === "xiaohongshu.com" || normalized.endsWith(".xiaohongshu.com");
 }
 
-function isXiaohongshuUnavailablePage(
-  $: cheerio.CheerioAPI,
-  url: URL
-): boolean {
-  if (!isXiaohongshuHostname(url.hostname)) return false;
-
-  const path = url.pathname.replace(/\/+$/, "") || "/";
-  const pageText = `${$("title").text()} ${$("meta[name='description']").attr("content") || ""}`;
-  return (
-    path === "/404" ||
-    path === "/explore" ||
-    /\/(?:explore|discovery\/item)\/[^/]+/i.test(path) ||
-    /当前笔记暂时无法浏览|页面不见了|页面不存在|内容不存在|访问受限/.test(
-      pageText
-    )
-  );
+function xhsMetaImages($: cheerio.CheerioAPI, url: URL): string[] {
+  const photos = new Set<string>();
+  $('meta[property="og:image"], meta[name="twitter:image"]').each((_, el) => {
+    const src = resolveAssetUrl($(el).attr("content"), url);
+    if (src && !/\/\/(?:picasso-static|fe-static)\.xiaohongshu\.com\//i.test(src)) photos.add(src);
+  });
+  return [...photos];
 }
 
 function parseXiaohongshuMeta(
@@ -621,17 +626,13 @@ function parseXiaohongshuMeta(
     $("meta[property='og:description']").attr("content")?.trim() ||
     $("meta[name='description']").attr("content")?.trim() ||
     "";
-  const coverImage =
-    resolveAssetUrl(
-      $("meta[property='og:image']").attr("content") ||
-        $("meta[name='twitter:image']").attr("content"),
-      url
-    ) || null;
+  const photos = xhsMetaImages($, url);
+  const coverImage = photos[0] ?? null;
   const pageText = `${title} ${excerpt}`;
 
   if (
     !title ||
-    /当前笔记暂时无法浏览|页面不存在|内容不存在|访问受限|登录后查看/.test(pageText) ||
+    /当前笔记暂时无法浏览|页面不见了|页面不存在|内容不存在|访问受限|登录后查看|你的生活兴趣社区|你的生活指南|笔记已删除|该笔记已被删除/.test(pageText) ||
     (!excerpt && !coverImage)
   ) {
     return null;
@@ -642,44 +643,23 @@ function parseXiaohongshuMeta(
     title,
     content: [
       excerpt ? `<p>${escapeHtml(excerpt).replace(/\r?\n/g, "<br>")}</p>` : "",
-      coverImage
-        ? `<figure><img src="${escapeHtml(coverImage)}" alt="小红书图片"></figure>`
-        : "",
+      ...photos.map((src) => '<figure><img src="' + escapeHtml(src) + '" alt="小红书图片"></figure>'),
     ].join(""),
     excerpt,
     cover_image: coverImage,
     site_name: "小红书",
+    previewOnly: true,
     author: null,
     published_time: null,
   };
 }
 
-function extractXiaohongshuState(html: string): unknown {
-  const match = html.match(
-    /window\.__INITIAL_STATE__\s*=\s*([\s\S]*?)\s*<\/script>/i
-  );
-  if (!match) return null;
-
-  const source = match[1]
-    .trim()
-    .replace(/;\s*$/, "")
-    .replace(/\b(?:undefined|NaN)\b/g, "null");
-  try {
-    return JSON.parse(source) as unknown;
-  } catch {
-    return null;
-  }
-}
-
-function findXiaohongshuNote(state: unknown, noteId: string): Record<string, unknown> | null {
-  if (!isRecord(state) || !isRecord(state.note)) return null;
-  const noteDetailMap = state.note.noteDetailMap;
-  if (!isRecord(noteDetailMap)) return null;
-
-  const entry =
-    (noteId && noteDetailMap[noteId]) || Object.values(noteDetailMap)[0];
+function findXiaohongshuNote(map: Record<string, unknown> | null, noteId: string) {
+  if (!map) return null;
+  const entry = map[noteId];
   if (!isRecord(entry)) return null;
-  return isRecord(entry.note) ? entry.note : entry;
+  const note = isRecord(entry.note) ? entry.note : entry;
+  return note.noteId && note.noteId !== noteId ? null : note;
 }
 
 function extractXiaohongshuImages(
@@ -692,7 +672,7 @@ function extractXiaohongshuImages(
       ? note.images
       : [];
 
-  return images
+  return [...new Set(images
     .map((item) => {
       if (typeof item === "string") return resolveAssetUrl(item, url);
       if (!isRecord(item)) return null;
@@ -703,14 +683,13 @@ function extractXiaohongshuImages(
       );
       const value =
         item.urlDefault ||
-        item.urlPre ||
         item.urlOriginal ||
         item.url ||
+        item.urlPre ||
         (isRecord(infoUrl) ? infoUrl.url : null);
       return typeof value === "string" ? resolveAssetUrl(value, url) : null;
     })
-    .filter((value): value is string => Boolean(value))
-    .filter((value, index, values) => values.indexOf(value) === index);
+    .filter((value): value is string => Boolean(value)))];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

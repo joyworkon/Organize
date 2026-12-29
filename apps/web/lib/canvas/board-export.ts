@@ -8,7 +8,8 @@
  */
 
 import { findBoard, type CanvasDoc } from "./model";
-import type { Scene } from "./layout";
+import { sceneBounds, type Scene } from "./layout";
+import { connectorPoints } from "./connectors";
 
 export interface ExportBounds {
   x: number;
@@ -18,7 +19,8 @@ export interface ExportBounds {
 }
 
 export interface BoardExportMembers {
-  boardId: string;
+  /** null 表示包含所有页面与自由元素。 */
+  boardId: string | null;
   bounds: ExportBounds;
   /** 与页面相交（含压边）的自由元素 id。 */
   freeItemIds: string[];
@@ -40,8 +42,9 @@ export function rectsIntersect(a: ExportBounds, b: ExportBounds): boolean {
 export function membersForBoardExport(
   doc: CanvasDoc,
   scene: Scene,
-  boardId: string,
+  boardId: string | null,
 ): BoardExportMembers | null {
+  if (boardId === null) return membersForFullExport(doc, scene);
   const sceneBoard = scene.boards.find((board) => board.boardId === boardId);
   if (!sceneBoard || !findBoard(doc, boardId)) return null;
   const bounds: ExportBounds = {
@@ -58,6 +61,39 @@ export function membersForBoardExport(
     .filter((edge) => included.has(edge.from) && included.has(edge.to))
     .map((edge) => edge.id);
   return { boardId, bounds, freeItemIds, connectorIds };
+}
+
+/** 整图以世界坐标为准，独立于当前视口和选择。把连接标签与边缘留白计入范围。 */
+export function membersForFullExport(doc: CanvasDoc, scene: Scene): BoardExportMembers | null {
+  const box = sceneBounds(scene);
+  if (!box) return null;
+  const items = new Map(scene.freeItems.map((item) => [item.itemId, item]));
+  let left = box.x, right = box.x + box.width;
+  const connectorIds: string[] = [];
+  for (const edge of doc.connectors ?? []) {
+    const from = items.get(edge.from), to = items.get(edge.to);
+    if (!from || !to) continue;
+    connectorIds.push(edge.id);
+    if (edge.label) {
+      const { start, end } = connectorPoints(edge, from, to);
+      const midX = (start.x + end.x) / 2;
+      // 14px 标签按全角字预留宽度，空白过短时仍可显示两端文字。
+      const half = Array.from(edge.label).length * 7.5;
+      left = Math.min(left, midX - half);
+      right = Math.max(right, midX + half);
+    }
+  }
+  const pad = 40;
+  return {
+    boardId: null, freeItemIds: [...items.keys()], connectorIds,
+    bounds: { x: left - pad, y: box.y - pad, width: right - left + 2 * pad, height: box.height + 2 * pad },
+  };
+}
+
+/** 高像素比下优先保留清晰度，大场景限制单边及总像素，防止浏览器分配过大的位图。 */
+export function safeExportScale(width: number, height: number, ratio: number) {
+  if (!Number.isFinite(width + height) || width <= 0 || height <= 0) return 0;
+  return Math.min(exportPixelRatio(ratio), 8192 / Math.max(width, height), Math.sqrt(16_000_000 / (width * height)));
 }
 
 /** 文件名里的非法字符（控制字符 + Windows/macOS 保留符号）。 */

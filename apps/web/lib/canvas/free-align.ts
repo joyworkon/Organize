@@ -99,3 +99,32 @@ export function distributeFreeItems(
   }
   return patches;
 }
+
+/** 每行取实际最大高度、每列取实际最大宽度，不改变元素尺寸。按传入顺序排布。 */
+export function gridPositions(members: readonly FreeArrangeMember[], origin: { x: number; y: number }, gap = 24) {
+  if (!members.length || members.some((m) => !finiteMember(m))) return [];
+  const columns = Math.ceil(Math.sqrt(members.length));
+  const widths = Array<number>(columns).fill(0);
+  const heights = Array<number>(Math.ceil(members.length / columns)).fill(0);
+  members.forEach(({ width, height }, i) => {
+    const row = Math.floor(i / columns);
+    widths[i % columns] = Math.max(widths[i % columns], width);
+    heights[row] = Math.max(heights[row], height);
+  });
+  const offsets = (sizes: number[], start: number) => {
+    let offset = start;
+    return sizes.map((size) => { const value = offset; offset += size + gap; return value; });
+  };
+  const x = offsets(widths, origin.x);
+  const y = offsets(heights, origin.y);
+  return members.map((m, i) => ({ itemId: m.id, x: x[i % columns], y: y[Math.floor(i / columns)] }));
+}
+
+export function tidyFreeItems(members: readonly FreeArrangeMember[]): FreePositionPatch[] {
+  const bounds = groupBounds(members);
+  if (!bounds || members.length < 2) return [];
+  const sorted = [...members].sort((a, b) => a.y - b.y || a.x - b.x);
+  const positions = gridPositions(sorted, bounds);
+  if (positions.some(({ x, y }) => Math.abs(x) > 1e6 || Math.abs(y) > 1e6)) return [];
+  return positions.filter((p, i) => changed(p.x, sorted[i].x) || changed(p.y, sorted[i].y));
+}

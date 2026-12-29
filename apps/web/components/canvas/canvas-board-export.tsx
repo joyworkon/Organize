@@ -19,7 +19,7 @@ import type { Scene } from "@/lib/canvas/layout";
 import {
   EXPORT_FONT_STACK,
   exportFileName,
-  exportPixelRatio,
+  safeExportScale,
   fontFaceNeededForText,
   fontFamiliesInStack,
   membersForBoardExport,
@@ -53,13 +53,11 @@ export function CanvasBoardExportSurface({
   store: CanvasStore;
   assetUrls: Record<string, string>;
   sourceStatuses?: SourceStatusMap;
-  boardId: string;
+  boardId: string | null;
 }) {
   const members = membersForBoardExport(doc, scene, boardId);
   if (!members) return null;
-  const board = findBoard(doc, boardId);
-  const sceneBoard = scene.boards.find((entry) => entry.boardId === boardId);
-  if (!board || !sceneBoard) return null;
+  const boards = scene.boards.filter((entry) => boardId === null || entry.boardId === boardId);
   const includeFree = new Set(members.freeItemIds);
   const includeConnector = new Set(members.connectorIds);
   const freeItems = doc.freeItems.filter((item) => includeFree.has(item.id));
@@ -84,20 +82,25 @@ export function CanvasBoardExportSurface({
           draft={null}
           onEditLabel={() => {}}
         />
-        <CanvasBoardView
-          board={board}
-          sceneBoard={sceneBoard}
-          store={store}
-          zoom={1}
-          interactive={false}
-          userId=""
-          assetUrls={assetUrls}
-          selectedBoard={false}
-          selectedRegion={null}
-          selectedBlockIds={[]}
-          editingBlockId={null}
-          sourceStatuses={sourceStatuses ?? new Map()}
-        />
+        {boards.map((sceneBoard) => {
+          const board = findBoard(doc, sceneBoard.boardId);
+          if (!board) return null;
+          return <CanvasBoardView
+            key={board.id}
+            board={board}
+            sceneBoard={sceneBoard}
+            store={store}
+            zoom={1}
+            interactive={false}
+            userId=""
+            assetUrls={assetUrls}
+            selectedBoard={false}
+            selectedRegion={null}
+            selectedBlockIds={[]}
+            editingBlockId={null}
+            sourceStatuses={sourceStatuses ?? new Map()}
+          />;
+        })}
         {freeItems.map((item) => {
           const box = freeBoxes.find((entry) => entry.itemId === item.id);
           if (!box) return null;
@@ -319,15 +322,15 @@ function svgToDataUrl(svg: string): string {
  */
 export async function runBoardExport(opts: {
   stage: HTMLElement | null;
-  boardId: string;
+  boardId: string | null;
   doc: CanvasDoc;
   scene: Scene;
   canvasTitle: string;
   fontsReady: boolean;
 }): Promise<string> {
   const { stage, boardId, doc, scene, canvasTitle, fontsReady } = opts;
-  const board = findBoard(doc, boardId);
-  if (!board) throw new Error("没有可导出的页面");
+  const board = boardId === null ? null : findBoard(doc, boardId);
+  if (boardId !== null && !board) throw new Error("没有可导出的页面");
   const members = membersForBoardExport(doc, scene, boardId);
   if (!members || members.bounds.width <= 0 || members.bounds.height <= 0) {
     throw new Error("页面内容为空，无法导出");
@@ -346,15 +349,23 @@ export async function runBoardExport(opts: {
   clone.insertBefore(style, clone.firstChild);
   const dark = document.documentElement.classList.contains("dark");
   if (dark) clone.classList.add("dark");
-  const xhtml = new XMLSerializer().serializeToString(clone);
 
   const { width, height } = members.bounds;
-  const scale = exportPixelRatio(window.devicePixelRatio || 1);
+  const scale = safeExportScale(width, height, window.devicePixelRatio || 1);
+  if (scale < 0.05 || Math.min(width, height) * scale < 1) {
+    throw new Error("内容过于分散，请将元素移近一些或单独导出页面");
+  }
+  // WebKit 在 SVG 作为图片时可能忽略 foreignObject 内 HTML 的 viewBox 缩放。
+  // 让 SVG 与位图用相同的像素尺寸，只在副本自身缩放，避免高分屏留白或大图被裁。
+  const pixelWidth = Math.round(width * scale);
+  const pixelHeight = Math.round(height * scale);
+  clone.style.transformOrigin = "0 0";
+  clone.style.transform = "scale(" + scale + ")";
+  const xhtml = new XMLSerializer().serializeToString(clone);
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg"${dark ? ' class="dark"' : ""}` +
-    ` width="${Math.round(width * scale)}" height="${Math.round(height * scale)}"` +
-    ` viewBox="0 0 ${width} ${height}">` +
-    `<foreignObject width="${width}" height="${height}">${xhtml}</foreignObject></svg>`;
+    ` width="${pixelWidth}" height="${pixelHeight}" viewBox="0 0 ${pixelWidth} ${pixelHeight}">` +
+    `<foreignObject width="${pixelWidth}" height="${pixelHeight}">${xhtml}</foreignObject></svg>`;
   // Chromium 对 blob: URL 的 foreignObject SVG 判定污染 canvas（toBlob 抛
   // SecurityError）；data: URL 保持 origin-clean，实测同一 SVG 可正常导出。
   const imageUrl = svgToDataUrl(svg);
@@ -368,8 +379,8 @@ export async function runBoardExport(opts: {
   await nextFrame();
 
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
+  canvas.width = pixelWidth;
+  canvas.height = pixelHeight;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("无法创建导出画布上下文");
   ctx.fillStyle = themeBackgroundColor();
@@ -377,7 +388,7 @@ export async function runBoardExport(opts: {
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("PNG 生成失败，请重试");
-  const fileName = exportFileName(canvasTitle, board.name ?? "");
+  const fileName = exportFileName(canvasTitle, board ? board.name ?? "" : "整张画布");
   downloadBlob(blob, fileName);
   return fileName;
 }

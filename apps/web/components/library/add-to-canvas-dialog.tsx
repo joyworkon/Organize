@@ -2,8 +2,7 @@
 
 /**
  * 资料库「添加到画布」（阶段 E）：选择现有画布（或新建）→ 页面 → 区块，
- * 把资料以引用卡片快照追加到该区块末尾（appendMaterialCardToRegion，
- * 一次 PATCH 事务；冲突 409 如实报错不静默覆盖）。
+ * 添加页面卡片或自由便签。新建时连同资料一次创建，已有画布用版本条件写回。
  * 插入后可在画布中继续编辑快照，原资料不受影响。
  */
 
@@ -17,7 +16,9 @@ import {
   patchCanvas,
   type CanvasListItem,
 } from "@/lib/canvas/repository";
-import { appendMaterialCardToRegion } from "@/lib/canvas/commands";
+import { insertLibraryItem } from "@/lib/canvas/library-insert";
+import { CanvasTextMeasurer } from "@/components/canvas/text-measurer";
+import { createCanvasMeasure } from "@/components/canvas/use-canvas-scene";
 import {
   CANVAS_LIST_LOAD_ERROR_MESSAGE,
   nextCanvasItemsAfterLoad,
@@ -27,8 +28,8 @@ import {
   nextBoardsAfterLoad,
 } from "@/lib/canvas/boards-load";
 import { isOnline } from "@/lib/offline/network";
-import { createBoardShape, CANVAS_SCHEMA_VERSION, type CanvasDoc, type CanvasBoard } from "@/lib/canvas/model";
-import { excerptSnapshot, sourceRefFromLibraryItem } from "@/lib/library/material-source";
+import { emptyDoc, type CanvasDoc, type CanvasBoard } from "@/lib/canvas/model";
+import { clipSnapshot } from "@/lib/library/material-source";
 import {
   Dialog,
   DialogContent,
@@ -76,6 +77,7 @@ export function AddToCanvasDialog({
   const submitting = useRef(false);
   const [canvasPickerOpen, setCanvasPickerOpen] = useState(false);
   const [canvasId, setCanvasId] = useState<string>(NEW_CANVAS);
+  const [asSticky, setAsSticky] = useState(false);
   const [boardId, setBoardId] = useState<string>("");
   const [regionId, setRegionId] = useState<string>(NEW_REGION);
   const [loading, setLoading] = useState(false);
@@ -87,6 +89,7 @@ export function AddToCanvasDialog({
   useEffect(() => {
     if (!open) return;
     setCanvasId(NEW_CANVAS);
+    setAsSticky(false);
     setBoardId("");
     setRegionId(NEW_REGION);
     setLoadedCanvas(null);
@@ -171,6 +174,7 @@ export function AddToCanvasDialog({
         // Retries retain the current target; memory is consumed only after successful validation.
         const resolved = resolveCanvasAddTarget(plan.boards, previousTarget ?? currentTarget.current);
         setBoardId(resolved.boardId);
+        if (!plan.boards.length || previousTarget?.sticky) setAsSticky(true);
         setRegionId(resolved.regionId);
         if (previousTarget) remembered.current = null;
       }
@@ -202,6 +206,7 @@ export function AddToCanvasDialog({
     if (id === canvasId) return;
     remembered.current = null;
     setCanvasId(id);
+    setAsSticky(false);
     setBoards([]);
     setBoardId("");
     setRegionId(NEW_REGION);
@@ -217,79 +222,52 @@ export function AddToCanvasDialog({
   }, [item]);
 
   const canSubmit = !saving && !loading && !(loadError && canvases.length === 0)
-    && (canvasId === NEW_CANVAS || (boardId !== "" && !boardsLoading && loadedCanvas?.id === canvasId));
+    && (canvasId === NEW_CANVAS || (!boardsLoading && loadedCanvas?.id === canvasId && (asSticky || !boards.length || !!selectedBoard)));
 
   const submit = useCallback(async () => {
     if (!canSubmit || submitting.current) return;
     submitting.current = true;
     setSaving(true);
     try {
-      let targetCanvasId = canvasId;
-      let content: import("@/lib/canvas/model").CanvasDoc | null = null;
-      let revision = 0;
-
-      if (canvasId === NEW_CANVAS) {
-        // 新建画布：空白页面骨架（标题 + 正文区块），卡片追加到末尾
-        const id = crypto.randomUUID();
-        const board = createBoardShape({ x: 80, y: 80 });
-        content = { schemaVersion: CANVAS_SCHEMA_VERSION, boards: [board], freeItems: [] };
-        const created = await createCanvas({
-          id,
-          title: itemTitle.slice(0, 50),
-          content,
-        });
-        if (!created.ok) {
-          toast({ title: MATERIAL_ADD_ERROR, description: "新建画布失败，请重试", variant: "destructive" });
-          return;
-        }
-        targetCanvasId = id;
-        content = created.row.content;
-        revision = created.row.revision;
-      } else {
-        const res = await getCanvas(canvasId);
-        if (!res.ok) {
-          toast({ title: MATERIAL_ADD_ERROR, description: "读取画布失败，请重试", variant: "destructive" });
-          return;
-        }
-        content = res.row.content;
-        revision = res.row.revision;
-      }
-
-      const targetBoardId = canvasId === NEW_CANVAS ? content.boards[0]?.id : boardId;
-      const targetBoard = content.boards.find((board) => board.id === targetBoardId);
-      if (!targetBoard || (canvasId !== NEW_CANVAS && regionId !== NEW_REGION && !targetBoard.regions.some((r) => r.id === regionId))) {
-        toast({ title: MATERIAL_ADD_ERROR, description: "目标页面或区块已不存在，请重新选择", variant: "destructive" });
-        setBoardsReloadCount((count) => count + 1);
+      const creating = canvasId === NEW_CANVAS;
+      const targetCanvasId = creating ? crypto.randomUUID() : canvasId;
+      const existing = creating ? null : await getCanvas(canvasId);
+      if (existing && !existing.ok) {
+        toast({ title: MATERIAL_ADD_ERROR, description: "读取画布失败，请重试", variant: "destructive" });
         return;
       }
-      const sourceRef = sourceRefFromLibraryItem(item);
-      const next = appendMaterialCardToRegion(content, {
-        boardId: targetBoard.id,
-        regionId: regionId === NEW_REGION ? undefined : regionId,
-        title: sourceRef.title,
-        text: excerptSnapshot(sourceRef.excerpt ?? ""),
-        sourceRef,
-      });
-      const patched = await patchCanvas(targetCanvasId, {
-        content: next.doc,
-        expectedRevision: revision,
-      });
-      if (!patched.ok) {
+      const measure = new CanvasTextMeasurer();
+      const next = insertLibraryItem(existing?.row.content ?? emptyDoc(), item,
+        asSticky ? { kind: "sticky" } : {
+          kind: "card", boardId: creating ? undefined : boardId || undefined,
+          regionId: creating || regionId === NEW_REGION ? undefined : regionId,
+        }, createCanvasMeasure(measure));
+      measure.detach();
+      if (!next.ok) {
+        toast({ title: MATERIAL_ADD_ERROR, description: next.message, variant: "destructive" });
+        if (existing) setBoardsReloadCount((count) => count + 1);
+        return;
+      }
+      const saved = existing
+        ? await patchCanvas(targetCanvasId, { content: next.doc, expectedRevision: existing.row.revision })
+        : await createCanvas({ id: targetCanvasId, title: clipSnapshot(itemTitle, 50), content: next.doc });
+      if (!saved.ok) {
         toast({
           title: MATERIAL_ADD_ERROR,
-          description: patched.reason === "conflict" ? "画布已被其他改动更新，请重试" : patched.reason === "invalid" ? patched.errors.join("；") : "请重试",
+          description: saved.reason === "conflict" ? "画布已被其他改动更新，请重试" :
+            saved.reason === "invalid" && "errors" in saved && Array.isArray(saved.errors) ? saved.errors.join("；") : "请重试",
           variant: "destructive",
         });
         return;
       }
-      const focus = next.focus;
-      if (focus?.kind !== "block") return;
-      rememberCanvasAddTarget(userIdRef.current, { canvasId: targetCanvasId, boardId: focus.boardId, regionId: focus.regionId });
+      rememberCanvasAddTarget(userIdRef.current, {
+        canvasId: targetCanvasId, boardId: next.boardId ?? boardId, regionId: next.regionId ?? regionId, ...(asSticky ? { sticky: true } : {}),
+      });
       onOpenChange(false);
       toast({
         title: MATERIAL_ADD_SUCCESS,
         description: (
-          <Link href={`/canvas/${targetCanvasId}?focus=${encodeURIComponent(focus.blockId)}`} className="underline hover:text-primary">
+          <Link href={`/canvas/${targetCanvasId}?focus=${encodeURIComponent(next.blockId)}`} className="underline hover:text-primary">
             打开画布查看 →
           </Link>
         ),
@@ -298,11 +276,11 @@ export function AddToCanvasDialog({
       submitting.current = false;
       setSaving(false);
     }
-  }, [canSubmit, canvasId, boardId, regionId, item, itemTitle, onOpenChange]);
+  }, [canSubmit, canvasId, boardId, regionId, item, itemTitle, onOpenChange, asSticky]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="min-w-0 grid-cols-[minmax(0,1fr)] sm:max-w-[420px]" onKeyDown={(event) => {
+    <Dialog open={open} onOpenChange={(value) => { if (!saving) onOpenChange(value); }}>
+      <DialogContent className="max-h-[90dvh] min-w-0 grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-[420px]" onKeyDown={(event) => {
         if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
         // Enter in a picker chooses an option; buttons retain their native keyboard action.
         if ((event.target as HTMLElement).closest("button, [role='combobox'], [role='listbox'], [cmdk-root]")) return;
@@ -312,7 +290,7 @@ export function AddToCanvasDialog({
         <DialogHeader className="min-w-0">
           <DialogTitle>添加到画布</DialogTitle>
           <DialogDescription className="break-words [overflow-wrap:anywhere]">
-            「{itemTitle}」将以引用卡片快照插入画布；画布中的修改不影响原资料。
+            「{clipSnapshot(itemTitle, 72)}」将保留来源，修改画布中的副本不会改变原资料。
           </DialogDescription>
         </DialogHeader>
         {loading ? (
@@ -345,7 +323,7 @@ export function AddToCanvasDialog({
               <span className="text-muted-foreground">画布</span>
               <Popover open={canvasPickerOpen} onOpenChange={setCanvasPickerOpen}>
                 <PopoverTrigger asChild>
-                  <Button variant="outline" role="combobox" aria-label="选择画布" aria-expanded={canvasPickerOpen} className="w-full min-w-0 justify-between font-normal">
+                  <Button variant="outline" role="combobox" disabled={saving} aria-label="选择画布" aria-expanded={canvasPickerOpen} className="w-full min-w-0 justify-between font-normal">
                     <span className="truncate">{canvasId === NEW_CANVAS ? "新建画布" : selectedCanvas?.title || "未命名画布"}</span>
                     <ChevronDown className="ml-2 h-4 w-4 shrink-0 text-muted-foreground" />
                   </Button>
@@ -376,6 +354,15 @@ export function AddToCanvasDialog({
                 </PopoverContent>
               </Popover>
             </div>
+            <div role="group" aria-label="放置方式" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+              {([false, true] as const).map((sticky) => (
+                <button key={String(sticky)} type="button" aria-pressed={sticky === asSticky}
+                  disabled={saving || boardsLoading} onClick={() => setAsSticky(sticky)}
+                  className="min-h-11 rounded-lg px-2 text-sm text-muted-foreground aria-pressed:bg-background aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:shadow-sm md:min-h-8">
+                  {sticky ? "自由便签" : "页面卡片"}
+                </button>
+              ))}
+            </div>
             {canvasId !== NEW_CANVAS && (
               <>
                 {boardsLoadError && boards.length === 0 ? (
@@ -403,16 +390,16 @@ export function AddToCanvasDialog({
                         </Button>
                       </div>
                     )}
-                    <div className="flex min-w-0 flex-col gap-1 text-sm">
+                    {!asSticky && (boards.length > 0 || boardsLoading) && <div className="flex min-w-0 flex-col gap-1 text-sm">
                       <span className="text-muted-foreground">页面</span>
                       <Select value={boardId} disabled={boardsLoading || boards.length === 0} onValueChange={(id) => { setBoardId(id); setRegionId(NEW_REGION); }}>
                         <SelectTrigger aria-label="选择页面" className="min-w-0"><SelectValue placeholder={boardsLoading ? "加载画布页面…" : "没有可用页面"} /></SelectTrigger>
                         <SelectContent className="z-[70] max-w-[calc(100vw-2rem)]">{boards.map((b, i) => <SelectItem key={b.id} value={b.id}>{b.name || `页面 ${i + 1}`}</SelectItem>)}</SelectContent>
                       </Select>
-                    </div>
+                    </div>}
                   </>
                 )}
-                <div className="flex min-w-0 flex-col gap-1 text-sm">
+                {!asSticky && selectedBoard && <div className="flex min-w-0 flex-col gap-1 text-sm">
                   <span className="text-muted-foreground">区块</span>
                   <Select value={regionId} disabled={boardsLoading || !selectedBoard} onValueChange={setRegionId}>
                     <SelectTrigger aria-label="选择区块" className="min-w-0"><SelectValue /></SelectTrigger>
@@ -421,12 +408,14 @@ export function AddToCanvasDialog({
                       {regions.map((r) => <SelectItem key={r.id} value={r.id}>{r.name || "未命名区块"}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                </div>
+                </div>}
               </>
             )}
             <p className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]" aria-live="polite">
-              将添加到：{canvasId === NEW_CANVAS ? `${itemTitle.slice(0, 50)}（新建画布） › 页面 1 › 新区块`
-                : `${selectedCanvas?.title || "未命名画布"} › ${selectedBoard ? selectedBoard.name || `页面 ${boards.indexOf(selectedBoard) + 1}` : "待选择页面"} › ${regionId === NEW_REGION ? "新区块" : regions.find((r) => r.id === regionId)?.name || "未命名区块"}`} 末尾
+              {asSticky ? "便签将放在已有内容下方，可自由拖动和连线。" :
+                canvasId !== NEW_CANVAS && !boards.length && !boardsLoading && !boardsLoadError ? "这张画布还没有页面，添加时会创建第一页。" :
+                <>将添加到：{canvasId === NEW_CANVAS ? `${itemTitle.slice(0, 50)}（新建画布） › 页面 1 › 新区块`
+                : `${selectedCanvas?.title || "未命名画布"} › ${selectedBoard ? selectedBoard.name || `页面 ${boards.indexOf(selectedBoard) + 1}` : "待选择页面"} › ${regionId === NEW_REGION ? "新区块" : regions.find((r) => r.id === regionId)?.name || "未命名区块"}`} 末尾</>}
             </p>
             {duplicate && <p className="text-xs text-muted-foreground" role="note">此画布已有这条资料的卡片</p>}
             <div className="flex justify-end gap-2">
@@ -452,7 +441,7 @@ export function AddToCanvasButton({ item }: { item: LibraryItem }) {
     <>
       <button
         type="button"
-        className="inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:min-h-8"
         title="添加到画布"
         aria-label={`把「${item.source_type === "memo" ? (item.excerpt || "").split("\n")[0].trim() || "速记" : item.title || "资料"}」添加到画布`}
         onClick={(e) => {

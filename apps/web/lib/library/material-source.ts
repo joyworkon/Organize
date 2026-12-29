@@ -13,13 +13,16 @@ import type { CanvasSourceRef } from "@/lib/canvas/model";
 import { MATERIAL_CARD_EXCERPT_MAX } from "@/lib/canvas/model";
 
 /** 从资料库条目（LibraryItem）构建来源引用（快照时间 = 插入时刻）。 */
-export function sourceRefFromLibraryItem(item: LibraryItem): CanvasSourceRef {
+export type SourceItem = Pick<LibraryItem, "source_type" | "id" | "title" | "excerpt" | "url">;
+
+export function sourceRefFromLibraryItem(item: SourceItem): CanvasSourceRef {
   return {
     kind: item.source_type === "memo" ? "memo" : "reading",
     id: item.id,
-    title: item.title || firstLine(item.excerpt ?? "") || "未命名资料",
-    excerpt: item.excerpt ?? "",
-    url: item.url ?? "",
+    title: clipSnapshot(item.title || firstLine(item.excerpt ?? "") || "未命名资料", 200),
+    excerpt: excerptSnapshot(item.excerpt ?? ""),
+    // URL 不能截断，过长时仍保留完整的站内来源 ID。
+    ...(item.url && item.url.length > 2000 ? {} : { url: item.url ?? "" }),
     updatedAt: new Date().toISOString(),
   };
 }
@@ -29,10 +32,14 @@ export function firstLine(text: string): string {
   return text.split("\n", 1)[0]?.trim() ?? "";
 }
 
-/** 卡片/摘录快照的摘录截断（与 model 的 MATERIAL_CARD_EXCERPT_MAX 对齐）。 */
+/** 省略号包含在协议上限中，避免切开 UTF-16 代理对。 */
+export function clipSnapshot(text: string, max: number): string {
+  if (text.length <= max) return text;
+  return text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, "") + "…";
+}
+
 export function excerptSnapshot(text: string): string {
-  const t = text.trim();
-  return t.length > MATERIAL_CARD_EXCERPT_MAX ? `${t.slice(0, MATERIAL_CARD_EXCERPT_MAX)}…` : t;
+  return clipSnapshot(text.trim(), MATERIAL_CARD_EXCERPT_MAX);
 }
 
 export interface SourceSnapshot {
@@ -51,10 +58,10 @@ export function firstImageSrcFromHtml(html: string): { src: string; alt: string 
   const img = /<img\b[^>]*>/i.exec(html);
   if (!img) return null;
   const tag = img[0];
-  const src = /\bsrc\s*=\s*"([^"]+)"/i.exec(tag) ?? /\bsrc\s*=\s*'([^']+)'/i.exec(tag);
+  const src = /\ssrc\s*=\s*"([^"]+)"/i.exec(tag) ?? /\ssrc\s*=\s*'([^']+)'/i.exec(tag);
   if (!src || !src[1]) return null;
-  const alt = /\balt\s*=\s*"([^"]*)"/i.exec(tag) ?? /\balt\s*=\s*'([^']*)'/i.exec(tag);
-  return { src: src[1], alt: alt?.[1] ?? "" };
+  const alt = /\salt\s*=\s*"([^"]*)"/i.exec(tag) ?? /\salt\s*=\s*'([^']*)'/i.exec(tag);
+  return { src: src[1].replace(/&amp;|&#38;|&#x26;/gi, "&"), alt: stripHtml(alt?.[1] ?? "") };
 }
 
 /** 读取 reading 条目当前内容并构建快照；查不到（删除/无权限）返回 null。 */
@@ -77,20 +84,14 @@ export async function fetchReadingSnapshot(
     updated_at: string | null;
   };
   const img = row.content ? firstImageSrcFromHtml(row.content) : null;
-  const plain = stripHtml(row.excerpt || row.content || "");
+  const plain = row.excerpt?.trim() || stripHtml(row.content || "");
+  const sourceRef = sourceRefFromLibraryItem({ ...row, source_type: "reading", excerpt: plain });
   return {
-    title: row.title || firstLine(plain) || "未命名资料",
-    text: excerptSnapshot(plain),
+    title: sourceRef.title,
+    text: sourceRef.excerpt ?? "",
     imageSrc: img?.src ?? null,
-    imageAlt: img?.alt || row.title || null,
-    sourceRef: {
-      kind: "reading",
-      id: row.id,
-      title: row.title || firstLine(plain) || "未命名资料",
-      excerpt: excerptSnapshot(plain),
-      url: row.url ?? "",
-      updatedAt: new Date().toISOString(),
-    },
+    imageAlt: img?.alt || sourceRef.title,
+    sourceRef,
   };
 }
 
@@ -106,20 +107,15 @@ export async function fetchMemoSnapshot(
     .maybeSingle();
   if (!data) return null;
   const row = data as { id: string; content: string; updated_at: string | null };
-  const title = firstLine(row.content) || "未命名速记";
+  const sourceRef = sourceRefFromLibraryItem({
+    id: row.id, source_type: "memo", title: firstLine(row.content) || "未命名速记", excerpt: row.content, url: null,
+  });
   return {
-    title,
-    text: excerptSnapshot(row.content),
+    title: sourceRef.title,
+    text: sourceRef.excerpt ?? "",
     imageSrc: null,
     imageAlt: null,
-    sourceRef: {
-      kind: "memo",
-      id: row.id,
-      title,
-      excerpt: excerptSnapshot(row.content),
-      url: "",
-      updatedAt: new Date().toISOString(),
-    },
+    sourceRef,
   };
 }
 
@@ -155,7 +151,7 @@ export function stripHtml(html: string): string {
  * 支持 http(s)（公网直取）与站内 /storage 路径（带凭据同域请求）。
  */
 export async function fetchImageBlob(src: string): Promise<Blob> {
-  const res = await fetch(src, { credentials: "same-origin" });
+  const res = await fetch(src, { credentials: "same-origin", referrerPolicy: "no-referrer" });
   if (!res.ok) throw new Error(`图片读取失败（HTTP ${res.status}）`);
   const blob = await res.blob();
   if (!blob.type.startsWith("image/")) throw new Error("来源地址不是图片");

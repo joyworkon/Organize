@@ -9,10 +9,14 @@ export interface CanvasFindHit {
   snippet: { before: string; match: string; after: string };
 }
 
+/** 检索画布上能看到的文字和来源标题，不把 URL 参数或内部 ID 显示到查找片段。 */
 function blockText(block: CanvasBlock): string {
-  if (block.type === "text" || block.type === "materialCard") return block.text;
+  if (block.type === "materialCard") return [block.title, block.text, block.sourceRef.title].join("\n");
+  if (block.type === "text" || block.type === "image") {
+    return [block.type === "text" ? block.text : block.alt, block.sourceRef?.title].filter(Boolean).join("\n");
+  }
   if (block.type === "button") return block.label;
-  if (block.type === "embed") return block.title;
+  if (block.type === "embed") return [block.title, block.description, block.siteName].filter(Boolean).join("\n");
   return "";
 }
 
@@ -47,7 +51,7 @@ export function findCanvasContent(doc: CanvasDoc, query: string, limit = 100): C
     if (hits.length >= limit) return hits;
   }
   for (const item of doc.freeItems) {
-    if (item.block.type === "text") add(item.block.text, item.id, { kind: "free", itemId: item.id });
+    if (item.block.type === "text" || item.block.type === "image") add(blockText(item.block), item.id, { kind: "free", itemId: item.id });
     if (hits.length >= limit) return hits;
   }
   for (const edge of doc.connectors ?? []) {

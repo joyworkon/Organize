@@ -21,7 +21,10 @@ function cardTitle(item: LibraryItem): string {
   if (item.source_type === "memo") {
     return (item.excerpt || "").split("\n")[0].trim() || "空速记";
   }
-  return item.title || item.url || "无标题";
+  if (item.url && (!item.title || item.title === item.url)) {
+    return readingSourceLabel(item.url) || item.url;
+  }
+  return item.title || "无标题";
 }
 
 export function LibraryCard({ item }: { item: LibraryItem }) {

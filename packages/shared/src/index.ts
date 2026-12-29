@@ -148,6 +148,8 @@ export interface PluginRecord {
 
 // 抓取结果
 export interface ScrapeResult {
+  /** 仅能取得公开预览，可能缺少正文或配图。 */
+  previewOnly?: boolean;
   url: string;
   title: string;
   content: string;

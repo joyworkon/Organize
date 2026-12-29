@@ -35,7 +35,7 @@ function mockScrape(url: string): ScrapeResult {
   return {
     url,
     title,
-    content: paragraphs.map((p) => `<p>${p}</p>`).join(""),
+    content: paragraphs.map((p) => `<p>${p.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`).join(""),
     excerpt: paragraphs[0],
     cover_image: `https://picsum.photos/seed/${encodeURIComponent(hostname)}/640/360`,
     site_name: hostname,
@@ -45,13 +45,27 @@ function mockScrape(url: string): ScrapeResult {
 }
 
 /** 抓取失败时抛错，由调用方按「仅存链接」降级（与 /api/scrape 失败语义一致） */
-export async function scrapeUrl(url: string): Promise<ScrapeResult> {
+export async function scrapeUrl(url: string, options: { force?: boolean } = {}): Promise<ScrapeResult> {
   if (MOCK_BACKEND) return mockScrape(url);
   const res = await fetch("/api/scrape", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify({ url, ...(options.force ? { force: true } : {}) }),
   });
-  if (!res.ok) throw new Error("抓取失败");
-  return res.json();
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const reasons: Record<string, string> = {
+      TIMEOUT: "网站响应超时",
+      URL_BLOCKED: "该地址不允许抓取",
+      NON_HTML: "此链接不是网页，可尝试导入文件",
+      TOO_LARGE: "网页超过大小限制",
+      HTTP_ERROR: "网站暂时无法访问，可能需要登录",
+      DNS_FAILED: "无法连接到该网站",
+      PARSE_FAILED: "未找到公开正文，可能需要登录或验证",
+      TOO_MANY_REDIRECTS: "网页跳转次数过多",
+    };
+    throw new Error(reasons[data?.code] || "抓取失败");
+  }
+  if (typeof data?.content !== "string" || !data.content.trim()) throw new Error("未找到公开正文");
+  return data;
 }

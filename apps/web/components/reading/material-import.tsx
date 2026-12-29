@@ -20,7 +20,8 @@ const modes = [
 
 const wrapAction = "h-auto max-w-full whitespace-normal text-balance";
 
-// 原生 select 负责键盘、触屏和读屏。选中项另用可换行的文本显示，避免长名称被裁掉。
+// 原生 select 负责键盘、触屏和读屏。可见文字单独换行。WebKit 在大字号下会把透明
+// select 的单行选项算入外层滚动范围，因此只在控件内部限制溢出，焦点框仍在外侧。
 function MaterialSelect<T extends string>({ label, options, value, disabled, onChange }: {
   label: string;
   options: readonly { value: T; label: string }[];
@@ -30,7 +31,7 @@ function MaterialSelect<T extends string>({ label, options, value, disabled, onC
 }) {
   return (
     <span className={cn(
-      "relative inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 rounded-md border bg-background px-1.5 py-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring md:min-h-8",
+      "relative inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 overflow-hidden rounded-md border bg-background px-1.5 py-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring md:min-h-8",
       disabled && "opacity-50",
     )}>
       <span aria-hidden="true" className="min-w-0 text-balance [overflow-wrap:anywhere]">
@@ -39,7 +40,7 @@ function MaterialSelect<T extends string>({ label, options, value, disabled, onC
       <ChevronDown aria-hidden="true" className="h-[16px] w-[16px] shrink-0" />
       <select
         aria-label={label}
-        className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        className="absolute inset-0 h-full w-full min-w-0 max-w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value as T)}

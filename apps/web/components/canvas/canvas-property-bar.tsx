@@ -74,6 +74,8 @@ import { commitCanvasDuplicate } from "./canvas-shortcuts";
 import { applyDeleteFreeItems, toggleSelectedFreeItemsLocked, type FreeArrangeBox } from "./free-item-actions";
 import { useCanvasSelector } from "./use-canvas-selector";
 import type { SourceStatusMap } from "./use-source-status";
+import Link from "next/link";
+import { canvasSourceHref } from "@/lib/canvas/mobile-capture";
 import { statusOf } from "./use-source-status";
 import { blockSourceRef } from "@/lib/canvas/source-ref";
 import {
@@ -88,9 +90,38 @@ interface MeasurerLike {
   measure: (text: string, key: string, style: ResolvedTextStyle, width: number) => number;
 }
 
-/** 来源 URL 是否站内资料（URN/内部链接 → 打开资料详情；http(s) → 新标签）。 */
-function isInternalSourceUrl(url: string | undefined): boolean {
-  return !url || !/^https?:\/\//i.test(url);
+function SourceControls({ block, store, statuses, refresh }: {
+  block: Parameters<typeof blockSourceRef>[0];
+  store: CanvasStore;
+  statuses?: SourceStatusMap;
+  refresh?: (blockId: string) => void;
+}) {
+  const ref = blockSourceRef(block);
+  if (!ref) return null;
+  const missing = statuses && statusOf(statuses, ref) === "missing";
+  const external = ref.kind === "reading" && ref.url && /^https?:\/\//i.test(ref.url) ? ref.url : null;
+  return <>
+    <h3 className="canvas-prop-subtitle">来源</h3>
+    <p className="canvas-prop-note break-words [overflow-wrap:anywhere]" title={ref.title}>
+      {ref.kind === "memo" ? "速记" : "资料"} · {ref.title}
+      {missing && <span className="canvas-source-missing-inline">（来源已删除或无权限，快照仍保留）</span>}
+    </p>
+    <div className="grid grid-cols-2 gap-1">
+      <Link className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-w-0 px-1 text-xs")}
+        href={canvasSourceHref(ref)} prefetch={false}>打开来源</Link>
+      {external && <a className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-w-0 px-1 text-xs")}
+        href={external} target="_blank" rel="noopener noreferrer">访问原网页</a>}
+      <Button type="button" variant="outline" size="sm" className="min-w-0 px-1 text-xs" disabled={!refresh || missing}
+        title={missing ? "来源不可用，无法更新" : "按资料库当前内容重建快照，可撤销"} onClick={() => refresh?.(block.id)}>
+        更新快照
+      </Button>
+      {block.type !== "materialCard" && <Button type="button" variant="ghost" size="sm" className="min-w-0 px-1 text-xs"
+        title="移除来源引用，保留当前内容"
+        onClick={() => store.getState().apply("移除来源引用", (d) => detachSourceRef(d, { blockId: block.id }))}>
+        移除引用
+      </Button>}
+    </div>
+  </>;
 }
 
 export function CanvasPropertyBar({
@@ -99,6 +130,7 @@ export function CanvasPropertyBar({
   onReplaceImage,
   sourceStatuses,
   onRefreshSource,
+  onCollectLink,
   freeBoxes = [],
   scene,
   onExportBoard,
@@ -112,6 +144,8 @@ export function CanvasPropertyBar({
   sourceStatuses?: SourceStatusMap;
   /** 「更新快照」（E）：按来源当前内容重建块内副本（一次可撤销事务）。 */
   onRefreshSource?: (blockId: string) => void;
+  /** 复用卡片网址收录原文，原有的链接标题、描述与布局保持不变。 */
+  onCollectLink?: (url: string) => void;
   /** 场景里已测的自由元素高度。对齐/分布用它，不用固定高。 */
   freeBoxes?: readonly FreeArrangeBox[];
   scene?: Scene;
@@ -210,9 +244,7 @@ export function CanvasPropertyBar({
 
   if (!target) {
     return (
-      <div className="canvas-property-bar" aria-label="属性">
-        <p className="text-xs text-muted-foreground">选中模块、页面、区块或自由容器后，这里显示属性。</p>
-      </div>
+      <div className="canvas-property-bar is-idle" aria-hidden="true" />
     );
   }
 
@@ -423,7 +455,9 @@ export function CanvasPropertyBar({
     return (
       <div className="canvas-property-bar" aria-label="自由容器属性">
         <h3 className="canvas-prop-title">{ink ? "笔迹" : shape ? "自由形状" : freeText ? "自由文本" : "自由图片"}</h3>
-        <p className="text-xs text-muted-foreground">自由定位，不参与自动排版。</p>
+        {blockSourceRef(item.block)
+          ? <SourceControls block={item.block} store={store} statuses={sourceStatuses} refresh={onRefreshSource} />
+          : <p className="text-xs text-muted-foreground">自由定位，不参与自动排版。</p>}
         <FreeLockButton store={store} doc={doc} itemIds={[item.id]} />
         {item.locked && <p className="text-xs text-muted-foreground">已锁定位置和尺寸，仍可编辑内容、样式、图层或删除。</p>}
         {ink && <>
@@ -607,7 +641,6 @@ export function CanvasPropertyBar({
               ? "链接 / 视频"
               : "行动按钮";
   const ratio = block.type === "image" ? (block.ratio ?? "auto") : "auto";
-  const sourceRef = blockSourceRef(block);
   const blockIndex = column.blocks.findIndex((b) => b.id === block.id);
   const canRemoveColumn =
     section.columns.length > 1 && section.columns[section.columns.length - 1].blocks.length === 0;
@@ -860,6 +893,13 @@ export function CanvasPropertyBar({
               打开链接
             </a>
           </div>
+          {onCollectLink && (
+            <Button type="button" variant="secondary" size="sm" className="w-full text-xs"
+              disabled={!isSafeEmbedUrl(block.url)} onClick={() => onCollectLink(block.url)}
+              title="保留原链接卡片，另存文章并生成一张有来源的便签">
+              收录为资料便签
+            </Button>
+          )}
         </>
       )}
       {block.type === "button" && (
@@ -919,59 +959,7 @@ export function CanvasPropertyBar({
           />
         </>
       )}
-      {sourceRef && (
-        <>
-          <h3 className="canvas-prop-subtitle">来源</h3>
-          <p className="canvas-prop-note" title={sourceRef.title}>
-            {sourceRef.kind === "memo" ? "速记" : "资料"} · {sourceRef.title}
-            {sourceStatuses && statusOf(sourceStatuses, sourceRef) === "missing" && (
-              <span className="canvas-source-missing-inline">（来源已删除或无权限，快照仍保留）</span>
-            )}
-          </p>
-          <div className="canvas-prop-row canvas-prop-actions">
-            <a
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-w-0 flex-1 px-1 text-xs")}
-              href={
-                sourceRef.kind === "memo"
-                  ? `/library?view=memos&memo=${encodeURIComponent(sourceRef.id)}`
-                  : isInternalSourceUrl(sourceRef.url)
-                    ? `/library/${encodeURIComponent(sourceRef.id)}`
-                    : (sourceRef.url ?? "")
-              }
-              target={sourceRef.kind === "memo" || isInternalSourceUrl(sourceRef.url) ? undefined : "_blank"}
-              rel={sourceRef.kind === "memo" || isInternalSourceUrl(sourceRef.url) ? undefined : "noopener noreferrer"}
-              aria-label="打开来源"
-            >
-              打开来源
-            </a>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-w-0 flex-1 px-1 text-xs"
-              disabled={!onRefreshSource || (sourceStatuses ? statusOf(sourceStatuses, sourceRef) === "missing" : false)}
-              title={sourceStatuses && statusOf(sourceStatuses, sourceRef) === "missing" ? "来源不可用，无法更新" : "按来源当前内容重建快照（可撤销）"}
-              onClick={() => onRefreshSource?.(block.id)}
-            >
-              更新快照
-            </Button>
-            {block.type !== "materialCard" && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-w-0 flex-1 px-1 text-xs gap-1 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                title="移除来源引用（快照内容保留）"
-                onClick={() =>
-                  store.getState().apply("移除来源引用", (d) => detachSourceRef(d, { blockId: block.id }))
-                }
-              >
-                移除引用
-              </Button>
-            )}
-          </div>
-        </>
-      )}
+      <SourceControls block={block} store={store} statuses={sourceStatuses} refresh={onRefreshSource} />
       <SwatchRow
         label="背景"
         keys={CANVAS_BG_KEYS}

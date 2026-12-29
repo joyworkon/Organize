@@ -34,7 +34,8 @@ const EMPTY_SERVER_SNAPSHOT: readonly CommandDefinition[] = Object.freeze<Comman
 const subscribeCommands = (onStoreChange: () => void) => commandRegistry.subscribe(onStoreChange);
 const getCommandsSnapshot = () => commandRegistry.list();
 const getCommandsServerSnapshot = (): readonly CommandDefinition[] => EMPTY_SERVER_SNAPSHOT;
-import { collectReadingItem, collectResultToast } from "@/lib/reading/collect";
+import { collectNotice } from "@/components/reading/collect-notice";
+import { collectReadingItem } from "@/lib/reading/collect";
 import { createCanvas } from "@/lib/canvas/repository";
 import { CANVAS_SCHEMA_VERSION } from "@/lib/canvas/model";
 import { createClient } from "@/lib/supabase/client";
@@ -333,7 +334,7 @@ export function CommandPalette() {
     try {
       // 收集语义统一走 collectReadingItem：抓取、仅存链接降级、去重、事件都在服务内
       const result = await collectReadingItem(linkUrl);
-      toast(collectResultToast(result));
+      toast(collectNotice(result));
       if (result.status === "error") return;
       setLinkInputOpen(false);
       setLinkUrl("");

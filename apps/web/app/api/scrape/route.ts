@@ -5,6 +5,8 @@ import { extractFirstUrl } from "@/lib/inbox/batch-import";
 
 // 内存缓存：避免重复抓取同一 URL（ISR 风格缓存）
 const scrapeCache = new Map<string, { data: unknown; timestamp: number }>();
+const MAX_CACHE_ENTRIES = 120;
+const MAX_CACHE_ITEM = 256 * 1024;
 const CACHE_TTL = 60 * 60 * 1000; // 1 小时缓存
 
 export async function POST(request: NextRequest) {
@@ -17,19 +19,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "未授权", code: "UNAUTHORIZED" }, { status: 401 });
     }
 
-    const { url: rawUrl, force } = await request.json();
+    const { url: rawUrl, force } = (await request.json().catch(() => null)) ?? {};
     const url = typeof rawUrl === "string" ? extractFirstUrl(rawUrl) : null;
 
-    if (!url) {
+    if (!url || url.length > 8192) {
       return NextResponse.json({ error: "无效的 URL" }, { status: 400 });
     }
 
+    const key = JSON.stringify([user.id, url]);
     // 检查缓存（除非强制刷新）
     if (!force) {
-      const cached = scrapeCache.get(url);
+      const cached = scrapeCache.get(key);
       if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
         return NextResponse.json(cached.data, {
-          headers: { "X-Cache": "HIT" },
+          headers: { "Cache-Control": "private, no-store", "X-Cache": "HIT" },
         });
       }
     }
@@ -55,23 +58,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 写入缓存
-    scrapeCache.set(url, { data, timestamp: Date.now() });
-
-    // 定期清理过期缓存
-    if (scrapeCache.size > 200) {
-      const now = Date.now();
-      Array.from(scrapeCache.keys()).forEach((key) => {
-        const val = scrapeCache.get(key);
-        if (val && now - val.timestamp > CACHE_TTL) scrapeCache.delete(key);
-      });
+    // 不跨账号重用结果，限制进程内存。空正文、超大页面、部分预览不阻碍下次重试。
+    scrapeCache.delete(key);
+    if (data?.content && !data.previewOnly && Buffer.byteLength(JSON.stringify(data)) < MAX_CACHE_ITEM) {
+      if (scrapeCache.size >= MAX_CACHE_ENTRIES) {
+        const oldest = scrapeCache.keys().next().value;
+        if (oldest) scrapeCache.delete(oldest);
+      }
+      scrapeCache.set(key, { data, timestamp: Date.now() });
     }
 
     return NextResponse.json(data, {
-      headers: { "X-Cache": "MISS" },
+      headers: { "Cache-Control": "private, no-store", "X-Cache": "MISS" },
     });
-  } catch (error) {
-    console.error("Scrape error:", error);
+  } catch {
     return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
   }
 }

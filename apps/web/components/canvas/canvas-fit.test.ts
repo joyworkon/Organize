@@ -15,6 +15,13 @@ describe("zoomToFitBounds", () => {
     zoomToFitBounds({ x: 0, y: 0, width: 100000, height: 100000 }, set, { width: 900, height: 700 });
     expect(set.mock.calls[1][0].zoom).toBe(0.1);
   });
+  it("手机窄屏和横屏保留小边距，仍居中显示整幅内容", () => {
+    const set = vi.fn();
+    zoomToFitBounds({ x: 0, y: 0, width: 360, height: 200 }, set, { width: 320, height: 600 });
+    expect(set).toHaveBeenCalledWith({ zoom: 0.8, x: 16, y: 220 });
+    zoomToFitBounds({ x: 0, y: 0, width: 360, height: 400 }, set, { width: 720, height: 240 });
+    expect(set).toHaveBeenLastCalledWith({ zoom: 0.5, x: 270, y: 20 });
+  });
   it("空选区 no-op，适合全部空场景仍重置视口", () => {
     const set = vi.fn();
     zoomToFitBounds(null, set, { width: 900, height: 700 });

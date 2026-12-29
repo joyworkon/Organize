@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { isInternalUrn } from "@/lib/reading/source";
+import { isInternalUrn, readingSourceLabel } from "@/lib/reading/source";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StatusBadge } from "./status-badge";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import type { ReadingItem, ReadingStatus, Tag } from "@organize/shared";
 import { ExternalLink, Trash2, Pin, Globe, Clock } from "@/components/icons";
 import { estimateReadingTime, formatReadingTime } from "@/lib/reading-time";
-import { cycleStatus, getHostname } from "./reading-card-utils";
+import { cycleStatus } from "./reading-card-utils";
 import { useState, type MouseEvent } from "react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal, Check, Share2, Sparkles } from "@/components/icons";
@@ -46,7 +46,9 @@ export function ReadingCard({
   const showCheckbox = Boolean(onSelectChange);
   const [mobileDialog, setMobileDialog] = useState<"share" | "tags" | null>(null);
   const tags: Tag[] = item.tags || [];
-  const hostname = getHostname(item.url);
+  const hostname = readingSourceLabel(item.url);
+  const linkOnly = !isInternalUrn(item.url) && !item.content?.trim();
+  const title = !item.title || item.title === item.url ? hostname || item.url : item.title;
   const readingMinutes = item.content ? estimateReadingTime(item.content) : null;
 
   const stop = (e: MouseEvent) => e.stopPropagation();
@@ -87,7 +89,7 @@ export function ReadingCard({
           {showCheckbox && (
             <div className="list-select-cell flex items-start pt-1" onClick={stop}>
               <Checkbox
-                aria-label={`选择文章 ${item.title || item.url}`}
+                aria-label={`选择文章 ${title}`}
                 checked={selected}
                 onCheckedChange={(checked) => onSelectChange!(item.id, checked === true)}
                 className={cn(!selectionMode && "opacity-0 group-hover:opacity-100 focus-within:opacity-100")}
@@ -98,13 +100,13 @@ export function ReadingCard({
           <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-2">
             {/* 标题本身是链接，伪元素扩至整行。独立按钮在其上方，避免交互嵌套。 */}
             <h2 className="min-w-0 self-start font-medium leading-tight [overflow-wrap:anywhere]">
-              {showCheckbox ? <span className="line-clamp-2">{item.title || item.url}</span> : (
+              {showCheckbox ? <span className="line-clamp-2">{title}</span> : (
                 <Link
                   href={`/library/${item.id}`}
                   prefetch={false}
                   className="line-clamp-2 after:absolute after:inset-0 after:z-[1] after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
                 >
-                  {item.title || item.url}
+                  {title}
                 </Link>
               )}
             </h2>
@@ -227,6 +229,7 @@ export function ReadingCard({
                 }
               />
 
+              {linkOnly && <span>仅存链接</span>}
               {item.reading_progress > 0 && item.reading_status !== "read" && (
                 <div className="flex items-center gap-1.5" onClick={stop}>
                   <div className="w-12 h-1 bg-muted rounded-full overflow-hidden">
@@ -256,6 +259,7 @@ export function ReadingCard({
           {item.cover_image && (
             <div className="reading-cover relative hidden h-20 w-20 shrink-0 overflow-hidden rounded-md sm:block">
               <Image
+                unoptimized
                 src={item.cover_image}
                 alt=""
                 fill

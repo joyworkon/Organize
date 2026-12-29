@@ -103,6 +103,7 @@ export interface CanvasViewportProps {
    * 粘贴单行 http(s) URL 的接管（B 链接卡 / 视频嵌入）：由工作区解析插入目标。
    * 画布内结构化剪贴板优先于该路径；文本编辑中保持原生粘贴。
    */
+  onShareText?: (text: string) => void;
   onInsertEmbed?: (url: string, explicit: ExplicitInsertPosition | null) => void;
   /** 右键模块、自由元素、区块、版面或画布空白。文本编辑目标不调用。 */
   onOpenContextMenu?: (point: CanvasContextMenuPoint) => void;
@@ -129,6 +130,7 @@ export function CanvasViewportView({
   onReplaceImage,
   onInsertFiles,
   onInsertEmbed,
+  onShareText,
   onOpenContextMenu,
   onExportBoard,
   exportingBoard,
@@ -137,6 +139,8 @@ export function CanvasViewportView({
   const panRef = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
   const [panning, setPanning] = useState(false);
   const vp = useStoreViewport(store);
+  // 大幅缩小时减少网格点密度，避免密集背景干扰便签文字。
+  const gridSpacing = 24 * vp.zoom * (vp.zoom < 0.15 ? 8 : vp.zoom < 0.3 ? 4 : vp.zoom < 0.6 ? 2 : 1);
   const tool = useCanvasSelector(store, (s) => s.tool);
   const pen = interactive && tool === "pen";
   const ink = useCanvasInk(store, pen && !spaceHeld);
@@ -218,6 +222,7 @@ export function CanvasViewportView({
     if (!el) return;
     // React delegates wheel passively; a native active listener must cancel browser gestures.
     const wheel = (e: WheelEvent) => {
+      if (e.target instanceof Element && e.target.closest(".canvas-starter-panel") && !e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.002), e.clientX, e.clientY);
       else {
@@ -373,11 +378,12 @@ export function CanvasViewportView({
         explicit: pointer ? hitTestInsertPosition(doc, scene, pointer.x, pointer.y) : null,
         systemText: text,
         onInsertEmbed,
+        onShareText,
       });
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [doc, interactive, onInsertEmbed, onInsertFiles, scene, store]);
+  }, [doc, interactive, onInsertEmbed, onInsertFiles, onShareText, scene, store]);
 
   const onContextMenu = useCallback((e: React.MouseEvent) => {
     const hit = resolveCanvasContextTarget(e.target);
@@ -415,7 +421,7 @@ export function CanvasViewportView({
       className={`canvas-viewport ${pen ? "is-drawing" : ""} ${interactive ? "is-editable" : ""} ${spaceHeld || panning || touch.navigating ? "is-panning" : ""}`}
       data-testid="canvas-viewport"
       style={{
-        backgroundSize: `${24 * vp.zoom}px ${24 * vp.zoom}px`,
+        backgroundSize: `${gridSpacing}px ${gridSpacing}px`,
         backgroundPosition: `${vp.x}px ${vp.y}px`,
       }}
       onPointerDownCapture={(e) => {
@@ -677,7 +683,11 @@ export function zoomToFitBounds(
 ): void {
   if (!bounds || bounds.width <= 0 || bounds.height <= 0) return;
   const zoom = clampZoom(
-    Math.min((rect.width - 120) / bounds.width, (rect.height - 120) / bounds.height, 1),
+    Math.min(
+      (rect.width - (rect.width < 480 ? 32 : 120)) / bounds.width,
+      (rect.height - (rect.height < 420 ? 40 : 120)) / bounds.height,
+      1,
+    ),
   );
   setViewport({
     zoom,

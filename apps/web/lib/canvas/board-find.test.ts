@@ -12,9 +12,9 @@ function fixture(): CanvasDoc {
     createTextBlock("title", "Alpha Alpha", id),
     createTextBlock("list", "第一项\nalpha 第二项", id),
     { ...createButtonBlock(id), label: "alpha 按钮", href: "https://ignored.invalid" },
-    createMaterialCardBlock({ title: "不是检索字段", text: "alpha 摘录", sourceRef: { kind: "memo", id: "source", title: "source" } }, id),
+    createMaterialCardBlock({ title: "资料标题", text: "alpha 摘录", sourceRef: { kind: "memo", id: "source", title: "source" } }, id),
     createEmbedBlock("https://ignored.invalid", { title: "alpha 链接" }, id),
-    { ...createImageBlock(null, id), alt: "alpha 不搜图片" },
+    { ...createImageBlock(null, id), alt: "图片说明" },
     createDividerBlock(id),
   ];
   return {
@@ -41,10 +41,16 @@ describe("findCanvasContent", () => {
     expect(hits[10].target).toEqual({ kind: "connector", connectorId: doc.connectors![0].id });
     expect(doc).toEqual(original);
   });
+  it("资料卡标题、来源和图片说明可被找到，不检索内部 ID 和 URL", () => {
+    const doc = fixture();
+    for (const query of ["资料标题", "source", "图片说明"]) expect(findCanvasContent(doc, query)).toHaveLength(1);
+    expect(findCanvasContent(doc, "id-")).toEqual([]);
+    expect(findCanvasContent(doc, "ignored.invalid")).toEqual([]);
+  });
   it("空白、零命中、旧文档无连接线、零上限", () => {
     const doc = fixture();
     delete doc.connectors;
-    for (const q of ["", "  \n", "不存在", "ignored.invalid", "不是检索字段", "source"]) expect(findCanvasContent(doc, q)).toEqual([]);
+    for (const q of ["", "  \n", "不存在", "ignored.invalid"]) expect(findCanvasContent(doc, q)).toEqual([]);
     expect(findCanvasContent(doc, "alpha", 0)).toEqual([]);
     expect(findCanvasContent(doc, "alpha", -1)).toEqual([]);
     expect(findCanvasContent(doc, "alpha", 3)).toHaveLength(3);

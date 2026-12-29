@@ -23,12 +23,14 @@ export type CanvasMaterialPanelProps = {
   /** 插入文字摘录（text = 选区或完整摘要，由面板取得选区后传入）。 */
   onInsertExcerpt: (item: LibraryItem, text: string) => void;
   /** 插入 reading 正文第一张图（复制为画布资产）。 */
+  onInsertNote?: (item: LibraryItem) => void;
   onInsertImage: (item: LibraryItem) => void;
 } | {
   /** 手机只预览并添加整条资料的摘录。 */
   compact: true;
   onInsertCard: (item: LibraryItem) => void;
   onInsertImage?: never;
+  onInsertNote?: never;
   onInsertExcerpt?: never;
 };
 
@@ -37,7 +39,7 @@ const KIND_LABEL: Record<LibraryItem["source_type"], string> = {
   memo: "速记",
 };
 
-export function CanvasMaterialPanel({ onInsertCard, onInsertExcerpt, onInsertImage, compact }: CanvasMaterialPanelProps) {
+export function CanvasMaterialPanel({ onInsertCard, onInsertExcerpt, onInsertImage, onInsertNote, compact }: CanvasMaterialPanelProps) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<LibraryItem[]>([]);
   /** 上次成功快照：搜索失败时原样保留（effect 闭包读不到最新 state） */
@@ -207,6 +209,10 @@ export function CanvasMaterialPanel({ onInsertCard, onInsertExcerpt, onInsertIma
                     >
                       <Quote className="mr-1 h-3 w-3" /> {compact ? "添加资料摘录" : "引用卡片"}
                     </Button>
+                    {onInsertNote && <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs"
+                      aria-label="添加资料便签" onClick={() => onInsertNote(item)}>
+                      <StickyNote className="mr-1 h-3 w-3" />自由便签
+                    </Button>}
                     {onInsertExcerpt && (
                       <Button
                         size="sm"

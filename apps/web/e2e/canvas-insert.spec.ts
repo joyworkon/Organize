@@ -445,5 +445,16 @@ test.describe("构思画布：链接 / 视频嵌入（mock /api/oembed）", () =
     await embed.click();
     await page.getByLabel("链接标题").fill("我的收藏");
     await expect(embed).toContainText("我的收藏");
+    // 收录原文后保留用户自行修改的卡片，并可独立撤销新增的便签。
+    await page.getByRole("button", { name: "收录为资料便签" }).click();
+    const dialog = page.getByRole("dialog", { name: "收录链接到画布" });
+    await expect(dialog.getByLabel("网址或分享文案")).toHaveValue("https://example.com/from-panel");
+    await dialog.getByRole("button", { name: "收录并添加便签" }).click();
+    const note = page.locator(".canvas-world [data-free-item-id]");
+    await expect(note).toContainText("From panel");
+    await expect(embed).toContainText("我的收藏");
+    await page.getByRole("button", { name: "撤销", exact: true }).click();
+    await expect(note).toHaveCount(0);
+    await expect(embed).toContainText("我的收藏");
   });
 });
