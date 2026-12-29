@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   collect: vi.fn(),
+  copy: vi.fn(),
   submitMemo: vi.fn(),
   toast: vi.fn(),
   dismiss: vi.fn(),
@@ -17,6 +18,10 @@ vi.mock("@/lib/supabase/client", () => ({
 }));
 vi.mock("@/hooks/use-toast", () => ({ toast: mocks.toast, dismiss: mocks.dismiss }));
 vi.mock("@/lib/memos/save-memo", () => ({ submitMemo: mocks.submitMemo }));
+vi.mock("@/lib/reading/copy-pictures", async (original) => ({
+  ...await original<typeof import("@/lib/reading/copy-pictures")>(),
+  copyPictures: mocks.copy,
+}));
 vi.mock("@/lib/reading/collect", () => ({
   collectReadingItem: mocks.collect,
   collectResultToast: (r: { status: string }) => ({ title: r.status }),
@@ -41,6 +46,7 @@ afterEach(() => {
   try { act(() => root.unmount()); } catch { /* already unmounted */ }
   container.remove();
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
 });
 
 async function type(value: string) {
@@ -59,6 +65,27 @@ async function submit(textarea: HTMLTextAreaElement) {
 }
 
 describe("UnifiedCapture save failures keep the draft", () => {
+  it("明确勾选后只为本批新增的支持平台备份图片，换链接需重新选择", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MOCK_BACKEND", "false");
+    mocks.collect.mockResolvedValueOnce({ status: "saved", itemId: "wechat", imageCount: 2 })
+      .mockResolvedValueOnce({ status: "saved", itemId: "web", imageCount: 1 })
+      .mockResolvedValueOnce({ status: "duplicate", itemId: "xhs", imageCount: 1 })
+      .mockResolvedValueOnce({ status: "saved", itemId: "x", imageCount: 1 });
+    mocks.copy.mockResolvedValueOnce({ saved: 2, remaining: 0 });
+    const textarea = await type("https://mp.weixin.qq.com/s/sample\nhttps://example.com/test\nhttps://xhslink.cn/o/example");
+    const check = () => container.querySelector<HTMLButtonElement>('[role="checkbox"]')!;
+    expect(check().getAttribute("aria-checked")).toBe("false");
+    await act(async () => check().click());
+    expect(container.textContent).toContain("持有副本地址");
+    await submit(textarea);
+    expect(mocks.copy).toHaveBeenCalledExactlyOnceWith("wechat");
+    expect(container.textContent).toContain("已备份 2 张图");
+    await type("https://x.com/author/status/4321");
+    expect(check().getAttribute("aria-checked")).toBe("false");
+    await submit(textarea);
+    expect(mocks.copy).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the whole input when one of several links fails", async () => {
     mocks.collect
       .mockResolvedValueOnce({ status: "saved" })
@@ -217,12 +244,12 @@ it("分享文案直接收录，已存、重复与补全分别定位到对应文�
   await submit(field);
   expect(mocks.collect).toHaveBeenCalledWith("https://xhslink.cn/o/abc", { expectedUserId: "user-a" });
   expect(container.textContent).toContain("4 张图");
-  expect(container.querySelector('a[href="/library/first"]')?.textContent).toBe("去阅读");
+  expect(container.querySelector('a[href="/library/first"]')?.textContent).toMatch(/雨中.*去阅读/);
   mocks.collect.mockResolvedValueOnce({ status: "duplicate", itemId: "first" })
     .mockResolvedValueOnce({ status: "saved-link-only", itemId: "second", message: "暂时无法访问" });
   await submit(await type("https://xhslink.cn/o/abc\nhttps://test.org/2"));
-  expect(container.querySelector('a[href="/library/first"]')?.textContent).toBe("查看原条目");
-  expect(container.querySelector('a[href="/library/second"]')?.textContent).toBe("补全正文");
+  expect(container.querySelector('a[href="/library/first"]')?.textContent).toContain("查看原条目");
+  expect(container.querySelector('a[href="/library/second"]')?.textContent).toContain("补全正文");
   expect(container.textContent).toContain("暂时无法访问");
 });
 

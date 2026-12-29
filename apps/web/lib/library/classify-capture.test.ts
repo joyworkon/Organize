@@ -76,12 +76,24 @@ describe("粘贴分享文案", () => {
     });
   });
 
+  it("能混合多条完整分享文案、网址和裸域名", () => {
+    const input = "微信公众号：示例 https://mp.weixin.qq.com/s/1\n小李发布了一篇小红书笔记 https://xhslink.cn/o/two，复制本条信息\nsite.example/";
+    expect(classifyCapture(input)).toEqual({
+      kind: "urls", urls: ["https://mp.weixin.qq.com/s/1", "https://xhslink.cn/o/two", "https://site.example/"],
+    });
+    expect(classifyCapture(input + "\n对比两份资料")).toMatchObject({ kind: "memo-with-urls" });
+  });
+
   it.each(["main.ts", "1.2.3", "name@example.com", "readme.md", "备注.xlsx"])("不误收 %s", (text) => {
     expect(classifyCapture(text)).toEqual({ kind: "memo", text });
   });
 
   it.each([
     "这是我在 X 上的灵感 https://x.com/name/status/42",
+    "公众号分享 https://mp.weixin.qq.com/s/1 需要复核",
+    "微信公众号：标题 https://mp.weixin.qq.com/s/1\n需要复核",
+    "作者 on X: 读书 https://x.com/name/status/42 #研究",
+    "小林发布了一篇小红书笔记 https://xhslink.com/o/1 睡前再读",
     "下个月再看\n小林发布了一篇小红书笔记 https://xhslink.com/o/1",
     "去小红书逛逛 https://xiaohongshu.com.fake.example/post",
   ])("带个人备注时完整保留 %s", (text) => {

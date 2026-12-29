@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { scrapeUrl } from "./index";
+import { isPublicPreview } from "@/lib/reading/source";
 import { decodePage, safeFetchHtml, type HttpRequester } from "./safe-fetch";
 import type { AddressLookup } from "./url-safety";
 
@@ -70,11 +71,25 @@ describe("小红书", () => {
       '<title>图记</title><meta property="og:image" content="https://picasso-static.xiaohongshu.com/logo">' +
       '<meta property="og:image" content="https://sns-img.xhscdn.com/real"><meta property="og:image" content="/another">');
     expect(data).toMatchObject({ title: "图记", previewOnly: true, cover_image: "https://sns-img.xhscdn.com/real" });
+    expect(isPublicPreview(data?.content)).toBe(true);
     expect(data?.content.match(/<img /g)).toHaveLength(2);
   });
 });
 
 describe("公开 X 推文", () => {
+  it("优先匹配时间戳，保留换行和表情；引用中的图片不混入，同图不同尺寸只收一张", async () => {
+    const reply = '<article><a href="/user/status/42">引用</a><a href="/other/status/7"><time>12</time></a>' +
+      '<div data-testid="tweetText">回复</div></article>';
+    const { data } = await read(tweet, '<meta property="og:image" content="https://pbs.twimg.com/media/photo?name=small">' +
+      reply + '<article><a href="/user/status/42"><time>11</time></a><div data-testid="tweetText">第一行<br>第二行<img alt="😊"></div>' +
+      '<div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/photo?name=large"></div>' +
+      '<div data-testid="quoteTweet"><div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/quote"></div></div></article>');
+    expect(data?.excerpt).toBe("第一行\n第二行😊");
+    expect(data?.content.match(/<img /g)).toHaveLength(1);
+    expect(data?.content).not.toMatch(/quote|回复/);
+    expect((await read(tweet, reply)).error?.code).toBe("PARSE_FAILED");
+  });
+
   it("只采集目标推文，排除头像和其他回复的图片", async () => {
     const { data } = await read(tweet, '<meta property="og:image" content="https://pbs.twimg.com/profile_images/1">' +
       '<article><div data-testid="tweetText">别的内容</div><div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/reply"></div></article>' +

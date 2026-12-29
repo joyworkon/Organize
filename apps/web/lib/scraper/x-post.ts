@@ -39,29 +39,40 @@ function post(
 
 export function parseXPage($: cheerio.CheerioAPI, url: URL): ScrapeResult | null {
   const articles = $("article");
-  const match = articles.filter((_, element) => $(element).find("a[href]").toArray().some((a) => {
-    try { return postUrl(new URL($(a).attr("href")!, url))?.split("/").pop() === postUrl(url)?.split("/").pop(); }
-    catch { return false; }
-  })).first();
-  const article = match.length || articles.length > 1 ? match : articles.first();
-  const content = article.find('[data-testid="tweetText"]').first();
+  const target = postUrl(url)?.split("/").pop();
+  // 回复或引用中也可能含目标帖的链接。优先核对发布时间对应的永久链接。
+  const article = articles.filter((_, element) => {
+    const links = $(element).find("a[href]").filter((_, a) =>
+      $(a).closest("article")[0] === element && !$(a).closest('[data-testid="tweetText"], [data-testid="quoteTweet"], blockquote').length);
+    const timed = links.has("time");
+    const ids = (timed.length ? timed.first() : links).toArray().map((a) => {
+      try { return postUrl(new URL($(a).attr("href")!, url))?.split("/").pop(); }
+      catch { return undefined; }
+    }).filter(Boolean);
+    return ids.length ? ids[0] === target : articles.length === 1;
+  }).first();
+  const own = article.clone();
+  own.find('article, [data-testid="quoteTweet"], blockquote').remove();
+  const content = own.find('[data-testid="tweetText"]').first();
+  content.find("br").replaceWith("\n");
+  content.find("img[alt]").each((_, image) => { $(image).replaceWith($("<span>").text($(image).attr("alt") || "")); });
   const text = content.text().trim() || $('meta[property="og:description"], meta[name="twitter:description"]').first().attr("content")?.trim() || "";
   const title = $('meta[property="og:title"], meta[name="twitter:title"]').first().attr("content")?.trim() || "";
   if (/^(?:log in to x|sign up for x|it’s what’s happening|from breaking news|登录\s*X|发生了什么)/i.test(text)) return null;
-  const photos = new Set<string>();
-  $('meta[property="og:image"], meta[name="twitter:image"]').add(article.find('[data-testid="tweetPhoto"] img')).each((_, node) => {
+  const photos = new Map<string, string>();
+  $('meta[property="og:image"], meta[name="twitter:image"]').add(own.find('[data-testid="tweetPhoto"] img')).each((_, node) => {
     const value = $(node).attr("content") || $(node).attr("src");
     if (!value) return;
     try {
       const image = new URL(value, url);
       if (image.hostname === "pbs.twimg.com" && /^\/(?:media|ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb)\//.test(image.pathname)) {
         image.protocol = "https:";
-        photos.add(image.href);
+        photos.set(image.pathname, image.href);
       }
     } catch { /* 无效配图不影响其它内容 */ }
   });
-  const data = post(url, title, $('meta[name="author"]').attr("content") || null, text, "", [...photos]);
-  if (data && !content.length) data.previewOnly = true;
+  const data = post(url, title, $('meta[name="author"]').attr("content") || null, text, "", [...photos.values()]);
+  if (data && !content.text().trim()) data.previewOnly = true;
   return data;
 }
 

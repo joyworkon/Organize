@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { copyArticlePictures } from "./picture-copy";
+import { PUBLIC_PREVIEW_MARKER } from "@/lib/reading/source";
 import type { HttpRequester } from "./safe-fetch";
 import type { AddressLookup } from "./url-safety";
 import { canCopyPicture, MAX_PICTURES_PER_COPY } from "@/lib/reading/image-sources";
@@ -12,6 +13,15 @@ const good = { status: 200, body: "", bytes: jpg, headers: { "content-type": "im
 const img = (url: string) => '<img src="' + url + '">';
 
 describe("文章配图副本", () => {
+  it("备份配图后保留公开预览标记，正文和字数不受提示文案影响", async () => {
+    const result = await copyArticlePictures(PUBLIC_PREVIEW_MARKER + img(photo), photo, async () => local,
+      { lookup, request: async () => good });
+    expect(result.content.startsWith(PUBLIC_PREVIEW_MARKER)).toBe(true);
+    expect(result.content).toContain(local);
+    expect(result.content.split(PUBLIC_PREVIEW_MARKER)).toHaveLength(2);
+    expect(result.content.replace(/<[^>]*>/g, "")).toBe("");
+  });
+
   it("只复制明确支持的平台图片，拒绝非 HTTPS、头像、凭据和仿冒域名", () => {
     for (const src of ["https://pbs.twimg.com/profile_images/avatar.png", "http://mmbiz.qpic.cn/img",
       "https://mmbiz.qpic.cn.example.org/pic", "https://u:p@pbs.twimg.com/media/img",

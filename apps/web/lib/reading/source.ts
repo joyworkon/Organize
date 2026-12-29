@@ -7,6 +7,14 @@ export const IMPORT_URI_PREFIX = "urn:organize:import:";
 /** 合并整理稿（阶段 4）的稳定 URN：整理稿是独立文章，不回写来源。 */
 export const DIGEST_URI_PREFIX = "urn:organize:digest:";
 
+// 沿用现有正文和备份格式。标记只用于展示，不参与权限判断、摘要、字数或高亮偏移。
+// 仅在外部 HTML 清洗后追加，重新抓到完整正文或手工补录会自然移除。
+export const PUBLIC_PREVIEW_MARKER = "<!--organize:public-preview-->";
+
+export function isPublicPreview(content: string | null | undefined): boolean {
+  return !!content?.startsWith(PUBLIC_PREVIEW_MARKER);
+}
+
 export function isMaterialUrl(url: string): boolean { return url.startsWith(MATERIAL_URI_PREFIX); }
 export function isImportUrl(url: string): boolean { return url.startsWith(IMPORT_URI_PREFIX); }
 export function isDigestUrl(url: string): boolean { return url.startsWith(DIGEST_URI_PREFIX); }

@@ -11,6 +11,7 @@ import {
 import { fetchXPost, isXPost, parseXPage } from "./x-post";
 import { wechatPictureUrls, xhsDetailMap } from "./social-state";
 import { readingPlatform } from "@/lib/reading/platform";
+import { PUBLIC_PREVIEW_MARKER } from "@/lib/reading/source";
 import type { AddressLookup } from "./url-safety";
 
 const FETCH_TIMEOUT = 15000;
@@ -121,7 +122,7 @@ function finishArticle(result: ScrapeResult, url: URL): { data: ScrapeResult } |
   const text = $.root().text().replace(/[\s\u200b-\u200d\ufeff]+/g, " ").trim();
   if (!text && !$("img[src]").length) return unavailable("网页没有可读取的正文或图片");
   return { data: {
-    ...result, content,
+    ...result, content: result.previewOnly ? PUBLIC_PREVIEW_MARKER + content : content,
     title: result.title.trim() || text.slice(0, 70) || url.hostname,
     excerpt: (result.excerpt.trim() || text).slice(0, 500),
     cover_image: result.cover_image || $("img[src]").first().attr("src") || null,

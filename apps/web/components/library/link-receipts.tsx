@@ -40,22 +40,32 @@ export function LinkReceipts({ batch, close }: { batch: LinkBatch; close: () => 
           const { text, icon: Icon } = statuses[status];
           const note = result.message || (previewOnly ? "可能只有部分内容" : "");
           const display = result.title && result.title !== url ? result.title : websiteName(url || "") || url || "链接";
-          return (
-            <li key={index} className="flex min-w-0 items-center gap-2 py-1.5">
+          const info = (
+            <>
               <Icon className={cn("h-4 w-4 shrink-0", status === "error" ? "text-destructive" : "text-muted-foreground")} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium" title={url || undefined}>{display}</p>
-                <p className={cn("text-xs leading-5 [overflow-wrap:anywhere]", status === "error" ? "text-destructive" : "text-muted-foreground")}>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium" title={url || undefined}>{display}</span>
+                <span className={cn("block text-xs leading-5 [overflow-wrap:anywhere]", status === "error" ? "text-destructive" : "text-muted-foreground")}>
                   {previewOnly ? "公开预览" : text}
                   {!!imageCount && " · " + imageCount + " 张图"}
                   {note && " · " + note}
                   {result.backup && " · " + result.backup}
-                </p>
-              </div>
-              {itemId && <Link href={"/library/" + itemId} prefetch={false}
-                className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm hover:bg-accent md:min-h-8">
-                {status === "saved-link-only" ? "补全正文" : status === "duplicate" ? "查看原条目" : "去阅读"}
-              </Link>}
+                </span>
+              </span>
+            </>
+          );
+          const row = "flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-1 py-1.5";
+          return (
+            <li key={index}>
+              {itemId ? (
+                <Link href={"/library/" + itemId} prefetch={false}
+                  className={cn(row, "hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")}>
+                  {info}
+                  <span className="shrink-0 px-1 text-sm">
+                    {status === "saved-link-only" ? "补全正文" : status === "duplicate" ? "查看原条目" : "去阅读"}
+                  </span>
+                </Link>
+              ) : <div className={row}>{info}</div>}
             </li>
           );
         })}

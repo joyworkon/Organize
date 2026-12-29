@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { showConfirm } from "@/components/ui/prompt-dialog";
-import { ChevronLeft, ChevronRight, Image as ImageIcon, Download, Loader2 } from "@/components/icons";
+import { ChevronLeft, ChevronRight, Image as ImageIcon, ArrowDownToLine, Loader2 } from "@/components/icons";
 import { toast } from "@/hooks/use-toast";
 import { copyPictures, pictureCopySummary, type PictureCopy } from "@/lib/reading/copy-pictures";
 import { canCopyPicture, IMAGE_COPY_HINT, MAX_PICTURES_PER_COPY } from "@/lib/reading/image-sources";
@@ -82,7 +82,7 @@ export function ArticlePictures({ root, html, itemId, canCopy, onCopied }: {
       {canCopy && process.env.NEXT_PUBLIC_MOCK_BACKEND !== "true" && photos.some((photo) => canCopyPicture(photo.src)) && (
         <button type="button" disabled={busy} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-accent md:min-h-8"
           onClick={() => void copy()}>
-          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowDownToLine className="h-3.5 w-3.5" />}
           {busy ? "备份中…" : "备份配图"}
         </button>
       )}

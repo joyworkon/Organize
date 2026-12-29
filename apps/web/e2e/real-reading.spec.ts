@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { lines, quote, selectPassage, title } from "./highlight-fixture";
+import { PUBLIC_PREVIEW_MARKER } from "../lib/reading/source";
 
 const backend = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || "";
@@ -284,8 +285,34 @@ test("附带批注的全文副本保留原句链接，不替换默认读书笔�
 
 test.describe("受控抓取响应", () => {
   // reload 后 Service Worker 可能先接管网络，绕过 page.route 并请求真实站点。
-  // 仅隔离需要注入抓取响应的两个场景，认证、文章和阅读进度仍走真实后端。
+  // 仅隔离需要控制来源内容的场景，认证、文章和阅读进度仍走真实后端。
   test.use({ serviceWorkers: "block" });
+
+  test("公开预览重开后保留提示，粘贴正文安全替换，手写标题和原链接不变", async ({ page }) => {
+    const { client, userId } = await setup(page);
+    const id = randomUUID();
+    const url = "https://example.invalid/" + id;
+    const content = PUBLIC_PREVIEW_MARKER + "<p>网站只给了摘要。</p>";
+    const title = "我的文章题目";
+    expect((await client.from("reading_items").insert({ id, url, user_id: userId, title, content })).error).toBeNull();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/library/" + id);
+    await expect(page.getByText("仅保存了公开预览", { exact: true })).toBeVisible();
+    await page.reload();
+    await page.getByRole("button", { name: "粘贴正文" }).click();
+    const dialog = page.getByRole("dialog", { name: "补全正文" });
+    await dialog.getByLabel("文章正文").fill("补充首行\n下一行\n\n<button>照原样保留</button>");
+    await dialog.getByRole("button", { name: "替换预览" }).click();
+    await expect(dialog).toBeHidden();
+    await page.reload();
+    const body = page.locator(".reader-content");
+    await expect(body).toContainText("<button>照原样保留</button>");
+    await expect(body.locator("button")).toHaveCount(0);
+    await expect(page.getByText("仅保存了公开预览", { exact: true })).toHaveCount(0);
+    const { data } = await client.from("reading_items").select("title,content,url").eq("id", id).single();
+    expect(data).toMatchObject({ title, url });
+    expect(data?.content).not.toContain(PUBLIC_PREVIEW_MARKER);
+  });
 
   test("空正文和空标签重开不改状态，可手动切换，重抓得到短文后才自动读完", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

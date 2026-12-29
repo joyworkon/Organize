@@ -44,6 +44,20 @@ export function classifyCapture(raw: string): CaptureClassification {
     if (isBlankWithoutUrls(text) || (urls.length === 1 && isShareMessage(text, urls[0]))) {
       return urls.length === 1 ? { kind: "url", url: urls[0] } : { kind: "urls", urls };
     }
+    // 允许整批粘贴多条平台分享。只要有一行是个人备注，就保留整份草稿。
+    const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    if (lines.length > 1) {
+      const batch = new Set<string>();
+      const linksOnly = lines.every((line) => {
+        const list = linkList(line);
+        if (list) { list.forEach((url) => batch.add(url)); return true; }
+        const shares = extractAllUrls(line);
+        if (shares.length !== 1 || !isShareMessage(line, shares[0])) return false;
+        batch.add(shares[0]);
+        return true;
+      });
+      if (linksOnly && batch.size > 1) return { kind: "urls", urls: [...batch] };
+    }
     // 完整文字存速记，链接另存（调用方提供「另存其中链接」动作）
     return { kind: "memo-with-urls", text, urls };
   }

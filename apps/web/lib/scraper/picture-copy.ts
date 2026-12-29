@@ -1,4 +1,5 @@
 import { load } from "cheerio";
+import { isPublicPreview, PUBLIC_PREVIEW_MARKER } from "@/lib/reading/source";
 import { canCopyPicture, MAX_PICTURES_PER_COPY, supportedPicture } from "@/lib/reading/image-sources";
 import { sanitizeContent } from "@/lib/sanitize/sanitize-html";
 import { fetchPublicResource, type HttpRequester } from "./safe-fetch";
@@ -22,7 +23,8 @@ export async function copyArticlePictures(
   upload: (bytes: Buffer, type: string, suffix: string) => Promise<string>,
   transport: { request?: HttpRequester; lookup?: AddressLookup } = {},
 ) {
-  const $ = load(content, null, false);
+  const marker = isPublicPreview(content) ? PUBLIC_PREVIEW_MARKER : "";
+  const $ = load(content.slice(marker.length), null, false);
   const sources = new Set<string>();
   $("img[src]").each((_, element) => {
     const src = $(element).attr("src")!;
@@ -60,7 +62,7 @@ export async function copyArticlePictures(
   });
   return {
     saved: copies.size, remaining: sources.size - copies.size,
-    content: copies.size ? sanitizeContent($.html()) : content,
+    content: copies.size ? marker + sanitizeContent($.html()) : content,
     cover_image: cover ? copies.get(cover) ?? cover : null,
   };
 }

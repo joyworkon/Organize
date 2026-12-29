@@ -810,7 +810,7 @@ export default function ReadingDetailPage() {
   const updateSource = (patch: Partial<ReadingItem>) => {
     setItem((previous) => previous?.id === item.id ? { ...previous, ...patch } : previous);
   };
-  const sourceTools = !isInternalUrn(item.url) && <ArticleSourceTools key={item.id + canWriteState} item={item} empty={bodyKind === "empty"}
+  const sourceTools = !isInternalUrn(item.url) && <ArticleSourceTools key={"source-" + item.id + canWriteState} item={item} empty={bodyKind === "empty"}
     canWrite={canWriteState} onChanged={updateSource} />;
 
   const handleRemoveItemTag = async (tagId: string) => {
@@ -1039,17 +1039,17 @@ export default function ReadingDetailPage() {
                 标签
               </button>
             </TagSelector>
-            {bodyKind !== "empty" && !editingDigest && (
+            {!editingDigest && (
               <>
-                <ArticlePictures key={item.id + canWriteState} root={tocRoot} html={renderedContent} itemId={item.id}
+                {bodyKind !== "empty" && <ArticlePictures key={"pictures-" + item.id + canWriteState} root={tocRoot} html={renderedContent} itemId={item.id}
                   canCopy={canWriteState && !isInternalUrn(item.url)}
-                  onCopied={({ content, cover_image }) => updateSource({ content, cover_image })} />
+                  onCopied={({ content, cover_image }) => updateSource({ content, cover_image })} />}
                 <AddToCanvasButton item={{
                   id: item.id, title: displayTitle, excerpt: item.excerpt, url: item.url, source_type: "reading",
                   created_at: item.created_at, tags: displayItemTags.map((tag) => tag.name), reading_status: item.reading_status,
-                  reading_progress: item.reading_progress, is_pinned: !!item.is_pinned, is_link_only: false,
+                  reading_progress: item.reading_progress, is_pinned: !!item.is_pinned, is_link_only: bodyKind === "empty",
                 }} />
-                {sourceTools}
+                {bodyKind !== "empty" && sourceTools}
               </>
             )}
           </div>

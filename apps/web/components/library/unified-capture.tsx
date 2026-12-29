@@ -42,6 +42,11 @@ export interface UnifiedCaptureProps {
 /** 文件拖入统一输入框默认保留原件，FileImport 持续监听。 */
 export const IMPORT_FILES_EVENT = "organize:import-files";
 
+function supportsBackup(url: string): boolean {
+  const platform = readingPlatform(new URL(url).hostname);
+  return platform === "wechat" || platform === "xiaohongshu" || platform === "x";
+}
+
 export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCaptureProps>(
   function UnifiedCapture({ onCaptured, userId: boundUserId, importsOpen, onToggleImports }, ref) {
     const supabase = useMemo(() => createClient(), []);
@@ -81,7 +86,7 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
     const [copyRequested, setCopyRequested] = useState(false);
     const collecting = useRef(false);
     const allowCopy = showLinks && isLinkList && process.env.NEXT_PUBLIC_MOCK_BACKEND !== "true" &&
-      links.some((url) => ["wechat", "xiaohongshu", "x"].includes(readingPlatform(new URL(url).hostname) || ""));
+      links.some(supportsBackup);
     const expanded = editing || !!input || !!legacy.input || legacyActive;
     const [saving, setSaving] = useState(false);
     const [coarsePointer, setCoarsePointer] = useState(false);
@@ -139,7 +144,7 @@ export const UnifiedCapture = forwardRef<UnifiedCaptureHandle, UnifiedCapturePro
           update("正在解析 " + websiteName(url));
           let result = await collectReadingItem(url, userId ? { expectedUserId: userId } : {});
           if (!aliveRef.current) return false;
-          if (backup && result.status === "saved" && result.itemId && result.imageCount) {
+          if (backup && supportsBackup(url) && result.status === "saved" && result.itemId && result.imageCount) {
             update("正文已保存，正在备份配图");
             try {
               const copied = await copyPictures(result.itemId);

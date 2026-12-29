@@ -10,6 +10,7 @@ import { showConfirm } from "@/components/ui/prompt-dialog";
 import { h, makeExcerpt } from "@/lib/imports/html";
 import { IMPORT_MAX_OUTPUT_CHARS } from "@/lib/imports/budgets";
 import { readingBodyKind } from "@/lib/reading/reading-layout";
+import { isPublicPreview } from "@/lib/reading/source";
 import { scrapeUrl } from "@/lib/scraper/client";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -44,9 +45,10 @@ export function ArticleSourceTools({ item, empty, canWrite, onChanged }: {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const canRename = !item.title?.trim() || item.title === item.url;
+  const preview = isPublicPreview(item.content);
 
   async function save(manual: boolean) {
-    if (!canWrite || pending || (manual && (!empty || !text.trim()))) return;
+    if (!canWrite || pending || (manual && ((!empty && !preview) || !text.trim() || text.length > IMPORT_MAX_OUTPUT_CHARS))) return;
     setPending(true);
     setError("");
     try {
@@ -57,7 +59,7 @@ export function ArticleSourceTools({ item, empty, canWrite, onChanged }: {
         : await scrapeUrl(item.url, { force: true });
       if (!active.current) return;
       if (readingBodyKind(data.content) === "empty") throw new Error("没有可保存的正文或图片");
-      if (!empty) {
+      if (!empty && !manual) {
         if (data.content === item.content) { toast({ title: "正文没有变化" }); return; }
         const ok = await showConfirm({
           title: "用新提取的内容更新正文？",
@@ -100,7 +102,7 @@ export function ArticleSourceTools({ item, empty, canWrite, onChanged }: {
     }
   }
 
-  if (!empty) return canWrite && (
+  if (!empty && !preview) return canWrite && (
     <button type="button" className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-accent md:min-h-8"
       onClick={() => void save(false)} disabled={pending}>
       {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" />}
@@ -108,9 +110,9 @@ export function ArticleSourceTools({ item, empty, canWrite, onChanged }: {
     </button>
   );
   return (
-    <section className="mb-4 space-y-2 rounded-xl border bg-muted/30 px-4 py-4 text-sm">
-      <p className="font-medium">仅保存了链接</p>
-      <p className="text-muted-foreground">暂无正文。网站可能需要登录或验证。{canWrite ? "可以重试，或从原文复制文字补全。" : "可打开原文阅读。"}</p>
+    <section className="mb-4 w-full space-y-2 rounded-xl border bg-muted/30 px-4 py-4 text-sm">
+      <p className="font-medium">{preview ? "仅保存了公开预览" : "仅保存了链接"}</p>
+      <p className="text-muted-foreground">{preview ? "原站返回的文字或图片可能不完整。" : "暂无正文。网站可能需要登录或验证。"}{canWrite ? "可以重试，或从原文复制文字补全。" : "可打开原文阅读。"}</p>
       <div className="flex flex-wrap gap-2">
         <a className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-11")}
           href={item.url} target="_blank" rel="noopener noreferrer">
@@ -133,7 +135,7 @@ export function ArticleSourceTools({ item, empty, canWrite, onChanged }: {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>补全正文</DialogTitle>
-            <DialogDescription>以纯文本保存，保留原文链接、标签和阅读记录。</DialogDescription>
+            <DialogDescription>{preview ? "粘贴的文字将替换预览和预览配图，部分高亮可能需要重新定位。" : "以纯文本保存。"}保留原文链接、标签和阅读记录。</DialogDescription>
           </DialogHeader>
           {canRename && <label className="grid gap-2 text-sm">标题
             <Input value={manualTitle} onChange={(e) => setManualTitle(e.target.value)} disabled={pending} maxLength={200} placeholder="留空时取正文首行" />
@@ -148,7 +150,7 @@ export function ArticleSourceTools({ item, empty, canWrite, onChanged }: {
           <DialogFooter>
             <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>取消</Button>
             <Button disabled={pending || !text.trim() || text.length > IMPORT_MAX_OUTPUT_CHARS} onClick={() => void save(true)}>
-              {pending ? "保存中…" : "保存正文"}
+              {pending ? "保存中…" : preview ? "替换预览" : "保存正文"}
             </Button>
           </DialogFooter>
         </DialogContent>
