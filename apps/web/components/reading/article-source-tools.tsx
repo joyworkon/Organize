@@ -11,6 +11,7 @@ import { h, makeExcerpt } from "@/lib/imports/html";
 import { IMPORT_MAX_OUTPUT_CHARS } from "@/lib/imports/budgets";
 import { readingBodyKind } from "@/lib/reading/reading-layout";
 import { isPublicPreview } from "@/lib/reading/source";
+import { saveReadingSource, type SourcePatch } from "@/lib/reading/save-source";
 import { scrapeUrl } from "@/lib/scraper/client";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -43,14 +44,29 @@ export function ArticleSourceTools({ item, empty, canWrite, onChanged }: {
   const [open, setOpen] = useState(false);
   const [manualTitle, setManualTitle] = useState(item.title === item.url ? "" : item.title || "");
   const [text, setText] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ message: string; conflict?: boolean } | null>(null);
+  const [copyNotice, setCopyNotice] = useState("");
   const canRename = !item.title?.trim() || item.title === item.url;
   const preview = isPublicPreview(item.content);
+  const textInput = useRef<HTMLTextAreaElement>(null);
+
+  async function copyDraft() {
+    try {
+      const prefix = canRename && manualTitle.trim() ? manualTitle.trim() + "\n\n" : "";
+      await navigator.clipboard.writeText(prefix + text);
+      setCopyNotice("已复制草稿");
+    } catch {
+      textInput.current?.focus();
+      textInput.current?.select();
+      setCopyNotice("已选中正文，请手动复制");
+    }
+  }
 
   async function save(manual: boolean) {
     if (!canWrite || pending || (manual && ((!empty && !preview) || !text.trim() || text.length > IMPORT_MAX_OUTPUT_CHARS))) return;
     setPending(true);
-    setError("");
+    setError(null);
+    setCopyNotice("");
     try {
       const plain = text.trim().replace(/\r\n?/g, "\n");
       const title = manualTitle.trim() || plain.split("\n")[0].slice(0, 80);
@@ -70,33 +86,30 @@ export function ArticleSourceTools({ item, empty, canWrite, onChanged }: {
         });
         if (!ok || !active.current) return;
       }
-      const patch: Partial<ReadingItem> = { content: data.content, excerpt: data.excerpt ?? null };
-      if (data.cover_image) patch.cover_image = data.cover_image;
+      const patch: SourcePatch = { content: data.content, excerpt: data.excerpt ?? null };
+      if (data.cover_image !== undefined || (manual && preview)) patch.cover_image = data.cover_image ?? null;
       if (canRename && data.title?.trim()) patch.title = data.title;
-      // 读取内容做比较，查询 URL 只携带版本号，避免长文超长或出现在日志中。
-      const client = createClient();
-      const row = () => client.from("reading_items");
-      const { data: latest, error: readError } = await row()
-        .select("url, title, content, excerpt, cover_image, updated_at")
-        .eq("user_id", item.user_id).eq("id", item.id).is("deleted_at", null).maybeSingle();
-      if (!active.current) return;
-      if (readError) throw new Error("无法检查文章版本，请重试");
-      if (!latest || latest.url !== item.url || latest.content !== item.content || latest.title !== item.title ||
-        latest.excerpt !== item.excerpt || latest.cover_image !== item.cover_image) throw new Error(CHANGED);
-      const query = row().update(patch).eq("user_id", item.user_id).eq("id", item.id).is("deleted_at", null);
-      const result = await (latest.updated_at == null ? query.is("updated_at", null)
-        : query.eq("updated_at", latest.updated_at)).select("id").maybeSingle();
-      if (!active.current) return;
-      if (result.error) throw new Error("保存正文失败，请重试");
-      if (!result.data) throw new Error(CHANGED);
+      const result = await saveReadingSource(createClient(), {
+        id: item.id, userId: item.user_id, original: item, patch, isActive: () => active.current,
+      });
+      if (!active.current || result === "inactive") return;
+      if (result === "read-error") throw new Error("无法检查文章版本，请重试");
+      if (result === "write-unconfirmed") throw new Error(manual
+        ? "保存结果未确认，请先复制草稿，再刷新查看" : "保存结果未确认，请刷新文章查看");
+      if (result === "changed") {
+        if (!manual) throw new Error(CHANGED);
+        setError({ message: "文章已更新，请先复制草稿，再刷新查看", conflict: true });
+        return;
+      }
       onChanged(patch);
       setOpen(false);
       toast({ title: manual ? "已补全正文" : data.previewOnly ? "已保存公开预览" : "已重新抓取正文" });
     } catch (reason) {
       if (!active.current) return;
       const message = reason instanceof Error ? reason.message : "无法保存正文，请重试";
-      setError(message);
-      if (!manual) toast({ title: message, variant: "destructive" });
+      setError({ message });
+      // 预览和仅链接已有行内提示，重复的底部通知会遮住手机弹窗里的操作。
+      if (!manual && !empty && !preview) toast({ title: message, variant: "destructive" });
     } finally {
       if (active.current) setPending(false);
     }
@@ -124,13 +137,13 @@ export function ArticleSourceTools({ item, empty, canWrite, onChanged }: {
               {pending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RotateCw className="mr-1.5 h-3.5 w-3.5" />}
               重新抓取
             </Button>
-            <Button size="sm" className="min-h-11" variant="ghost" disabled={pending} onClick={() => { setOpen(true); setError(""); }}>
+            <Button size="sm" className="min-h-11" variant="ghost" disabled={pending} onClick={() => { setOpen(true); if (!error?.conflict) setError(null); }}>
               <ClipboardPaste className="mr-1.5 h-3.5 w-3.5" />粘贴正文
             </Button>
           </>
         )}
       </div>
-      {error && !open && <p role="status" className="text-destructive">{error}</p>}
+      {error && !open && <p role="status" className="text-destructive">{error.message}</p>}
       <Dialog open={open} onOpenChange={(value) => { if (!pending) setOpen(value); }}>
         <DialogContent>
           <DialogHeader>
@@ -138,20 +151,28 @@ export function ArticleSourceTools({ item, empty, canWrite, onChanged }: {
             <DialogDescription>{preview ? "粘贴的文字将替换预览和预览配图，部分高亮可能需要重新定位。" : "以纯文本保存。"}保留原文链接、标签和阅读记录。</DialogDescription>
           </DialogHeader>
           {canRename && <label className="grid gap-2 text-sm">标题
-            <Input value={manualTitle} onChange={(e) => setManualTitle(e.target.value)} disabled={pending} maxLength={200} placeholder="留空时取正文首行" />
+            <Input value={manualTitle} onChange={(e) => { setManualTitle(e.target.value); setCopyNotice(""); }} disabled={pending} maxLength={200} placeholder="留空时取正文首行" />
           </label>}
           <label className="grid gap-2 text-sm">文章正文
-            <textarea value={text} disabled={pending} onChange={(e) => setText(e.target.value)}
+            <textarea ref={textInput} value={text} disabled={pending} onChange={(e) => { setText(e.target.value); setCopyNotice(""); }}
               className="min-h-40 w-full resize-y rounded-lg border border-input bg-background p-3 text-base md:text-sm"
               placeholder="在这里粘贴从原文复制的文字" />
           </label>
           {text.length > IMPORT_MAX_OUTPUT_CHARS && <p className="text-sm text-destructive">超过 {IMPORT_MAX_OUTPUT_CHARS} 字，请缩短后重试。</p>}
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <DialogFooter>
+          {error && <div className="space-y-1 text-sm">
+            <p role="alert" className="text-destructive">{error.message}</p>
+            {copyNotice && <p role="status">{copyNotice}</p>}
+          </div>}
+          <DialogFooter className="gap-y-2">
+            {error && !error.conflict && text.trim() && <Button variant="outline" onClick={() => void copyDraft()}>复制草稿</Button>}
             <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>取消</Button>
-            <Button disabled={pending || !text.trim() || text.length > IMPORT_MAX_OUTPUT_CHARS} onClick={() => void save(true)}>
-              {pending ? "保存中…" : preview ? "替换预览" : "保存正文"}
-            </Button>
+            {error?.conflict ? (
+              <Button disabled={!text.trim()} onClick={() => void copyDraft()}>复制草稿</Button>
+            ) : (
+              <Button disabled={pending || !text.trim() || text.length > IMPORT_MAX_OUTPUT_CHARS} onClick={() => void save(true)}>
+                {pending ? "保存中…" : preview ? "替换预览" : "保存正文"}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

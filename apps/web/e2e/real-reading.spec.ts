@@ -294,10 +294,14 @@ test.describe("受控抓取响应", () => {
     const url = "https://example.invalid/" + id;
     const content = PUBLIC_PREVIEW_MARKER + "<p>网站只给了摘要。</p>";
     const title = "我的文章题目";
-    expect((await client.from("reading_items").insert({ id, url, user_id: userId, title, content })).error).toBeNull();
+    expect((await client.from("reading_items").insert({ id, url, user_id: userId, title, content, cover_image: url })).error).toBeNull();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/library/" + id);
     await expect(page.getByText("仅保存了公开预览", { exact: true })).toBeVisible();
+    // 摘要通常短到一屏就能看完，布局稳定后也不应替用户把原文标成已读。
+    await page.waitForTimeout(850);
+    const preview = await client.from("reading_items").select("reading_status,reading_progress").eq("id", id).single();
+    expect(preview.data).toEqual({ reading_status: "unread", reading_progress: 0 });
     await page.reload();
     await page.getByRole("button", { name: "粘贴正文" }).click();
     const dialog = page.getByRole("dialog", { name: "补全正文" });
@@ -309,9 +313,38 @@ test.describe("受控抓取响应", () => {
     await expect(body).toContainText("<button>照原样保留</button>");
     await expect(body.locator("button")).toHaveCount(0);
     await expect(page.getByText("仅保存了公开预览", { exact: true })).toHaveCount(0);
-    const { data } = await client.from("reading_items").select("title,content,url").eq("id", id).single();
-    expect(data).toMatchObject({ title, url });
+    const { data } = await client.from("reading_items").select("title,content,url,cover_image").eq("id", id).single();
+    expect(data).toMatchObject({ title, url, cover_image: null });
     expect(data?.content).not.toContain(PUBLIC_PREVIEW_MARKER);
+  });
+
+  test("进度在校验与写入之间变化时，补录重新核对后保存，不回退另一端的进度", async ({ page }) => {
+    const { client, userId } = await setup(page);
+    const id = randomUUID();
+    const url = "https://example.invalid/" + id;
+    expect((await client.from("reading_items").insert({ id, url, user_id: userId, title: url })).error).toBeNull();
+    await page.goto("/library/" + id);
+    let writes = 0;
+    await page.route(/\/rest\/v1\/reading_items\?/, async (route) => {
+      const req = route.request();
+      if (req.method() === "PATCH" && new URL(req.url()).searchParams.get("id") === "eq." + id && req.postDataJSON().content) {
+        if (++writes === 1) {
+          const other = await client.from("reading_items")
+            .update({ reading_status: "reading", reading_progress: 0.7 }).eq("id", id);
+          expect(other.error).toBeNull();
+        }
+      }
+      await route.continue();
+    });
+    await page.getByRole("button", { name: "粘贴正文" }).click();
+    const dialog = page.getByRole("dialog", { name: "补全正文" });
+    await dialog.getByLabel("文章正文").fill("补录的长文\n\n".repeat(80));
+    await dialog.getByRole("button", { name: "保存正文" }).click();
+    await expect(dialog).toBeHidden();
+    expect(writes).toBe(2);
+    const { data } = await client.from("reading_items").select("content,reading_status,reading_progress").eq("id", id).single();
+    expect(data?.content).toContain("补录的长文");
+    expect(data).toMatchObject({ reading_status: "reading", reading_progress: 0.7 });
   });
 
   test("空正文和空标签重开不改状态，可手动切换，重抓得到短文后才自动读完", async ({ page }) => {
@@ -375,7 +408,7 @@ test.describe("受控抓取响应", () => {
     expect((await current(id))?.reading_status).toBe("unread");
   });
 
-  test("重抓期间另一端补全正文，延迟结果不能覆盖更新的文章", async ({ page }) => {
+  test("重抓期间另一端补全正文，延迟结果不能覆盖更新的文章，手工草稿可复制", async ({ page }) => {
     const { client, userId } = await setup(page);
     const id = randomUUID();
     const url = "https://example.invalid/" + id;
@@ -387,7 +420,32 @@ test.describe("受控抓取响应", () => {
       await route.fulfill({ json: { content: "<p>延迟的结果</p>", title: "旧的标题" } });
     });
     await page.getByRole("button", { name: "重新抓取" }).click();
-    await expect(page.getByText("文章已更新，请刷新后查看", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("文章已更新，请刷新后查看", { exact: true })).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 680 });
+    await page.getByRole("button", { name: "粘贴正文" }).click();
+    const dialog = page.getByRole("dialog", { name: "补全正文" });
+    await dialog.getByLabel("标题").fill("草稿标题");
+    await dialog.getByLabel("文章正文").fill("我的补录\n保留换行");
+    await dialog.getByRole("button", { name: "保存正文" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("请先复制草稿");
+    await expect(dialog.getByRole("button", { name: "保存正文" })).toHaveCount(0);
+    await expect(dialog.getByLabel("文章正文")).toHaveValue("我的补录\n保留换行");
+    // 隔离系统剪贴板，只检查用户主动按下按钮的写入内容。
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+        writeText: async (text: string) => { document.body.dataset.copiedDraft = text; },
+      } });
+    });
+    await dialog.getByRole("button", { name: "复制草稿" }).click();
+    await expect(page.locator("body")).toHaveAttribute("data-copied-draft", "草稿标题\n\n我的补录\n保留换行");
+    await expect(dialog.getByRole("status")).toHaveText("已复制草稿");
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", { value: undefined }); });
+    await dialog.getByRole("button", { name: "复制草稿" }).click();
+    await expect(dialog.getByRole("status")).toHaveText("已选中正文，请手动复制");
+    await expect(dialog.getByLabel("文章正文")).toBeFocused();
+    expect(await dialog.locator("textarea").evaluate((input) => input instanceof HTMLTextAreaElement
+      ? input.value.slice(input.selectionStart, input.selectionEnd) : null)).toBe("我的补录\n保留换行");
     const { data } = await client.from("reading_items").select("title,content").eq("id", id).single();
     expect(data).toEqual(edited);
   });

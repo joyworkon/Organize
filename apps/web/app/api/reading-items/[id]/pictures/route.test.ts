@@ -66,10 +66,35 @@ it.each([true, false])("正文已变或条件写入落空时清理本次临时�
   const { query, storage } = setup();
   query.maybeSingle.mockResolvedValueOnce({ data: article })
     .mockResolvedValueOnce({ data: changed ? { ...article, content: "edited" } : article })
+    .mockResolvedValueOnce({ data: null })
     .mockResolvedValueOnce({ data: null });
   expect((await run()).status).toBe(409);
   expect(storage.remove).toHaveBeenCalledWith([expect.stringMatching(/^current\/reading\/.+\.png$/)]);
   expect(query.update).toHaveBeenCalledTimes(changed ? 0 : 1);
+});
+
+it("写回前进度恰好变化时复核后再写，不重复下载或上传图片", async () => {
+  const { query, storage } = setup();
+  query.maybeSingle.mockResolvedValueOnce({ data: article }).mockResolvedValueOnce({ data: article })
+    .mockResolvedValueOnce({ data: null })
+    .mockResolvedValueOnce({ data: { ...article, updated_at: "new", reading_progress: 0.6 } })
+    .mockResolvedValueOnce({ data: { id } });
+  expect((await run()).status).toBe(200);
+  expect(query.eq).toHaveBeenCalledWith("updated_at", "new");
+  expect(query.update).toHaveBeenCalledTimes(2);
+  expect(mocks.copy).toHaveBeenCalledTimes(1);
+  expect(storage.upload).toHaveBeenCalledTimes(1);
+  expect(storage.remove).not.toHaveBeenCalled();
+});
+
+it("复核时发现正文已被替换，停止写入并只清理本次副本", async () => {
+  const { query, storage } = setup();
+  query.maybeSingle.mockResolvedValueOnce({ data: article }).mockResolvedValueOnce({ data: article })
+    .mockResolvedValueOnce({ data: null })
+    .mockResolvedValueOnce({ data: { ...article, content: "<p>新正文</p>", updated_at: "new" } });
+  expect((await run()).status).toBe(409);
+  expect(query.update).toHaveBeenCalledTimes(1);
+  expect(storage.remove).toHaveBeenCalledTimes(1);
 });
 
 it("写入响应丢失时不误删可能已被引用的副本", async () => {

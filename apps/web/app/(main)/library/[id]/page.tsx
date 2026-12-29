@@ -1,6 +1,6 @@
 "use client";
 
-import { isDigestUrl, isInternalUrn, readingSourceLabel } from "@/lib/reading/source";
+import { isDigestUrl, isInternalUrn, isPublicPreview, readingSourceLabel } from "@/lib/reading/source";
 import { bionicProcessText } from "@/lib/reading/bionic";
 import { ArticleSourceTools } from "@/components/reading/article-source-tools";
 import { ArticlePictures } from "@/components/reading/article-pictures";
@@ -191,8 +191,9 @@ export default function ReadingDetailPage() {
   const [fullWidth, setFullWidth] = useState(false);
 
   const bodyKind = useMemo(() => readingBodyKind(item?.content), [item?.content]);
-  const readingMinutes = useMemo(() => bodyKind === "text" && item?.content
-    ? estimateReadingTime(item.content) : null, [bodyKind, item?.content]);
+  const previewOnly = isPublicPreview(item?.content);
+  const readingMinutes = useMemo(() => !previewOnly && bodyKind === "text" && item?.content
+    ? estimateReadingTime(item.content) : null, [bodyKind, item?.content, previewOnly]);
   const renderedContent = useMemo(
     () => prepareReadingContent(item?.content || ""),
     [item?.content]
@@ -303,7 +304,7 @@ export default function ReadingDetailPage() {
         setCanWriteState(writable);
         setItem(data as ReadingItem);
         setFullWidth(data.full_width ?? false);
-        if (data.reading_progress > 0.01 && readingBodyKind(data.content) === "text"
+        if (data.reading_progress > 0.01 && !isPublicPreview(data.content) && readingBodyKind(data.content) === "text"
           && !new URLSearchParams(window.location.search).get("hl")) {
           cancelRestore = restoreReadingScroll(
             () => readingResumeY(data.reading_progress, contentRef.current, topbarRef.current, footerRef.current),
@@ -438,7 +439,8 @@ export default function ReadingDetailPage() {
   const loadedId = item?.id;
   useEffect(() => {
     const content = focusMode ? focusContentRef.current : contentRef.current;
-    if (loading || editingDigest || !content || loadedId !== itemId || !savedStatus || bodyKind !== "text") return;
+    // 摘要能装进一屏不代表已经读完原文，保留用户的手动状态。
+    if (loading || editingDigest || previewOnly || !content || loadedId !== itemId || !savedStatus || bodyKind !== "text") return;
     const generation = articleGeneration.current;
     return watchReadingLayout({
       content,
@@ -467,7 +469,7 @@ export default function ReadingDetailPage() {
         }
       },
     });
-  }, [bodyKind, editingDigest, focusMode, itemId, loadedId, loading, renderedContent, savedProgress, savedStatus, supabase]);
+  }, [bodyKind, editingDigest, focusMode, itemId, loadedId, loading, previewOnly, renderedContent, savedProgress, savedStatus, supabase]);
 
   useEffect(() => {
     if (focusMode) {
@@ -1189,6 +1191,7 @@ export default function ReadingDetailPage() {
         >
           <span className="shrink-0 text-xs text-muted-foreground">
             {bodyKind === "empty" ? (isInternalUrn(item.url) ? "暂无正文" : "仅链接")
+              : previewOnly ? "公开预览"
               : bodyKind === "media" ? "媒体" : scrollProgress === null || editingDigest ? "—"
                 : "阅读进度 " + Math.round(scrollProgress) + "%"}
           </span>
