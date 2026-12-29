@@ -1577,8 +1577,8 @@ export function updateMaterialSnapshot(
 ): CanvasCommandResult {
   return edit(doc, (draft) => {
     const loc = findBlockLocation(draft, args.blockId);
-    if (!loc) return null;
-    const block = loc.block;
+    const block = loc?.block ?? draft.freeItems.find((item) => item.block.id === args.blockId)?.block;
+    if (!block) return null;
     if (block.type === "materialCard") {
       if (args.title !== undefined) block.title = args.title;
       if (args.text !== undefined) block.text = args.text;
@@ -1604,8 +1604,8 @@ export function updateMaterialSnapshot(
 export function detachSourceRef(doc: CanvasDoc, args: { blockId: string }): CanvasCommandResult {
   return edit(doc, (draft) => {
     const loc = findBlockLocation(draft, args.blockId);
-    if (!loc) return null;
-    const block = loc.block;
+    const block = loc?.block ?? draft.freeItems.find((item) => item.block.id === args.blockId)?.block;
+    if (!block) return null;
     if (block.type === "materialCard") return null; // 卡片必须有来源（移除=删除块）
     if (block.type === "text" || block.type === "image") {
       delete block.sourceRef;

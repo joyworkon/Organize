@@ -14,6 +14,7 @@ import {
 } from "@/lib/canvas/clipboard";
 import { deleteConnector } from "@/lib/canvas/connectors";
 import { deleteBlock, deleteBoard, deleteFreeItem, deleteRegion } from "@/lib/canvas/commands";
+import { classifyCapture } from "@/lib/library/classify-capture";
 import { matchSingleUrlText } from "@/lib/canvas/embed-insert";
 import type { ExplicitInsertPosition } from "@/lib/canvas/insert-target";
 import type { CanvasStore } from "./canvas-store";
@@ -29,6 +30,7 @@ export interface CanvasPasteRequest {
    * 单行 http(s) URL 的接管：画布内结构化剪贴板优先；其后若整段文本是一个 URL，
    * 交给工作区插入链接 / 视频块（不再落成自由文本）。缺省无接管 → 原纯文本路径。
    */
+  onShareText?: (text: string) => void;
   onInsertEmbed?: (url: string, explicit: ExplicitInsertPosition | null) => void;
 }
 
@@ -94,6 +96,11 @@ export function commitCanvasPaste(store: CanvasStore, request: CanvasPasteReques
       return;
     }
     // 无接管方（理论上不会出现）：回退原纯文本路径
+  }
+  // 单个分享口令先预填收录窗口，用户确认后才联网、保存。个人笔记仍按原样粘贴。
+  if (!pastedUrl && request.onShareText && classifyCapture(systemText).kind === "url") {
+    request.onShareText(systemText);
+    return;
   }
   const result = pastePlainTextAsFreeItem(state.doc, systemText, request.pointer, plainTextPasteIndex(systemText));
   if (result.rejected) {

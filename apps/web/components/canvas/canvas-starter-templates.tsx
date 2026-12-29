@@ -10,6 +10,7 @@
  */
 
 import { useRef } from "react";
+import { CanvasLayoutPreview } from "./canvas-layout-preview";
 import {
   FileText,
   GanttChart,
@@ -34,12 +35,12 @@ interface StarterOption {
 }
 
 const OPTIONS: StarterOption[] = [
-  { id: "brainstorm", icon: Lightbulb, name: canvasStarterTemplateName("brainstorm"), description: "中心主题加六张便签，先发散再归类" },
-  { id: "flowchart", icon: GitGraph, name: canvasStarterTemplateName("flowchart"), description: "开始到结束四个节点，箭头连线相接" },
-  { id: "kanban", icon: Kanban, name: canvasStarterTemplateName("kanban"), description: "待办 / 进行中 / 完成三列卡片" },
-  { id: "swot", icon: LayoutGrid, name: canvasStarterTemplateName("swot"), description: "优势、劣势、机会、威胁四象限" },
-  { id: "project", icon: GanttChart, name: canvasStarterTemplateName("project"), description: "目标、三阶段里程碑与下一步行动" },
-  { id: "blank", icon: FileText, name: "空白画布", description: "关闭面板，直接在画布上开始" },
+  { id: "brainstorm", icon: Lightbulb, name: canvasStarterTemplateName("brainstorm"), description: "围绕主题收集灵感" },
+  { id: "flowchart", icon: GitGraph, name: canvasStarterTemplateName("flowchart"), description: "用箭头梳理步骤" },
+  { id: "kanban", icon: Kanban, name: canvasStarterTemplateName("kanban"), description: "按进度管理任务" },
+  { id: "swot", icon: LayoutGrid, name: canvasStarterTemplateName("swot"), description: "比较内外部因素" },
+  { id: "project", icon: GanttChart, name: canvasStarterTemplateName("project"), description: "拆解目标和里程碑" },
+  { id: "blank", icon: FileText, name: "空白画布", description: "自由放置元素" },
 ];
 
 export interface CanvasStarterTemplatesProps {
@@ -97,7 +98,7 @@ export function CanvasStarterTemplates({ onSelect, onDismiss }: CanvasStarterTem
     >
       <div className="canvas-starter-head">
         <h2 className="canvas-starter-title">快速开始</h2>
-        <p className="canvas-starter-subtitle">选一个起步结构，一次插入、一步撤销；也可以直接双击画布空白处新建页面。</p>
+        <p className="canvas-starter-subtitle">选择一种布局，或双击空白处新建页面。</p>
       </div>
       <div className="canvas-starter-grid">
         {OPTIONS.map((option, index) => {
@@ -114,6 +115,7 @@ export function CanvasStarterTemplates({ onSelect, onDismiss }: CanvasStarterTem
               onClick={() => choose(option.id)}
               onKeyDown={(event) => handleKeyDown(event, index)}
             >
+              <CanvasLayoutPreview kind={option.id} />
               <span className="canvas-starter-option-name">
                 <Icon className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
                 {option.name}
@@ -123,7 +125,7 @@ export function CanvasStarterTemplates({ onSelect, onDismiss }: CanvasStarterTem
           );
         })}
       </div>
-      <p className="canvas-starter-foot">Esc 关闭 · 开始编辑后面板自动消失</p>
+      <p className="canvas-starter-foot"><kbd>Esc</kbd> 收起模板<span>插入后可一步撤销</span></p>
     </div>
   );
 }

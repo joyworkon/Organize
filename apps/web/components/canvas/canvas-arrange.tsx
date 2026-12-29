@@ -21,6 +21,7 @@ import type { CanvasDoc } from "@/lib/canvas/model";
 import { hasLockedFreeItems } from "@/lib/canvas/free-lock";
 import {
   applyArrangeAction,
+  applyTidyGrid,
   type FreeArrangeActionId,
   type FreeArrangeBox,
 } from "./free-item-actions";
@@ -96,6 +97,13 @@ export function FreeArrangeToolbar({
   const groups = GROUPS.filter((group) => showAlign || group.id === "layer");
   return (
     <>
+      {showAlign && count >= 2 && (
+        <Button type="button" variant="outline" size="sm" disabled={locked} className="text-xs"
+          onClick={() => applyTidyGrid(store, itemIds, boxes)}
+          title={locked ? "先解锁再整理" : "按从上到下的顺序排成网格，保留原尺寸和连接线"}>
+          整理为网格
+        </Button>
+      )}
       {groups.map((group) => {
         const controls = FREE_ARRANGE_CONTROLS.filter((control) => control.group === group.id);
         return (

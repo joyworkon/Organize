@@ -31,10 +31,10 @@ describe("material-source", () => {
     expect(firstLine("单行")).toBe("单行");
   });
 
-  it("excerptSnapshot：截断到 500 字并加省略号；短文本原样", () => {
+  it("excerptSnapshot：含省略号最多 500 字；短文本原样", () => {
     const long = "字".repeat(600);
     const snap = excerptSnapshot(long);
-    expect(snap.length).toBe(501);
+    expect(snap.length).toBe(500);
     expect(snap.endsWith("…")).toBe(true);
     expect(excerptSnapshot("短文本")).toBe("短文本");
     expect(excerptSnapshot("  去空白  ")).toBe("去空白");
@@ -69,4 +69,16 @@ describe("material-source", () => {
     expect(m.title).toBe("速记第一行");
     expect(m.url).toBe("");
   });
+});
+
+it("超长标题和摘录符合画布上限，长 URL 保留来源 ID，第一张图片按原签名读取", () => {
+  const ref = sourceRefFromLibraryItem(item({
+    title: "文".repeat(198) + "🌲树", excerpt: "摘".repeat(498) + "🌲树", url: "https://example.org/" + "a".repeat(2000),
+  }));
+  expect(ref.title).toBe("文".repeat(198) + "…");
+  expect(ref.excerpt).toBe("摘".repeat(498) + "…");
+  expect(ref.id).toBe("r1");
+  expect(ref.url).toBeUndefined();
+  expect(firstImageSrcFromHtml('<img data-src="/placeholder" src="https://cdn.example/1?a=1&amp;b=2">')?.src)
+    .toBe("https://cdn.example/1?a=1&b=2");
 });

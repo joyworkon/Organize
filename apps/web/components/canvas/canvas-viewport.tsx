@@ -103,6 +103,7 @@ export interface CanvasViewportProps {
    * 粘贴单行 http(s) URL 的接管（B 链接卡 / 视频嵌入）：由工作区解析插入目标。
    * 画布内结构化剪贴板优先于该路径；文本编辑中保持原生粘贴。
    */
+  onShareText?: (text: string) => void;
   onInsertEmbed?: (url: string, explicit: ExplicitInsertPosition | null) => void;
   /** 右键模块、自由元素、区块、版面或画布空白。文本编辑目标不调用。 */
   onOpenContextMenu?: (point: CanvasContextMenuPoint) => void;
@@ -129,6 +130,7 @@ export function CanvasViewportView({
   onReplaceImage,
   onInsertFiles,
   onInsertEmbed,
+  onShareText,
   onOpenContextMenu,
   onExportBoard,
   exportingBoard,
@@ -218,6 +220,7 @@ export function CanvasViewportView({
     if (!el) return;
     // React delegates wheel passively; a native active listener must cancel browser gestures.
     const wheel = (e: WheelEvent) => {
+      if (e.target instanceof Element && e.target.closest(".canvas-starter-panel") && !e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.002), e.clientX, e.clientY);
       else {
@@ -373,11 +376,12 @@ export function CanvasViewportView({
         explicit: pointer ? hitTestInsertPosition(doc, scene, pointer.x, pointer.y) : null,
         systemText: text,
         onInsertEmbed,
+        onShareText,
       });
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [doc, interactive, onInsertEmbed, onInsertFiles, scene, store]);
+  }, [doc, interactive, onInsertEmbed, onInsertFiles, onShareText, scene, store]);
 
   const onContextMenu = useCallback((e: React.MouseEvent) => {
     const hit = resolveCanvasContextTarget(e.target);

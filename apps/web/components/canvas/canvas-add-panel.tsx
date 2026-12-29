@@ -17,12 +17,14 @@
 import { useState, type ReactNode } from "react";
 import {
   ChevronDown,
+  GitGraph,
+  ClipboardPaste,
   CheckSquare,
   Circle,
   ChevronRight,
   Heading1,
   Image as ImageIcon,
-  LayoutTemplate,
+  FilePlus,
   Link2,
   List,
   Minus,
@@ -57,6 +59,8 @@ export interface CanvasAddPanelProps {
   hint: string;
   narrow: boolean;
   onAddBlock: (kind: AddBlockKind) => void;
+  onOutline?: () => void;
+  onCollectLink?: () => void;
   onAddBlankBoard: () => void;
   onAddLandingBoard: () => void;
   onAddFreeText: () => void;
@@ -110,6 +114,8 @@ export function CanvasAddPanel({
   hint,
   narrow,
   onAddBlock,
+  onOutline,
+  onCollectLink,
   onAddBlankBoard,
   onAddLandingBoard,
   onAddFreeText,
@@ -126,6 +132,14 @@ export function CanvasAddPanel({
   const tool = useCanvasSelector(store, (s) => s.tool);
   return (
     <div className="canvas-add-panel" role="toolbar" aria-label="画布添加面板" data-testid="canvas-add-panel">
+      <div className="canvas-add-grid canvas-add-imports">
+        <button type="button" className="canvas-add-item" aria-label="批量创建便签" title="从清单或大纲生成便签、分支图" onClick={onOutline}>
+          <GitGraph className="h-4 w-4 shrink-0" />批量便签
+        </button>
+        <button type="button" className="canvas-add-item" aria-label="收录链接到画布" title="存入稍后读，并把摘要放到画布" onClick={onCollectLink}>
+          <ClipboardPaste className="h-4 w-4 shrink-0" />收录链接
+        </button>
+      </div>
       <p className="canvas-add-hint" data-testid="canvas-insert-hint" aria-live="polite">
         {hint}
       </p>
@@ -143,7 +157,7 @@ export function CanvasAddPanel({
               onClick={() => onAddBlock(item.kind)}
             >
               <item.icon className="h-4 w-4 flex-shrink-0" />
-              <span>{item.label}</span>
+              <span>{item.kind === "embed" ? "链接与视频" : item.label}</span>
             </button>
           ))}
         </div>
@@ -159,7 +173,7 @@ export function CanvasAddPanel({
             aria-label="新建空白页面"
             onClick={onAddBlankBoard}
           >
-            <LayoutTemplate className="h-4 w-4 flex-shrink-0" />
+            <FilePlus className="h-4 w-4 flex-shrink-0" />
             <span>空白页面</span>
           </button>
           <button
@@ -170,7 +184,7 @@ export function CanvasAddPanel({
             onClick={onAddLandingBoard}
           >
             <Rows3 className="h-4 w-4 flex-shrink-0" />
-            <span>落地页骨架</span>
+            <span>落地页</span>
           </button>
         </div>
       </div>

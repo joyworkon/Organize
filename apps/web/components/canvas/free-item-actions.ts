@@ -1,6 +1,7 @@
 import { deleteFreeItem, updateFreeItem } from "@/lib/canvas/commands";
 import {
   alignFreeItems,
+  tidyFreeItems,
   distributeFreeItems,
   type FreeAlignMode,
   type FreeArrangeMember,
@@ -142,6 +143,13 @@ function applyFreePatches(
     }
     return { doc: next };
   });
+}
+
+export function applyTidyGrid(store: CanvasStore, ids: readonly string[], boxes: readonly FreeArrangeBox[]) {
+  const { doc } = store.getState();
+  if (ids.length < 2 || hasLockedFreeItems(doc, ids)) return;
+  const members = freeArrangeMembers(doc, ids, boxes);
+  if (members) applyFreePatches(store, "整理为网格", tidyFreeItems(members));
 }
 
 export function applyAlignFreeItems(

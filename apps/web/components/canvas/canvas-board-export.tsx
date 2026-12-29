@@ -19,7 +19,7 @@ import type { Scene } from "@/lib/canvas/layout";
 import {
   EXPORT_FONT_STACK,
   exportFileName,
-  exportPixelRatio,
+  safeExportScale,
   fontFaceNeededForText,
   fontFamiliesInStack,
   membersForBoardExport,
@@ -53,13 +53,11 @@ export function CanvasBoardExportSurface({
   store: CanvasStore;
   assetUrls: Record<string, string>;
   sourceStatuses?: SourceStatusMap;
-  boardId: string;
+  boardId: string | null;
 }) {
   const members = membersForBoardExport(doc, scene, boardId);
   if (!members) return null;
-  const board = findBoard(doc, boardId);
-  const sceneBoard = scene.boards.find((entry) => entry.boardId === boardId);
-  if (!board || !sceneBoard) return null;
+  const boards = scene.boards.filter((entry) => boardId === null || entry.boardId === boardId);
   const includeFree = new Set(members.freeItemIds);
   const includeConnector = new Set(members.connectorIds);
   const freeItems = doc.freeItems.filter((item) => includeFree.has(item.id));
@@ -84,20 +82,25 @@ export function CanvasBoardExportSurface({
           draft={null}
           onEditLabel={() => {}}
         />
-        <CanvasBoardView
-          board={board}
-          sceneBoard={sceneBoard}
-          store={store}
-          zoom={1}
-          interactive={false}
-          userId=""
-          assetUrls={assetUrls}
-          selectedBoard={false}
-          selectedRegion={null}
-          selectedBlockIds={[]}
-          editingBlockId={null}
-          sourceStatuses={sourceStatuses ?? new Map()}
-        />
+        {boards.map((sceneBoard) => {
+          const board = findBoard(doc, sceneBoard.boardId);
+          if (!board) return null;
+          return <CanvasBoardView
+            key={board.id}
+            board={board}
+            sceneBoard={sceneBoard}
+            store={store}
+            zoom={1}
+            interactive={false}
+            userId=""
+            assetUrls={assetUrls}
+            selectedBoard={false}
+            selectedRegion={null}
+            selectedBlockIds={[]}
+            editingBlockId={null}
+            sourceStatuses={sourceStatuses ?? new Map()}
+          />;
+        })}
         {freeItems.map((item) => {
           const box = freeBoxes.find((entry) => entry.itemId === item.id);
           if (!box) return null;
@@ -319,15 +322,15 @@ function svgToDataUrl(svg: string): string {
  */
 export async function runBoardExport(opts: {
   stage: HTMLElement | null;
-  boardId: string;
+  boardId: string | null;
   doc: CanvasDoc;
   scene: Scene;
   canvasTitle: string;
   fontsReady: boolean;
 }): Promise<string> {
   const { stage, boardId, doc, scene, canvasTitle, fontsReady } = opts;
-  const board = findBoard(doc, boardId);
-  if (!board) throw new Error("没有可导出的页面");
+  const board = boardId === null ? null : findBoard(doc, boardId);
+  if (boardId !== null && !board) throw new Error("没有可导出的页面");
   const members = membersForBoardExport(doc, scene, boardId);
   if (!members || members.bounds.width <= 0 || members.bounds.height <= 0) {
     throw new Error("页面内容为空，无法导出");
@@ -349,7 +352,10 @@ export async function runBoardExport(opts: {
   const xhtml = new XMLSerializer().serializeToString(clone);
 
   const { width, height } = members.bounds;
-  const scale = exportPixelRatio(window.devicePixelRatio || 1);
+  const scale = safeExportScale(width, height, window.devicePixelRatio || 1);
+  if (scale < 0.05 || Math.min(width, height) * scale < 1) {
+    throw new Error("内容过于分散，请将元素移近一些或单独导出页面");
+  }
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg"${dark ? ' class="dark"' : ""}` +
     ` width="${Math.round(width * scale)}" height="${Math.round(height * scale)}"` +
@@ -377,7 +383,7 @@ export async function runBoardExport(opts: {
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("PNG 生成失败，请重试");
-  const fileName = exportFileName(canvasTitle, board.name ?? "");
+  const fileName = exportFileName(canvasTitle, board ? board.name ?? "" : "整张画布");
   downloadBlob(blob, fileName);
   return fileName;
 }

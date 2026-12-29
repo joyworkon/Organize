@@ -2,7 +2,7 @@ import type { CanvasBoard } from "./model";
 
 export const NEW_CANVAS = "__new__";
 export const NEW_REGION = "__new_region__";
-export interface CanvasAddTarget { canvasId: string; boardId: string; regionId: string }
+export interface CanvasAddTarget { canvasId: string; boardId: string; regionId: string; sticky?: boolean }
 const key = (userId: string) => `organize:canvas-add-target:${userId}`;
 
 /** Best effort preference, never part of the save transaction. */
@@ -12,7 +12,10 @@ export function readCanvasAddTarget(userId: string): CanvasAddTarget | null {
     const value: unknown = JSON.parse(localStorage.getItem(key(userId)) ?? "null");
     if (!value || typeof value !== "object") return null;
     const target = value as Record<string, unknown>;
-    if (![target.canvasId, target.boardId, target.regionId].every((id) => typeof id === "string" && id.length > 0)) return null;
+    if (typeof target.canvasId !== "string" || !target.canvasId ||
+      typeof target.boardId !== "string" || (!target.boardId && target.sticky !== true) ||
+      typeof target.regionId !== "string" || !target.regionId ||
+      (target.sticky !== undefined && typeof target.sticky !== "boolean")) return null;
     return target as unknown as CanvasAddTarget;
   } catch { return null; }
 }

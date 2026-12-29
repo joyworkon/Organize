@@ -1,30 +1,22 @@
-import type { LibraryItem } from "@organize/shared";
-import { sourceRefFromLibraryItem } from "@/lib/library/material-source";
+import { clipSnapshot, sourceRefFromLibraryItem, type SourceItem } from "@/lib/library/material-source";
 import { createFreeSticky } from "./commands";
+import { isMockBackend } from "./assets";
 import { sceneBounds, type Scene } from "./layout";
 import type { CanvasDoc, CanvasIdGenerator, CanvasSourceRef } from "./model";
 import { CANVAS_LIMITS, isDocSavable, validateCanvasContent } from "./validation";
 
-export type MobileCapture = { kind: "sticky"; text: string } | { kind: "source"; item: LibraryItem };
+export type MobileCapture = { kind: "sticky"; text: string } | { kind: "source"; item: SourceItem };
 export const MOBILE_STICKY_LIMIT = 500;
-
-/** 保留引用身份，过长的可选 URL 不截成错误的外链。长度按现有校验的 UTF-16 单位计算。 */
-function clip(value: string, max: number) {
-  if (value.length <= max) return value;
-  return value.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, "") + "…";
-}
 
 export function canvasSourceHref(ref: CanvasSourceRef) {
   const id = encodeURIComponent(ref.id);
   return ref.kind === "memo" ? `/library?view=memos&memo=${id}` : `/library/${id}`;
 }
 
-function snapshot(item: LibraryItem) {
+export function stickySnapshot(item: SourceItem) {
   const ref = sourceRefFromLibraryItem(item);
-  const includesTitle = ref.excerpt?.trim().startsWith(ref.title);
-  ref.title = clip(ref.title, 200);
-  ref.excerpt = clip(ref.excerpt?.trim() ?? "", 280);
-  if (ref.url && ref.url.length > 2000) delete ref.url;
+  const includesTitle = ref.excerpt?.startsWith(ref.title.replace(/…$/, ""));
+  ref.excerpt = clipSnapshot(ref.excerpt ?? "", 280);
   const text = ref.excerpt && !includesTitle
     ? ref.title + "\n" + ref.excerpt
     : ref.excerpt || ref.title;
@@ -39,7 +31,7 @@ export function appendMobileCapture(
   if (doc.freeItems.length >= CANVAS_LIMITS.maxFreeItems) {
     return { ok: false, message: "自由元素数量已达上限，请先在桌面端整理画布。" };
   }
-  const source = capture.kind === "source" ? snapshot(capture.item) : null;
+  const source = capture.kind === "source" ? stickySnapshot(capture.item) : null;
   const text = capture.kind === "sticky" ? capture.text.trim() : source?.text;
   if (!text || (capture.kind === "sticky" && text.length > MOBILE_STICKY_LIMIT)) {
     return { ok: false, message: `请输入 1 至 ${MOBILE_STICKY_LIMIT} 字的便签。` };
@@ -56,7 +48,7 @@ export function appendMobileCapture(
   if (item.block.type !== "text") return { ok: false, message: "无法放置便签。" };
   item.block.text = text;
   if (source) item.block.sourceRef = source.ref;
-  if (!isDocSavable(validateCanvasContent(next))) {
+  if (!isDocSavable(validateCanvasContent(next, { allowMockImages: isMockBackend() }))) {
     return { ok: false, message: "这次添加超过画布限制或包含不支持的内容，已保留原画布。" };
   }
   return { ok: true, doc: next, itemId: item.id };

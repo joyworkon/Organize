@@ -3,6 +3,7 @@ import type { Scene } from "@/lib/canvas/layout";
 import {
   exportFileName,
   exportPixelRatio,
+  safeExportScale,
   fontFaceNeededForText,
   fontFamiliesInStack,
   membersForBoardExport,
@@ -132,5 +133,25 @@ describe("字体子集过滤", () => {
     expect(fontFaceNeededForText("abc", null)).toBe(true);
     // 无有效片段的 range 视为需要（宁多勿漏）
     expect(fontFaceNeededForText("abc", [])).toBe(true);
+  });
+});
+
+describe("整张画布 PNG", () => {
+  it("纳入全部页面、外围自由元素和跨页面箭头，并支持无页面画布", () => {
+    const members = membersForBoardExport(doc, scene, null)!;
+    expect(members.freeItemIds).toHaveLength(3);
+    expect(members.connectorIds).toContain("c-half");
+    expect(members.bounds).toEqual({ x: 60, y: 60, width: 2080, height: 480 });
+    const freeOnly = membersForBoardExport({ ...doc, boards: [] }, { ...scene, boards: [] }, null)!;
+    expect(freeOnly.bounds).toEqual({ x: 160, y: 60, width: 1980, height: 260 });
+    expect(membersForBoardExport(doc, { boards: [], freeItems: [] }, null)).toBeNull();
+  });
+  it("避免标签被截断，限制超大画布像素分配", () => {
+    const wideLabel = { ...doc, connectors: [{ ...doc.connectors![0], label: "图".repeat(100) }] };
+    expect(membersForBoardExport(wideLabel, scene, null)!.bounds.x).toBeLessThan(0);
+    expect(safeExportScale(200, 300, 3)).toBe(2);
+    expect(safeExportScale(16000, 400, 2)).toBe(8192 / 16000);
+    expect(safeExportScale(8000, 8000, 2)).toBe(0.5);
+    expect(safeExportScale(Infinity, 100, 1)).toBe(0);
   });
 });
