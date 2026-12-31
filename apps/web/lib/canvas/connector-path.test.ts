@@ -56,10 +56,11 @@ describe("连线路径", () => {
   });
   it("端口避开短标签，拥挤时让出命中区域，端点不移动", () => {
     const box = { x: 196, y: 16, width: 44, height: 24 };
-    expect(portPlacement("right", left, [], 1, false).top).toBe("calc(50% + 0px)");
-    expect(portPlacement("right", left, [box], 1, false)).toMatchObject({ covered: false, top: "calc(50% + 26px)" });
-    expect(portPlacement("right", left, [{ ...box, y: -20, height: 96 }], 1, false).covered).toBe(true);
-    expect(portPlacement("left", left, [box], 1, false).left).toBe(-32);
+    expect(portPlacement("right", left, [], 1, true).top).toBe("calc(50% + 0px)");
+    expect(portPlacement("right", left, [box], 1, true)).toMatchObject({ covered: false, top: "calc(50% + 26px)" });
+    expect(portPlacement("right", left, [{ ...box, y: -20, height: 96 }], 1, true).covered).toBe(true);
+    expect(portPlacement("left", left, [box], 1, true).left).toBe(-32);
+    expect(portPlacement("left", left, [box], 1, false).left).toBe(-5);
   });
   it("长标签分行，不截断 Unicode 字符", () => {
     const words = "实验和记录🌱".repeat(14);

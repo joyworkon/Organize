@@ -165,10 +165,11 @@ export function layoutConnectors(
 }
 
 /** 连接点占 24 屏幕像素。沿边移动命中点让出标签，实际线端仍固定在边的中点。 */
-export function portPlacement(side: CanvasConnectorSide, box: SnapRect, labels: readonly SnapRect[], zoom: number, shape: boolean) {
+export function portPlacement(side: CanvasConnectorSide, box: SnapRect, labels: readonly SnapRect[], zoom: number, besideResizeHandle: boolean) {
   const u = normal[side];
   const center = connectorAnchor(box, side);
-  const gap = (u.x || shape ? 32 : 5) / zoom;
+  // 悬停时连接点的命中区要贴住卡片，否则鼠标经过间隙会丢失 hover。
+  const gap = (besideResizeHandle ? 32 : 5) / zoom;
   const radius = 12 / zoom;
   const anchor = offset(center, u, gap);
   const choices = [0, 26, -26];

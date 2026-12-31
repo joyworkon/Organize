@@ -474,7 +474,8 @@ export const CanvasFreeItemView = memo(function CanvasFreeItemView({
       }
     >
       {!editing && !grouped && onConnect && CONNECTOR_SIDES.map((side) => {
-        const { covered, ...position } = portPlacement(side, { x, y, width, height: displayHeight }, connectorLabels, zoom, independentSize);
+        const besideHandle = selected && canResize && (independentSize || side === "left" || side === "right");
+        const { covered, ...position } = portPlacement(side, { x, y, width, height: displayHeight }, connectorLabels, zoom, besideHandle);
         return <button key={side} type="button" className="canvas-connector-port"
           data-covered={covered || undefined} data-connector-port={side}
           aria-label={`从${({ top: "上", right: "右", bottom: "下", left: "左" })[side]}边连接`}

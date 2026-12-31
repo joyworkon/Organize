@@ -215,3 +215,29 @@ test("短线标签紧邻已选便签时仍能用鼠标直接编辑", async ({ pa
   await expect(input).toBeFocused();
   await expect(input).toHaveValue("上午");
 });
+
+test("未选中便签也能从悬停连接点直接拖线", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("organize:onboarded", "1"));
+  await page.goto("/canvas");
+  await page.getByRole("button", { name: "新建构思画布" }).first().click();
+  await page.getByRole("button", { name: "批量创建便签" }).click();
+  await page.getByLabel("便签内容").fill("起点\n终点");
+  await page.getByRole("button", { name: "便签网格", exact: true }).click();
+  await page.getByRole("button", { name: "生成便签网格" }).click();
+  const cards = page.locator(".canvas-world .canvas-free-item");
+  await expect(cards).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(cards.first()).not.toHaveClass(/is-selected/);
+  await cards.first().hover();
+  const port = cards.first().getByRole("button", { name: "从右边连接" });
+  const p = (await port.boundingBox())!;
+  const target = (await cards.last().boundingBox())!;
+  // 模拟连续移出卡片，不能跳过原来的空隙直接定位到端口。
+  await page.mouse.move(p.x + p.width / 2, p.y + p.height / 2, { steps: 20 });
+  await expect(port).toHaveCSS("opacity", "1");
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator("[data-connector-id]")).toHaveCount(1);
+});
