@@ -18,7 +18,11 @@ import { useState, type ReactNode } from "react";
 import {
   ChevronDown,
   GitGraph,
-  ClipboardPaste,
+  Library,
+  Layers,
+  LayoutGrid,
+  Text,
+  PlaySquare,
   CheckSquare,
   Circle,
   ChevronRight,
@@ -45,12 +49,12 @@ export type AddBlockKind = "title" | "body" | "image" | "list" | "divider" | "bu
 
 const ADD_ITEMS: Array<{ kind: AddBlockKind; label: string; hint: string; icon: typeof TypeIcon }> = [
   { kind: "title", label: "标题", hint: "插入标题块（点击即改目标区块）", icon: Heading1 },
-  { kind: "body", label: "正文", hint: "插入正文块", icon: TypeIcon },
+  { kind: "body", label: "正文", hint: "插入正文块", icon: Text },
   { kind: "image", label: "图片", hint: "选择图片插入目标位置（上传期间可继续编辑）", icon: ImageIcon },
   { kind: "list", label: "列表", hint: "插入列表块，每行一条", icon: List },
   { kind: "divider", label: "分隔线", hint: "插入细分隔线", icon: Minus },
   { kind: "button", label: "行动按钮", hint: "插入行动按钮（纯链接，属性栏改文案与链接）", icon: MousePointerClick },
-  { kind: "embed", label: "链接 / 视频", hint: "粘贴 URL 生成链接卡片或视频嵌入（支持 YouTube / Bilibili 等）", icon: Link2 },
+  { kind: "embed", label: "链接 / 视频", hint: "粘贴 URL 生成链接卡片或视频嵌入（支持 YouTube / Bilibili 等）", icon: PlaySquare },
 ];
 
 export interface CanvasAddPanelProps {
@@ -86,10 +90,12 @@ export interface CanvasAddPanelProps {
 function DetailsGroup({
   title,
   defaultOpen = false,
+  icon: Icon,
   children,
 }: {
   title: string;
   defaultOpen?: boolean;
+  icon: typeof TypeIcon;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -101,6 +107,7 @@ function DetailsGroup({
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
+        <Icon className="canvas-section-icon h-4 w-4" />
         {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
         {title}
       </button>
@@ -134,18 +141,17 @@ export function CanvasAddPanel({
     <div className="canvas-add-panel" role="toolbar" aria-label="画布添加面板" data-testid="canvas-add-panel">
       <div className="canvas-add-grid canvas-add-imports">
         <button type="button" className="canvas-add-item" aria-label="批量创建便签" title="从清单或大纲生成便签、分支图" onClick={onOutline}>
-          <GitGraph className="h-4 w-4 shrink-0" />批量便签
+          <GitGraph className="h-5 w-5 shrink-0" />批量便签
         </button>
         <button type="button" className="canvas-add-item" aria-label="收录链接到画布" title="存入稍后读，并把摘要放到画布" onClick={onCollectLink}>
-          <ClipboardPaste className="h-4 w-4 shrink-0" />收录链接
+          <Link2 className="h-5 w-5 shrink-0" />收录链接
         </button>
       </div>
-      <p className="canvas-add-hint" data-testid="canvas-insert-hint" aria-live="polite">
-        {hint}
-      </p>
-
       <div className="canvas-add-group">
-        <h3 className="canvas-add-group-title is-static">添加</h3>
+        <div className="canvas-add-heading">
+          <h3 className="canvas-add-group-title is-static">内容</h3>
+          <p className="canvas-add-hint" data-testid="canvas-insert-hint" aria-live="polite" title={hint}>{hint}</p>
+        </div>
         <div className="canvas-add-grid">
           {ADD_ITEMS.map((item) => (
             <button
@@ -189,8 +195,8 @@ export function CanvasAddPanel({
         </div>
       </div>
 
-      <DetailsGroup title="自由放置">
-        <p className="canvas-add-note">自由定位，不随页面排版。</p>
+      <DetailsGroup title="自由放置" icon={StickyNote}>
+        <p className="canvas-add-note">可在画布上自由移动和连线。</p>
         <div className="canvas-add-grid">
           <button
             type="button"
@@ -240,17 +246,17 @@ export function CanvasAddPanel({
         </div>
       </DetailsGroup>
 
-      <DetailsGroup title="模板" defaultOpen={!narrow}>
+      <DetailsGroup title="模板" icon={LayoutGrid} defaultOpen={!narrow}>
         <CanvasTemplateList onApplyTemplate={onApplyTemplate} />
       </DetailsGroup>
 
       {material && (
-        <DetailsGroup title="资料">
+        <DetailsGroup title="资料" icon={Library}>
           {material}
         </DetailsGroup>
       )}
 
-      <DetailsGroup title="结构">
+      <DetailsGroup title="结构" icon={Layers}>
         <CanvasOutlineTree store={store} onReveal={onReveal} onFit={onFit} onExportBoard={onExportBoard} exporting={exporting} />
       </DetailsGroup>
     </div>

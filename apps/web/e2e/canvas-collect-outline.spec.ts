@@ -20,6 +20,14 @@ test("大纲生成便签、连线，整图导出像素可见，整理和整组�
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("便签内容").fill("阅读清单\n  阅读\n    搜集例子\n    标注疑问\n  写作\n    整理素材");
   await expect(dialog.getByRole("status")).toContainText("6 张便签 · 5 条连接线");
+  const preview = dialog.locator(".canvas-import-preview");
+  await expect(preview.locator("svg[data-layout='tree'] rect")).toHaveCount(6);
+  await expect(preview.locator("path")).toHaveCount(5);
+  await dialog.getByRole("button", { name: "便签网格", exact: true }).click();
+  await expect(preview.locator("svg[data-layout='grid'] rect")).toHaveCount(6);
+  await expect(preview.locator("path")).toHaveCount(0);
+  await expect(page.locator(".canvas-world [data-free-item-id]")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "分支图", exact: true }).click();
   await dialog.getByRole("button", { name: "生成分支图" }).click();
   const notes = page.locator(".canvas-world [data-free-item-id]");
   await expect(notes).toHaveCount(6);

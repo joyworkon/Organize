@@ -125,8 +125,8 @@ export function CanvasConnectorLayer({ store, doc, selection, boxes, zoom, inter
       const selected = selection?.kind === "connector" && selection.connectorId === edge.id;
       const color = edge.color ? `var(--cv-text-${edge.color})` : "var(--cv-wire)";
       const marker = `${prefix}-${index}`;
-      const label = edge.label ? connectorLabel(edge.label) : null;
       const scale = 1 / Math.max(0.65, zoom);
+      const label = edge.label ? connectorLabel(edge.label, mid, from, to, scale) : null;
       return <g key={edge.id} data-connector-id={edge.id} className={selected ? "is-selected" : ""}
         role={canEdit ? "button" : undefined} tabIndex={canEdit ? 0 : undefined}
         aria-label={`连接线${edge.label ? `：${edge.label}` : ""}`} aria-pressed={canEdit ? selected : undefined}
@@ -148,7 +148,9 @@ export function CanvasConnectorLayer({ store, doc, selection, boxes, zoom, inter
           strokeDasharray={edge.line === "dashed" ? `${6 * scale} ${5 * scale}` : undefined}
           markerEnd={edge.arrow !== "none" ? `url(#${marker})` : undefined}
           markerStart={edge.arrow === "both" ? `url(#${marker})` : undefined} pointerEvents="none" />
-        {label && <g transform={`translate(${mid.x} ${mid.y}) scale(${scale})`} style={{ pointerEvents: canEdit ? "auto" : "none" }}>
+        {label && label.at !== mid && <line x1={mid.x} y1={mid.y} x2={label.at.x} y2={label.at.y}
+          stroke={color} strokeWidth={scale} strokeDasharray={2 * scale} pointerEvents="none" />}
+        {label && <g transform={`translate(${label.at.x} ${label.at.y}) scale(${scale})`} style={{ pointerEvents: canEdit ? "auto" : "none" }}>
           <rect x={-label.width / 2} y={-label.height / 2} width={label.width} height={label.height} rx="7"
             fill="hsl(var(--card))" stroke={color} strokeOpacity={selected ? 0.8 : 0.3} />
           <text textAnchor="middle" fontSize={13} fill="hsl(var(--foreground))" fontWeight={500}>

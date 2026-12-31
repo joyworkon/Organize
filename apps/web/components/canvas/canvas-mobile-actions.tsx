@@ -9,6 +9,7 @@ import { appendMobileCapture, canvasSourceHref, captureViewport, MOBILE_STICKY_L
 import type { CanvasDoc } from "@/lib/canvas/model";
 import type { Scene } from "@/lib/canvas/layout";
 import { collectSourceRefs, sourceRefKey } from "@/lib/canvas/source-ref";
+import { CanvasEmptyPreview } from "./canvas-empty-preview";
 import { CanvasMaterialPanel } from "./canvas-material-panel";
 import type { CanvasStore } from "./canvas-store";
 import { statusOf, type SourceStatusMap } from "./use-source-status";
@@ -93,6 +94,7 @@ export function CanvasMobileActions({ store, doc, scene, shell, statuses, visibl
     <>
       {empty ? (
         <section className="canvas-mobile-start" aria-label="开始构思">
+          <CanvasEmptyPreview />
           <h2 className="text-base font-semibold">开始构思</h2>
           <p role="note" className="text-sm text-muted-foreground">手机端可摘录、写便签和连线。<br />桌面端可自由排版。</p>
           <Button type="button" disabled={blocked} onClick={() => show("library")}>

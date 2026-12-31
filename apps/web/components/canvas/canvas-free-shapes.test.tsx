@@ -62,8 +62,8 @@ describe("自由形状界面", () => {
     expect(container.querySelectorAll(".canvas-resize-handle")).toHaveLength(interactive ? 8 : 0);
     expect(container.querySelectorAll(".canvas-connector-port")).toHaveLength(interactive ? 4 : 0);
     if (interactive) {
-      expect(container.querySelector<HTMLElement>('[data-connector-port="top"]')?.style.top).toBe("-28px");
-      expect(container.querySelector<HTMLElement>('[data-connector-port="bottom"]')?.style.top).toBe("calc(100% + 28px)");
+      expect(container.querySelector<HTMLElement>('[data-connector-port="top"]')?.style.top).toBe("-32px");
+      expect(container.querySelector<HTMLElement>('[data-connector-port="bottom"]')?.style.top).toBe("calc(100% + 32px)");
     }
     expect(container.querySelector<HTMLElement>("[data-free-item-id]")?.style.borderRadius).toBe("50%");
   });

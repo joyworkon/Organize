@@ -46,6 +46,22 @@ describe("canvas list summary", () => {
     expect(summary.shapes.map((s) => s.kind)).toEqual(["text", "image"]);
     expect(JSON.stringify(summary)).not.toContain("private.png");
   });
+  it("自由元素缩略图保留色板和椭圆，连线仅引用可见图形序号", () => {
+    const doc = emptyDoc();
+    doc.freeItems = Array.from({ length: 42 }, (_, i) => ({
+      id: "private-" + i, x: i * 180, y: 100, width: 160, zIndex: i,
+      block: { id: id(), type: "shape", kind: "ellipse", height: 90, style: { background: "blue" } },
+    }));
+    doc.connectors = [0, 39, 40].map((n) => ({
+      id: id(), from: "private-" + n, to: "private-" + (n + 1),
+      arrow: "end", line: "solid", color: "gray", label: "敏感文字",
+    }));
+    const summary = summarizeCanvas(doc)!;
+    expect(summary.shapes).toHaveLength(40);
+    expect(summary.shapes[0]).toMatchObject({ tint: "blue", ellipse: true });
+    expect(summary.edges).toEqual([[0, 1]]);
+    expect(JSON.stringify(summary)).not.toMatch(/private-|敏感文字/);
+  });
   it("只有图片的版面有图片占位但无虚构摘要", () => {
     const summary = summarizeCanvas(withBoard([{ id: id(), type: "image", fit: "cover", asset: { url: "mock-image:sample", naturalWidth: 600, naturalHeight: 400 } }]))!;
     expect(summary.excerpt).toBe("");

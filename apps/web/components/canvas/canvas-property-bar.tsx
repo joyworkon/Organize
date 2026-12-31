@@ -15,7 +15,7 @@ import { canDetachSelection, commitDetachSelection } from "./canvas-detach-actio
 import type { Scene } from "@/lib/canvas/layout";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Copy, Download, LockKeyhole as Lock, Trash2 } from "@/components/icons";
+import { Copy, Download, ExternalLink, BookOpen, RefreshCw, LockKeyhole as Lock, Trash2 } from "@/components/icons";
 import { allFreeItemsLocked, hasLockedFreeItems } from "@/lib/canvas/free-lock";
 import {
   attachFreeItemToRegion,
@@ -51,6 +51,7 @@ import {
   findFreeItem,
   findRegion,
   isSafeEmbedUrl,
+  isSafeButtonHref,
   type CanvasFontSizeTier,
   type CanvasDoc,
   type CanvasImageRatio,
@@ -106,14 +107,14 @@ function SourceControls({ block, store, statuses, refresh }: {
       {ref.kind === "memo" ? "速记" : "资料"} · {ref.title}
       {missing && <span className="canvas-source-missing-inline">（来源已删除或无权限，快照仍保留）</span>}
     </p>
-    <div className="grid grid-cols-2 gap-1">
+    <div className="canvas-source-actions grid grid-cols-2 gap-1">
       <Link className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-w-0 px-1 text-xs")}
-        href={canvasSourceHref(ref)} prefetch={false}>打开来源</Link>
+        href={canvasSourceHref(ref)} prefetch={false}><BookOpen />打开来源</Link>
       {external && <a className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-w-0 px-1 text-xs")}
-        href={external} target="_blank" rel="noopener noreferrer">访问原网页</a>}
+        href={external} target="_blank" rel="noopener noreferrer"><ExternalLink />访问原网页</a>}
       <Button type="button" variant="outline" size="sm" className="min-w-0 px-1 text-xs" disabled={!refresh || missing}
         title={missing ? "来源不可用，无法更新" : "按资料库当前内容重建快照，可撤销"} onClick={() => refresh?.(block.id)}>
-        更新快照
+        <RefreshCw />更新快照
       </Button>
       {block.type !== "materialCard" && <Button type="button" variant="ghost" size="sm" className="min-w-0 px-1 text-xs"
         title="移除来源引用，保留当前内容"
@@ -528,6 +529,7 @@ export function CanvasPropertyBar({
             </label>
             <SwatchRow
               label="文字色"
+              palette="text"
               keys={CANVAS_COLOR_KEYS}
               value={freeText.style?.color ?? ""}
               onPick={(key) =>
@@ -704,6 +706,7 @@ export function CanvasPropertyBar({
           </label>
           <SwatchRow
             label="文字色"
+            palette="text"
             keys={CANVAS_COLOR_KEYS}
             value={block.style?.color ?? ""}
             onPick={(key) =>
@@ -917,7 +920,8 @@ export function CanvasPropertyBar({
                 )
               }
             />
-          </label>          <label className="canvas-prop-row">
+          </label>
+          <label className="canvas-prop-row">
             <span className="canvas-prop-label">链接</span>
             <input
               className="canvas-prop-input"
@@ -932,6 +936,8 @@ export function CanvasPropertyBar({
               }
             />
           </label>
+          <p className="canvas-prop-note">{!block.href ? "填写网址后，可在预览中打开链接。" : isSafeButtonHref(block.href)
+            ? "预览时点击按钮会在新标签页打开。" : "请填写 http 或 https 网址。"}</p>
           <ModeRow
             value={block.align}
             options={[

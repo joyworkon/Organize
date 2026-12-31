@@ -231,7 +231,12 @@ function flowchart({ center, zBase, newId }: BuildContext): TemplateFragment {
         y: top + index * FLOW_ROW_PITCH,
         width: FLOW_NODE_WIDTH,
         text: label.text,
-        style: { background: label.background, radius: 8, align: "center" },
+        style: {
+          background: label.background, align: "center",
+          ...(index === 0 || index === labels.length - 1
+            ? { radius: 28, bold: true, color: label.background }
+            : { radius: 10 }),
+        },
         zIndex: ++z,
       },
       newId,
@@ -297,8 +302,8 @@ function project(ctx: BuildContext): TemplateFragment {
   const milestones = createRegion(
     [
       createSection(
-        ["阶段一", "阶段二", "阶段三"].map((stage) =>
-          createColumn([columnTitle(stage, newId), text("body", "", undefined, newId)], newId),
+        ["阶段一", "阶段二", "阶段三"].map((stage, index) =>
+          createColumn([columnTitle(stage, newId, ["blue", "green", "purple"][index]), text("body", "", undefined, newId)], newId),
         ),
         newId,
       ),

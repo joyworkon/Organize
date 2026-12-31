@@ -2,10 +2,10 @@ import type { CanvasStarterOptionId } from "./canvas-starter-templates";
 
 /** 模板缩略示意始终复用内容色板，预览不创建任何画布元素。 */
 export function CanvasLayoutPreview({ kind }: { kind: CanvasStarterOptionId }) {
-  const card = (x: number, y: number, width: number, height: number, color: string, marks = 1) => (
+  const card = (x: number, y: number, width: number, height: number, color: string, marks = 1, radius = 2.4) => (
     <g key={x + "-" + y} transform={"translate(" + x + " " + y + ")"}>
-      <rect width={width} height={height} rx="2.4" fill="hsl(var(--background))" />
-      <rect width={width} height={height} rx="2.4" fill={"var(--cv-bg-" + color + ")"}
+      <rect width={width} height={height} rx={radius} fill="hsl(var(--background))" />
+      <rect width={width} height={height} rx={radius} fill={"var(--cv-bg-" + color + ")"}
         stroke={"var(--cv-text-" + color + ")"} strokeOpacity=".32" strokeWidth=".8" />
       {Array.from({ length: marks }, (_, i) => (
         <rect key={i} x="4" y={height / 2 - (marks - 1) * 2.4 + i * 4.8 - 1}
@@ -22,7 +22,7 @@ export function CanvasLayoutPreview({ kind }: { kind: CanvasStarterOptionId }) {
         </>}
         {kind === "flowchart" && <>
           <path stroke="currentColor" opacity=".55" strokeWidth="1.2" d="M80 12V66 M77 20l3 3 3-3 M77 40l3 3 3-3 M77 60l3 3 3-3" />
-          {["green", "blue", "yellow", "green"].map((color, i) => card(54, 4 + 20 * i, 52, 12, color))}
+          {["green", "blue", "blue", "gray"].map((color, i) => card(54, 4 + 20 * i, 52, 12, color, 1, i === 0 || i === 3 ? 6 : 2.4))}
         </>}
         {kind === "kanban" && ["gray", "blue", "green"].map((color, col) => (
           <g key={color} transform={"translate(" + (14 + col * 46) + " 10)"}>
@@ -32,7 +32,7 @@ export function CanvasLayoutPreview({ kind }: { kind: CanvasStarterOptionId }) {
             {card(4, 36, 32, 17, color)}
           </g>
         ))}
-        {kind === "swot" && ["blue", "yellow", "green", "red"].map((color, i) =>
+        {kind === "swot" && ["green", "red", "blue", "yellow"].map((color, i) =>
           card(20 + (i % 2) * 62, 10 + Math.floor(i / 2) * 32, 58, 28, color, 3))}
         {kind === "project" && <>
           <rect x="17" y="8" width="126" height="64" rx="4" stroke="hsl(var(--border))" fill="hsl(var(--background))" />

@@ -12,14 +12,15 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { CONNECTOR_SIDES } from "@/lib/canvas/connectors";
-import { LockKeyhole as Lock } from "@/components/icons";
+import { ArrowUp, ArrowDown, GripVertical, Globe, StickyNote, GitGraph, Trash2, LockKeyhole as Lock } from "@/components/icons";
 import { hasLockedFreeItems } from "@/lib/canvas/free-lock";
 import { MIN_TEXT_CONTENT_HEIGHT, SHAPE_MIN_HEIGHT, SHAPE_MAX_HEIGHT, type CanvasFreeItem, type CanvasConnectorSide } from "@/lib/canvas/model";
 import { CanvasInk } from "./canvas-ink";
-import { BLOCK_CHROME } from "@/lib/canvas/layout";
+import { BLOCK_CHROME, SOURCE_FOOTER_HEIGHT, sourceHeading } from "@/lib/canvas/layout";
 import { deleteFreeItem, updateFreeItem, updateFreeItemBlock } from "@/lib/canvas/commands";
 import {
   freeIdsFromSelection,
@@ -50,11 +51,53 @@ export function isFreeItemDragging(): boolean {
   return freeDragActive;
 }
 
+function sourceHost(url: string | undefined) {
+  if (!url) return "稍后读";
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") return parsed.hostname.replace(/^www\./i, "");
+  } catch { /* 旧快照可能只有站点名 */ }
+  return "稍后读";
+}
+
+/** 优先贴近卡片上方，避开紧邻的便签。手柄、连接点和工具条的尺寸使用屏幕像素。 */
+function actionPosition(
+  box: SnapRect, targets: SnapRect[], zoom: number, origin: { x: number; y: number }, shape: boolean,
+): CSSProperties & { "--cv-node-left": string; "--cv-zoom": number } {
+  const center = box.x + box.width / 2;
+  const gap = shape ? 48 : 20;
+  const column = targets.filter((r) =>
+    r.x + r.width > center - 108 / zoom && r.x < center + 108 / zoom &&
+    (r.y >= box.y + box.height || r.y + r.height <= box.y),
+  );
+  const above = column.filter((r) => r.y < box.y).sort((a, b) => (b.y + b.height) - (a.y + a.height));
+  const below = column.filter((r) => r.y > box.y).sort((a, b) => a.y - b.y);
+  let up = gap;
+  let down = gap;
+  for (const r of above) {
+    if ((box.y - r.y - r.height) * zoom >= up + 46) break;
+    up = Math.max(up, (box.y - r.y) * zoom + 12);
+  }
+  for (const r of below) {
+    if ((r.y - box.y - box.height) * zoom >= down + 46) break;
+    down = Math.max(down, (r.y + r.height - box.y - box.height) * zoom + 12);
+  }
+  const under = up > down || origin.y + box.y * zoom < up + 50;
+  return {
+    ...(under ? { top: `calc(100% + ${down / zoom}px)`, transformOrigin: "top center" }
+      : { bottom: `calc(100% + ${up / zoom}px)` }),
+    transform: `translateX(-50%) scale(${1 / zoom})`,
+    "--cv-node-left": `${origin.x + box.x * zoom}px`,
+    "--cv-zoom": zoom,
+  };
+}
+
 export interface CanvasFreeItemViewProps {
   item: CanvasFreeItem;
   height: number;
   store: CanvasStore;
   zoom: number;
+  viewportOrigin?: { x: number; y: number };
   interactive: boolean;
   selected: boolean;
   editing: boolean;
@@ -84,6 +127,7 @@ export const CanvasFreeItemView = memo(function CanvasFreeItemView({
   height,
   store,
   zoom,
+  viewportOrigin,
   interactive,
   selected,
   editing,
@@ -311,6 +355,9 @@ export const CanvasFreeItemView = memo(function CanvasFreeItemView({
   const block = item.block;
   const isText = block.type === "text";
   const textBlock = isText ? block : null;
+  const source = textBlock?.sourceRef;
+  const heading = textBlock ? sourceHeading(textBlock) : "";
+  const sourceLabel = source?.kind === "memo" ? "速记" : sourceHost(source?.url);
   const imageBlock = block.type === "image" ? block : null;
   const inkBlock = block.type === "ink" ? block : null;
   const independentSize = block.type === "shape" || block.type === "ink";
@@ -379,9 +426,13 @@ export const CanvasFreeItemView = memo(function CanvasFreeItemView({
     <div
       className={`canvas-free-item ${inkBlock ? "is-ink" : ""} ${item.locked ? "is-locked" : ""} ${shapeBlock ? "is-shape" : ""} ${shapeBlock?.kind === "ellipse" ? "is-ellipse" : ""} ${selected ? "is-selected" : ""} ${interactive ? "" : "is-static"}`}
       style={{ left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${displayHeight}px`, zIndex: item.zIndex,
+        "--cv-frame-inset": `${-5 / zoom}px`,
         background: block.style?.background ? `var(--cv-bg-${block.style.background})` : undefined,
-        borderRadius: shapeBlock?.kind === "ellipse" ? "50%" : block.style?.radius != null ? `${block.style.radius}px` : undefined }}
+        borderRadius: shapeBlock?.kind === "ellipse" ? "50%" : block.style?.radius != null ? `${block.style.radius}px` : undefined } as CSSProperties}
       data-free-item-id={item.id}
+      data-grouped={grouped || undefined}
+      data-source-note={source?.kind}
+      data-tint={block.style?.background || undefined}
       data-shape-kind={shapeBlock?.kind}
       data-ink={inkBlock ? "true" : undefined}
       role="button"
@@ -423,20 +474,41 @@ export const CanvasFreeItemView = memo(function CanvasFreeItemView({
         <button key={side} type="button" className={`canvas-connector-port canvas-connector-port-${side}`}
           data-connector-port={side} aria-label={`从${({ top: "上", right: "右", bottom: "下", left: "左" })[side]}边连接`}
           style={{ transform: `translate(-50%, -50%) scale(${1 / zoom})`,
-            left: side === "left" ? -28 / zoom : side === "right" ? `calc(100% + ${28 / zoom}px)` : undefined,
-            top: independentSize ? side === "top" ? -28 / zoom : side === "bottom" ? `calc(100% + ${28 / zoom}px)` : undefined : undefined }}
+            left: side === "left" ? -32 / zoom : side === "right" ? `calc(100% + ${32 / zoom}px)` : undefined,
+            top: independentSize ? side === "top" ? -32 / zoom : side === "bottom" ? `calc(100% + ${32 / zoom}px)` : undefined : undefined }}
           onClick={(e) => { e.stopPropagation(); if (e.detail === 0) onConnect(side); }} />
       ))}
-      {interactive && selected && !grouped && onConnect && (
-        <button type="button" className="canvas-connect-start" aria-label="连接到另一个元素"
-          style={{ transform: `scale(${1 / zoom})`, transformOrigin: "top left" }}
-          data-connect-start="true" onClick={(e) => { e.stopPropagation(); onConnect(); }}>连接</button>
+      {interactive && selected && !grouped && !editing && (
+        <div className="canvas-free-actions"
+          style={actionPosition({ x, y, width, height: displayHeight }, snapTargets, zoom, viewportOrigin ?? store.getState().viewport, independentSize)}
+          onDoubleClick={(e) => e.stopPropagation()}>
+          {canResize ? (
+            <div className="canvas-free-move" title="拖动移动" aria-label="拖动移动自由容器"
+              role="button" tabIndex={0} onPointerDown={(e) => beginDrag(e, "move")}
+              onPointerMove={onDragMove} onPointerUp={endDrag}>
+              <GripVertical />
+            </div>
+          ) : <span className="canvas-locked-note"><Lock />已锁定</span>}
+          {onConnect && (
+            <button type="button" className="canvas-connect-start" aria-label="连接到另一个元素"
+              data-connect-start="true" onClick={(e) => { e.stopPropagation(); onConnect(); }}>
+              <GitGraph />连接
+            </button>
+          )}
+          {canResize && <>
+            <button type="button" className="canvas-free-action" title="上移一层" aria-label="自由容器上移一层"
+              onClick={() => applyArrangeAction(store, "layer-forward", [], [item.id])}><ArrowUp /></button>
+            <button type="button" className="canvas-free-action" title="下移一层" aria-label="自由容器下移一层"
+              onClick={() => applyArrangeAction(store, "layer-backward", [], [item.id])}><ArrowDown /></button>
+            <button type="button" className="canvas-free-action is-danger" title="删除自由容器" aria-label="删除自由容器"
+              onClick={() => store.getState().apply("删除自由容器", (d) => deleteFreeItem(d, { itemId: item.id }))}><Trash2 /></button>
+          </>}
+        </div>
       )}
-      {selected && interactive && !grouped && (
-        <span className="canvas-free-badge" aria-label="自由定位元素">
-          {item.locked ? <><Lock className="inline h-3 w-3" aria-hidden="true" /> 已锁定</> : "自由定位"}
-        </span>
-      )}
+      {source && <div className="canvas-source-footer" style={{ height: SOURCE_FOOTER_HEIGHT }}>
+        {source.kind === "memo" ? <StickyNote /> : <Globe />}
+        <span>{sourceLabel}</span>
+      </div>}
 
       {inkBlock ? <CanvasInk block={inkBlock} /> : shapeBlock ? null : textBlock ? (
         editing && interactive ? (
@@ -446,7 +518,7 @@ export const CanvasFreeItemView = memo(function CanvasFreeItemView({
               if (el && textStyle) applyCanvasTextStyle(el, textStyle);
             }}
             className="canvas-text-content canvas-textarea"
-            style={{ height: "100%", resize: "none" }}
+            style={{ height: source ? `calc(100% - ${SOURCE_FOOTER_HEIGHT}px)` : "100%", resize: "none" }}
             value={textBlock.text}
             onChange={(e) =>
               store.getState().apply(
@@ -468,7 +540,8 @@ export const CanvasFreeItemView = memo(function CanvasFreeItemView({
             }}
             style={{ minHeight: MIN_TEXT_CONTENT_HEIGHT }}
           >
-            {textBlock.text + (textBlock.text === "" || textBlock.text.endsWith("\n") ? "\u200b" : "")}
+            {heading && <strong>{heading}</strong>}
+            {textBlock.text.slice(heading.length) + (textBlock.text === "" || textBlock.text.endsWith("\n") ? "\u200b" : "")}
           </div>
         )
       ) : resolvedUrl ? (
@@ -515,18 +588,6 @@ export const CanvasFreeItemView = memo(function CanvasFreeItemView({
 
       {selected && canResize && !grouped && (
         <>
-          {/* 移动手柄（方向键微调由工作区统一处理：1px / ⇧10px） */}
-          <div
-            className="canvas-free-move"
-            style={{ top: onConnect ? -16 - (independentSize ? 52 : 24) / zoom : undefined }}
-            title="拖动移动"
-            aria-label="拖动移动自由容器"
-            role="button"
-            tabIndex={0}
-            onPointerDown={(e) => beginDrag(e, "move")}
-            onPointerMove={onDragMove}
-            onPointerUp={endDrag}
-          />
           <CanvasFreeResizeHandles
             zoom={zoom}
             shape={independentSize}
@@ -550,35 +611,6 @@ export const CanvasFreeItemView = memo(function CanvasFreeItemView({
               store.getState().apply("调整自由容器尺寸", (d) => updateFreeItem(d, { itemId: item.id, x: next.x, y: next.y, width: next.width, height: next.height }));
             }}
           />
-          <div className="canvas-free-actions">
-            <button
-              type="button"
-              className="canvas-free-action"
-              title="上移一层"
-              aria-label="自由容器上移一层"
-              onClick={() => applyArrangeAction(store, "layer-forward", [], [item.id])}
-            >
-              ↑
-            </button>
-            <button
-              type="button"
-              className="canvas-free-action"
-              title="下移一层"
-              aria-label="自由容器下移一层"
-              onClick={() => applyArrangeAction(store, "layer-backward", [], [item.id])}
-            >
-              ↓
-            </button>
-            <button
-              type="button"
-              className="canvas-free-action"
-              title="删除自由容器"
-              aria-label="删除自由容器"
-              onClick={() => store.getState().apply("删除自由容器", (d) => deleteFreeItem(d, { itemId: item.id }))}
-            >
-              ×
-            </button>
-          </div>
         </>
       )}
 

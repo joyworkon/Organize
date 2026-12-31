@@ -544,6 +544,7 @@ export function CanvasViewportView({
               key={item.id}
               item={item}
               height={box.height}
+              viewportOrigin={selectedFreeIds.includes(item.id) ? vp : undefined}
               store={store}
               zoom={vp.zoom}
               interactive={interactive && !pen}
@@ -586,8 +587,9 @@ export function CanvasViewportView({
               style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height }}
             >
               <span className="canvas-free-badge" aria-label="自由定位元素"
+                style={{ bottom: `calc(100% + ${10 / vp.zoom}px)`, transform: `scale(${1 / vp.zoom})` }}
                 title={hasLockedFreeItems(doc, selectedFreeIds) ? "先解锁再整组移动或缩放" : undefined}>
-                {hasLockedFreeItems(doc, selectedFreeIds) ? "含锁定元素" : "自由定位"}
+                {hasLockedFreeItems(doc, selectedFreeIds) ? "含锁定元素" : `${selectedFreeIds.length} 个元素`}
               </span>
               {interactive && !pen && !store.getState().readOnly && !hasLockedFreeItems(doc, selectedFreeIds) && members && members.length === selectedFreeIds.length && (
                 <CanvasFreeGroupResize store={store} members={members} zoom={vp.zoom}
@@ -684,7 +686,8 @@ export function zoomToFitBounds(
   if (!bounds || bounds.width <= 0 || bounds.height <= 0) return;
   const zoom = clampZoom(
     Math.min(
-      (rect.width - (rect.width < 480 ? 32 : 120)) / bounds.width,
+      // 两侧面板已排除在 rect 之外。笔记本宽度留出连接点与手柄所需的空间即可。
+      (rect.width - (rect.width < 480 ? 32 : rect.width < 800 ? 72 : 120)) / bounds.width,
       (rect.height - (rect.height < 420 ? 40 : 120)) / bounds.height,
       1,
     ),

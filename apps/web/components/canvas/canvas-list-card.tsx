@@ -21,15 +21,21 @@ export function CanvasListCard({ item, busy, onOpen, onRename, onDuplicate, onRe
   onRemove: () => void;
 }) {
   const title = item.title || "未命名画布";
+  const { summary } = item;
+  const counts = !summary ? "内容摘要暂不可用" : summary.pages
+    ? `${summary.pages} 个版面 · 约 ${summary.blocks} 个块`
+    : summary.blocks ? `${summary.blocks} 个元素` : "空白画布";
   return (
     <li className="canvas-list-card">
       <button type="button" className="canvas-list-open focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" onClick={onOpen} title="打开画布">
         <CanvasListThumbnail summary={item.summary} />
         <span className="canvas-list-info">
           <span className="block truncate text-sm font-medium">{title}</span>
-          <span className="block text-xs text-muted-foreground">{item.summary ? `${item.summary.pages} 个版面 · 约 ${item.summary.blocks} 个块` : "内容摘要暂不可用"}</span>
-          <span className="block truncate text-xs text-muted-foreground">{item.summary?.excerpt || (!item.summary ? "打开画布查看内容" : item.summary.blocks ? "暂无文字摘要" : "从空白开始，记录灵感")}</span>
-          <span className="block text-xs text-muted-foreground">修改于 {timeLabel(item.updated_at)}</span>
+          <span className="block truncate text-xs text-muted-foreground">{summary?.excerpt || (!summary ? "打开画布查看内容" : summary.blocks ? "暂无文字摘要" : "从空白开始，记录灵感")}</span>
+          <span className="flex flex-wrap justify-between gap-x-2 text-xs text-muted-foreground">
+            <span>{counts}</span>
+            <time dateTime={item.updated_at}>修改于 {timeLabel(item.updated_at)}</time>
+          </span>
         </span>
       </button>
       <div className="canvas-list-menu">

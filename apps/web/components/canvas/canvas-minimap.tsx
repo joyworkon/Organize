@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { Map as MapIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { connectorPath } from "@/lib/canvas/connector-path";
+import type { CanvasDoc } from "@/lib/canvas/model";
 import type { Scene } from "@/lib/canvas/layout";
 import {
   MINIMAP_HEIGHT,
@@ -78,6 +80,7 @@ function useElementSize(ref: RefObject<HTMLElement | null> | undefined, active: 
 
 export function CanvasMinimap({
   open,
+  doc,
   scene,
   names,
   viewport,
@@ -86,6 +89,7 @@ export function CanvasMinimap({
   onViewport,
 }: {
   open: boolean;
+  doc?: CanvasDoc;
   scene: Scene;
   names: Readonly<Record<string, string | undefined>>;
   viewport: MinimapViewport;
@@ -195,6 +199,9 @@ export function CanvasMinimap({
     );
   }
 
+  const boxes = new Map(scene.freeItems.map((box) => [box.itemId, box]));
+  const blocks = new Map(doc?.freeItems.map((item) => [item.id, item.block]));
+  const origin = worldToMinimap(0, 0, layout);
   return (
     <div
       className="canvas-minimap"
@@ -211,7 +218,15 @@ export function CanvasMinimap({
         width={MINIMAP_WIDTH}
         height={MINIMAP_HEIGHT}
       >
+        <g transform={`translate(${origin.x} ${origin.y}) scale(${layout.scale})`} fill="none" stroke="var(--cv-wire)" strokeWidth={1 / layout.scale}>
+          {doc?.connectors?.map((edge) => {
+            const a = boxes.get(edge.from), b = boxes.get(edge.to);
+            return a && b ? <path key={edge.id} d={connectorPath(edge, a, b).d} /> : null;
+          })}
+        </g>
         {shapes.map((shape) => {
+          const block = shape.kind === "free" ? blocks.get(shape.id) : null;
+          const tint = block?.style?.background;
           const at = worldToMinimap(shape.x, shape.y, layout);
           const width = Math.max(shape.width * layout.scale, shape.kind === "free" ? 2 : 4);
           const height = Math.max(shape.height * layout.scale, shape.kind === "free" ? 2 : 3);
@@ -224,7 +239,9 @@ export function CanvasMinimap({
                 y={at.y}
                 width={width}
                 height={height}
-                rx={shape.kind === "board" ? 3 : 1}
+                style={tint ? { fill: `var(--cv-bg-${tint})` } : undefined}
+                rx={block?.type === "shape" && block.kind === "ellipse" ? width / 2 : 3}
+                ry={block?.type === "shape" && block.kind === "ellipse" ? height / 2 : 3}
               />
               {label ? (
                 <text className="canvas-minimap-label" x={at.x + 3} y={at.y + 10}>

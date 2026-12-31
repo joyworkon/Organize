@@ -38,7 +38,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Check, ChevronDown, LayoutGrid, Loader2 } from "@/components/icons";
+import { Check, ChevronDown, LayoutGrid, Loader2, StickyNote, FileText } from "@/components/icons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -280,7 +280,7 @@ export function AddToCanvasDialog({
 
   return (
     <Dialog open={open} onOpenChange={(value) => { if (!saving) onOpenChange(value); }}>
-      <DialogContent className="max-h-[90dvh] min-w-0 grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-[420px]" onKeyDown={(event) => {
+      <DialogContent className="canvas-destination-dialog max-h-[90dvh] min-w-0 grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-[456px]" onKeyDown={(event) => {
         if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
         // Enter in a picker chooses an option; buttons retain their native keyboard action.
         if ((event.target as HTMLElement).closest("button, [role='combobox'], [role='listbox'], [cmdk-root]")) return;
@@ -290,7 +290,7 @@ export function AddToCanvasDialog({
         <DialogHeader className="min-w-0">
           <DialogTitle>添加到画布</DialogTitle>
           <DialogDescription className="break-words [overflow-wrap:anywhere]">
-            「{clipSnapshot(itemTitle, 72)}」将保留来源，修改画布中的副本不会改变原资料。
+            「{clipSnapshot(itemTitle, 72)}」会保留来源，编辑副本不影响原文。
           </DialogDescription>
         </DialogHeader>
         {loading ? (
@@ -354,12 +354,15 @@ export function AddToCanvasDialog({
                 </PopoverContent>
               </Popover>
             </div>
-            <div role="group" aria-label="放置方式" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+            <div role="group" aria-label="放置方式" className="canvas-destinations grid grid-cols-2 gap-2">
               {([false, true] as const).map((sticky) => (
                 <button key={String(sticky)} type="button" aria-pressed={sticky === asSticky}
                   disabled={saving || boardsLoading} onClick={() => setAsSticky(sticky)}
-                  className="min-h-11 rounded-lg px-2 text-sm text-muted-foreground aria-pressed:bg-background aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:shadow-sm md:min-h-8">
-                  {sticky ? "自由便签" : "页面卡片"}
+                  aria-label={sticky ? "自由便签" : "页面卡片"}>
+                  {sticky ? <StickyNote /> : <FileText />}
+                  <span>{sticky ? "自由便签" : "页面卡片"}</span>
+                  {sticky === asSticky && <Check className="ml-auto" />}
+                  <small>{sticky ? "自由移动和连线" : "跟随页面排版"}</small>
                 </button>
               ))}
             </div>

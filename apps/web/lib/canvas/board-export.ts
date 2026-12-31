@@ -80,9 +80,9 @@ export function membersForFullExport(doc: CanvasDoc, scene: Scene): BoardExportM
       top = Math.min(top, p.y); bottom = Math.max(bottom, p.y);
     }
     if (edge.label) {
-      const { width, height } = connectorLabel(edge.label);
-      left = Math.min(left, mid.x - width / 2); right = Math.max(right, mid.x + width / 2);
-      top = Math.min(top, mid.y - height / 2); bottom = Math.max(bottom, mid.y + height / 2);
+      const { width, height, at } = connectorLabel(edge.label, mid, from, to);
+      left = Math.min(left, at.x - width / 2); right = Math.max(right, at.x + width / 2);
+      top = Math.min(top, at.y - height / 2); bottom = Math.max(bottom, at.y + height / 2);
     }
   }
   const pad = 40;

@@ -14,7 +14,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import { AlertCircle, ExternalLink, Globe, Image as ImageIcon, Loader2 } from "@/components/icons";
+import { AlertCircle, ArrowRight, BookOpen, StickyNote, ExternalLink, Globe, Image as ImageIcon, Loader2 } from "@/components/icons";
 import {
   BLOCK_PADDING,
   isSafeButtonHref,
@@ -35,6 +35,7 @@ import {
   updateTextBlock,
 } from "@/lib/canvas/commands";
 import { isEmbedResolving, resolveEmbedBlock } from "@/lib/canvas/embed-insert";
+import { materialCardBody } from "@/lib/canvas/layout";
 import { resolveTextStyle } from "@/lib/canvas/text-styles";
 import { applyCanvasTextStyle } from "./text-measurer";
 import type { CanvasStore } from "./canvas-store";
@@ -229,7 +230,7 @@ export const CanvasTextBlockView = memo(function CanvasTextBlockView({
           {block.role === "list" ? renderListLines(text) : text + (text === "" || text.endsWith("\n") ? "\u200b" : "")}
         </div>
       )}
-      {!editing && text === "" && (
+      {interactive && !editing && text === "" && (
         <span className="canvas-placeholder" aria-hidden="true">
           {block.role === "title" ? "输入标题…" : block.role === "list" ? "输入列表项，每行一条…" : "输入正文…"}
         </span>
@@ -515,11 +516,19 @@ export const CanvasButtonBlockView = memo(function CanvasButtonBlockView({
   const safe = isSafeButtonHref(block.href);
   const clickable = !interactive && safe && block.href !== "";
   const className = `canvas-btn is-${block.variant} ${safe ? "" : "is-unsafe"}`;
-  const style: CSSProperties = { marginLeft: block.align === "right" ? "auto" : undefined, marginRight: block.align === "center" ? "auto" : undefined };
+  const content = <><span>{block.label}</span>{width >= 160 && <ArrowRight className="h-4 w-4 shrink-0" />}</>;
+  const tone = block.style?.background || undefined;
+  const style = {
+    marginLeft: block.align !== "left" ? "auto" : undefined,
+    marginRight: block.align === "center" ? "auto" : undefined,
+    borderRadius: block.style?.radius ?? 8,
+    "--button-tint": tone ? `var(--cv-bg-${tone})` : undefined,
+    "--button-ink": tone ? `var(--cv-text-${tone})` : undefined,
+  } as CSSProperties;
   return (
     <div
       className={`canvas-block canvas-block-button group ${selected ? "is-selected" : ""}`}
-      style={boxStyle(x, y, width, height, undefined)}
+      style={boxStyle(x, y, width, height)}
       data-block-id={block.id}
       data-block-type="button"
       role="button"
@@ -551,22 +560,24 @@ export const CanvasButtonBlockView = memo(function CanvasButtonBlockView({
         <a
           href={block.href}
           className={className}
+          data-tone={tone}
           style={style}
           target="_blank"
           rel="noopener noreferrer"
           onPointerDown={(e) => e.stopPropagation()}
         >
-          {block.label}
+          {content}
         </a>
       ) : (
         <span
           className={`${className} is-disabled`}
+          data-tone={tone}
           style={style}
           role="link"
           aria-disabled="true"
-          title={safe ? "链接未设置（选中后在右侧属性栏填写）" : "链接非法：仅支持 http/https"}
+          title={!safe ? "仅支持 http 和 https 链接" : block.href ? "预览时可打开链接" : "在属性栏填写链接"}
         >
-          {block.label}
+          {content}
         </span>
       )}
       {children}
@@ -625,6 +636,7 @@ export const CanvasMaterialCardBlockView = memo(function CanvasMaterialCardBlock
   /** 来源可达性（use-source-status；探测在途按可用渲染）。 */
   sourceStatus: "loading" | "ok" | "missing" | "error";
 }) {
+  const body = materialCardBody(block);
   return (
     <div
       className={`canvas-block canvas-block-material group ${selected ? "is-selected" : ""}`}
@@ -659,8 +671,9 @@ export const CanvasMaterialCardBlockView = memo(function CanvasMaterialCardBlock
     >
       <div className="canvas-material-card">
         <div className="canvas-material-card-title">{block.title || "未命名资料"}</div>
-        {block.text.trim() && <div className="canvas-material-card-text">{block.text}</div>}
+        {body.trim() && <div className="canvas-material-card-text">{body}</div>}
         <div className="canvas-material-card-source">
+          {block.sourceRef.kind === "memo" ? <StickyNote /> : <BookOpen />}
           <span className="canvas-material-card-kind">
             {block.sourceRef.kind === "memo" ? "速记" : "资料"}
           </span>

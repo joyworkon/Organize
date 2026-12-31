@@ -36,7 +36,8 @@ describe("连线路径", () => {
   });
   it("长标签分行，不截断 Unicode 字符", () => {
     const words = "实验和记录🌱".repeat(14);
-    const label = connectorLabel(words);
+    const label = connectorLabel(words, { x: 222, y: 68 }, left, right);
+    expect(label.at.y + label.height / 2 < 0 || label.at.y - label.height / 2 > 136).toBe(true);
     expect(label.width).toBeLessThanOrEqual(212);
     expect(label.lines.join("")).toBe(words);
     expect(label.lines.length).toBeGreaterThan(1);

@@ -43,19 +43,49 @@ function placeTree(entries: Entry[], items: CanvasFreeItem[], heights: number[])
   const roots: number[] = [];
   entries.forEach(({ parent }, i) => (parent === null ? roots : children[parent]).push(i));
   const spans = [...heights];
-  const gap = 24;
+  const gap = 36;
   const needed = (list: number[]) => list.reduce((sum, i) => sum + spans[i] + gap, -gap);
   for (let i = entries.length - 1; i >= 0; i--) spans[i] = Math.max(heights[i], needed(children[i]));
   function place(list: number[], top: number) {
     for (const i of list) {
       const center = top + spans[i] / 2;
-      items[i].x = entries[i].depth * (items[i].width + 76);
+      items[i].x = entries[i].depth * (items[i].width + 96);
       items[i].y = center - heights[i] / 2;
       if (children[i].length) place(children[i], center - needed(children[i]) / 2);
       top += spans[i] + gap;
     }
   }
   place(roots, 0);
+}
+
+/** The import preview uses the same hierarchy, placement, palette and node
+ * widths. The real insertion measures the full text with the canvas font. */
+export function layoutNotes(plan: NotesPlan, layout: NotesLayout, measure: CanvasMeasure, newId: CanvasIdGenerator, z = 0) {
+  const palette = ["green", "yellow", "purple", "red", "gray"];
+  const colors: string[] = [];
+  let branch = 0;
+  for (const entry of plan.entries) {
+    const color = entry.parent === null ? "blue" : entry.depth === 1
+      ? palette[branch++ % palette.length] : colors[entry.parent];
+    colors.push(color);
+  }
+  const items: CanvasFreeItem[] = plan.entries.map(({ text, depth }, i) => ({
+    id: newId(), x: 0, y: 0, width: layout === "tree" ? 188 : 212, zIndex: z + i + 1,
+    block: { ...createTextBlock("body", text, newId), style: {
+      ...(layout === "tree" ? {
+        background: colors[i], radius: 12, align: "center",
+        ...(depth === 0 ? { bold: true, color: "blue" } : {}),
+      } : { background: "yellow", radius: 10 }),
+    } },
+  }));
+  const heights = items.map((item) => freeItemHeight(item, measure));
+  if (layout === "tree") placeTree(plan.entries, items, heights);
+  else {
+    const positions = gridPositions(items.map((item, i) => ({ ...item, height: heights[i] })), { x: 0, y: 0 });
+    items.forEach((item, i) => { item.x = positions[i].x; item.y = positions[i].y; });
+  }
+
+  return { items, heights };
 }
 
 export function buildOutlineNotes(
@@ -70,22 +100,8 @@ export function buildOutlineNotes(
   }
   if ((doc.connectors?.length ?? 0) + plan.edgeCount > CANVAS_LIMITS.maxConnectors) return fail("连接线数量超过上限，请减少分支。");
 
-  const palette = ["blue", "yellow", "green", "purple", "gray"];
   const z = doc.freeItems.reduce((max, item) => Math.max(max, item.zIndex), 0);
-  const items: CanvasFreeItem[] = plan.entries.map(({ text, depth }, i) => ({
-    id: newId(), x: 0, y: 0, width: 212, zIndex: z + i + 1,
-    block: { ...createTextBlock("body", text, newId), style: {
-      background: layout === "tree" ? palette[depth % palette.length] : "yellow", radius: 8,
-      ...(layout === "tree" && depth === 0 ? { bold: true } : {}),
-    } },
-  }));
-  const heights = items.map((item) => freeItemHeight(item, measure));
-  if (layout === "tree") placeTree(plan.entries, items, heights);
-  else {
-    const positions = gridPositions(items.map((item, i) => ({ ...item, height: heights[i] })), { x: 0, y: 0 });
-    items.forEach((item, i) => { item.x = positions[i].x; item.y = positions[i].y; });
-  }
-
+  const { items, heights } = layoutNotes(plan, layout, measure, newId, z);
   const width = Math.max(...items.map((item) => item.x + item.width));
   const height = Math.max(...items.map((item, i) => item.y + heights[i]));
   const left = Math.round(center.x - width / 2);

@@ -42,12 +42,15 @@ export function appendMobileCapture(
   const { doc: next } = createFreeSticky(doc, {
     x: bounds && across ? Math.ceil(bounds.x + bounds.width) + 48 : bounds?.x ?? 0,
     y: bounds && !across ? Math.ceil(bounds.y + bounds.height) + 48 : bounds?.y ?? 0,
-    width: 240, background: source ? "gray" : "yellow",
+    width: source ? 308 : 240, background: source ? "gray" : "yellow",
   }, newId);
   const item = next.freeItems[next.freeItems.length - 1];
   if (item.block.type !== "text") return { ok: false, message: "无法放置便签。" };
   item.block.text = text;
-  if (source) item.block.sourceRef = source.ref;
+  if (source) {
+    item.block.sourceRef = source.ref;
+    item.block.style = { ...item.block.style, radius: 12, fontSize: "sm" };
+  }
   if (!isDocSavable(validateCanvasContent(next, { allowMockImages: isMockBackend() }))) {
     return { ok: false, message: "这次添加超过画布限制或包含不支持的内容，已保留原画布。" };
   }

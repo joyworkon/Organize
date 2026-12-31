@@ -17,6 +17,7 @@ import {
 import {
   computeColumnWidthsForContent,
   BLOCK_CHROME,
+  materialCardBody,
   computeScene,
   regionGap,
   regionInnerWidth,
@@ -77,12 +78,12 @@ export function createCanvasMeasure(measurer: CanvasTextMeasurer): CanvasMeasure
       return measurer.measure(block.text, textStyleKey(block), resolveTextStyle(block), Math.max(1, innerWidth - (block.role === "list" ? 16 : 0)));
     }
     if (block.type === "button") {
-      // 行动按钮按标签文案测量（14px 正文行高），与渲染一致（B2）
-      return measurer.measure(
+      // 预留两侧内边距及边框，宽按钮另含箭头和间距。
+      return 14 + measurer.measure(
         block.label,
         `btn|${block.variant}`,
-        { fontSizePx: 14, lineHeight: 1.6, bold: false, align: block.align, colorKey: "" },
-        innerWidth,
+        { fontSizePx: 14, lineHeight: 1.5, bold: true, align: block.align, colorKey: "" },
+        Math.max(1, innerWidth - 30 - (innerWidth + BLOCK_CHROME >= 160 ? 24 : 0)),
       );
     }
     if (block.type === "materialCard") {
@@ -90,10 +91,11 @@ export function createCanvasMeasure(measurer: CanvasTextMeasurer): CanvasMeasure
       const titleStyle = { fontSizePx: 15, lineHeight: 1.4, bold: true, align: "left" as const, colorKey: "" };
       const titleH = measurer.measure(block.title || " ", `mc-t|${block.sourceRef.kind}:${block.sourceRef.id}`, titleStyle, innerWidth);
       const bodyStyle = { fontSizePx: 13, lineHeight: 1.5, bold: false, align: "left" as const, colorKey: "" };
-      const textH = block.text.trim()
-        ? measurer.measure(block.text, `mc-b|${block.id}`, bodyStyle, innerWidth)
+      const body = materialCardBody(block);
+      const textH = body.trim()
+        ? measurer.measure(body, `mc-b|${block.id}`, bodyStyle, innerWidth)
         : 0;
-      return titleH + (textH > 0 ? textH + 6 : 0) + 24; // 24 = 来源标签行高 + 间距
+      return titleH + (textH > 0 ? Math.min(textH, 6 * 13 * 1.5) + 6 : 0) + 30; // 摘录最多 6 行 + 来源行
     }
     return 0; // 图片/分隔线高度由 layout.ts 按比例/固定值计算，不走文本测量
   };

@@ -92,7 +92,7 @@ export function connectorPath(edge: Edge, from: SnapRect, to: SnapRect) {
 }
 
 /** Use the same label bounds in the editor and the offscreen export. */
-export function connectorLabel(label: string) {
+export function connectorLabel(label: string, mid: Point, from: SnapRect, to: SnapRect, scale = 1) {
   const lines: string[] = [];
   let width = 0, line = "", current = 0;
   for (const char of Array.from(label)) {
@@ -103,5 +103,17 @@ export function connectorLabel(label: string) {
     width = Math.max(width, current);
   }
   lines.push(line);
-  return { lines, width: width + 16, height: 18 * lines.length + 6 };
+  const w = width + 16, h = 18 * lines.length + 6;
+  const halfW = w * scale / 2 + 5, halfH = h * scale / 2 + 5;
+  const overlaps = (p: Point, box: SnapRect) => p.x + halfW > box.x && p.x - halfW < box.x + box.width &&
+    p.y + halfH > box.y && p.y - halfH < box.y + box.height;
+  // Long labels can be wider than the gap. Use the closest clear side and
+  // draw a leader back to the path instead of losing text behind a card.
+  const candidates = [mid, ...[from, to].flatMap((box) => [
+    { x: mid.x, y: box.y - halfH }, { x: mid.x, y: box.y + box.height + halfH },
+    { x: box.x - halfW, y: mid.y }, { x: box.x + box.width + halfW, y: mid.y },
+  ])];
+  const at = candidates.filter((p) => !overlaps(p, from) && !overlaps(p, to))
+    .sort((a, b) => distance(a, mid) - distance(b, mid))[0] ?? mid;
+  return { lines, width: w, height: h, at };
 }
