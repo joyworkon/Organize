@@ -27,7 +27,7 @@ async function setup(page: Page) {
   return { a, b };
 }
 async function lineGeometry(page: Page) {
-  return page.locator(".canvas-connector-line").first().evaluate((el) => ["x1", "y1", "x2", "y2"].map((key) => Number(el.getAttribute(key))));
+  return page.locator(".canvas-connector-line").first().getAttribute("d");
 }
 async function selectLine(page: Page, line: Locator) {
   await line.focus();
@@ -58,6 +58,12 @@ for (const width of [390, 1440]) {
     }
     const line = page.locator("[data-connector-id]");
     await expect(line).toHaveCount(1);
+    const routing = page.getByLabel("连接线路径");
+    await expect(routing).toHaveValue("curve");
+    await routing.selectOption("straight");
+    await expect(line.locator(".canvas-connector-line")).toHaveAttribute("d", /^M .* L [^A-Z]+$/);
+    await routing.selectOption("elbow");
+    await expect(line.locator(".canvas-connector-line")).toHaveAttribute("d", /Q/);
     await page.getByLabel("连接线箭头样式").selectOption("none");
     await expect(line.locator(".canvas-connector-line")).not.toHaveAttribute("marker-end");
     await page.getByLabel("连接线箭头样式").selectOption("end");
@@ -97,7 +103,7 @@ for (const width of [390, 1440]) {
     });
     expect(persisted.status).toBe(409);
     expect(persisted.revision).toBe(persisted.previous);
-    expect(persisted.content.connectors).toMatchObject([{ arrow: "both", line: "dashed", color: "blue", label: "下一步" }]);
+    expect(persisted.content.connectors).toMatchObject([{ routing: "elbow", arrow: "both", line: "dashed", color: "blue", label: "下一步" }]);
     // Mock rows live in the SPA; remount via navigation to verify the saved document.
     await page.getByRole("link", { name: "返回画布列表" }).click();
     await page.locator(".canvas-list-open").filter({ hasText: "起点卡片" }).first().click();

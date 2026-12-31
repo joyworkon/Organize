@@ -333,6 +333,8 @@ export interface CanvasConnector {
   toSide?: CanvasConnectorSide;
   arrow: "none" | "end" | "both";
   line: "solid" | "dashed";
+  /** 旧文档缺省使用平滑连线，端点、颜色、箭头和虚实保持原意。 */
+  routing?: "curve" | "straight" | "elbow";
   /** Existing canvas text palette key; empty means theme foreground. */
   color: string;
   label: string;

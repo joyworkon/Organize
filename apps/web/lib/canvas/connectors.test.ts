@@ -140,7 +140,7 @@ describe("connector compatibility and validation", () => {
     expect(ensureCanvasDocV2(connected)).toBe(connected);
   });
   it.each([
-    ["arrow", "bad"], ["line", "bad"], ["color", "url(evil)"], ["label", "x".repeat(101)],
+    ["arrow", "bad"], ["line", "bad"], ["routing", "bad"], ["color", "url(evil)"], ["label", "x".repeat(101)],
     ["label", null], ["from", "missing"], ["fromSide", "center"], ["toSide", "bad"], ["id", ""],
   ])("rejects invalid %s", (key, value) => {
     const { doc, a, b, id } = fixture();

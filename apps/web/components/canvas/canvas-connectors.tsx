@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
-import { Button } from "@/components/ui/button";
-import { connectorAnchor, connectorPoints, createConnector, deleteConnector, updateConnector } from "@/lib/canvas/connectors";
+import { Check, ChevronDown, Trash2 } from "@/components/icons";
+import { connectorLabel, connectorPath } from "@/lib/canvas/connector-path";
+import { isImeComposing } from "@/lib/input/submit-guard";
+import { createConnector, deleteConnector, updateConnector } from "@/lib/canvas/connectors";
 import { screenToWorld } from "@/lib/canvas/coords";
 import { CANVAS_COLOR_KEYS, COLOR_LABELS } from "@/lib/canvas/text-styles";
 import { CANVAS_LIMITS } from "@/lib/canvas/validation";
@@ -11,7 +13,7 @@ import type { SnapRect } from "@/lib/canvas/snap";
 import type { CanvasSelection, CanvasStore } from "./canvas-store";
 import { toast } from "@/hooks/use-toast";
 
-type Draft = { from: string; side?: CanvasConnectorSide; point?: { x: number; y: number }; pointerId?: number };
+type Draft = { from: string; target?: string; side?: CanvasConnectorSide; point?: { x: number; y: number }; pointerId?: number };
 export function useCanvasConnectors(store: CanvasStore, viewport: RefObject<HTMLDivElement | null>, interactive: boolean, connectionsOnly = false) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const current = useRef<Draft | null>(null);
@@ -92,7 +94,8 @@ export function useCanvasConnectors(store: CanvasStore, viewport: RefObject<HTML
       if (!pending || pending.pointerId !== e.pointerId) return false;
       consume(e);
       const rect = viewport.current?.getBoundingClientRect();
-      if (rect) update({ ...pending, point: screenToWorld(e.clientX, e.clientY, rect, store.getState().viewport) });
+      const target = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-free-item-id]")?.dataset.freeItemId;
+      if (rect) update({ ...pending, target: target === pending.from ? undefined : target, point: screenToWorld(e.clientX, e.clientY, rect, store.getState().viewport) });
       return true;
     },
     up(e: ReactPointerEvent<HTMLDivElement>) {
@@ -118,38 +121,75 @@ export function CanvasConnectorLayer({ store, doc, selection, boxes, zoom, inter
     {(doc.connectors ?? []).map((edge, index) => {
       const from = rects.get(edge.from), to = rects.get(edge.to);
       if (!from || !to) return null;
-      const { start, end } = connectorPoints(edge, from, to);
+      const { d, mid } = connectorPath(edge, from, to);
       const selected = selection?.kind === "connector" && selection.connectorId === edge.id;
-      const color = edge.color ? `var(--cv-text-${edge.color})` : "hsl(var(--foreground))";
+      const color = edge.color ? `var(--cv-text-${edge.color})` : "var(--cv-wire)";
       const marker = `${prefix}-${index}`;
-      const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+      const label = edge.label ? connectorLabel(edge.label) : null;
+      const scale = 1 / Math.max(0.65, zoom);
       return <g key={edge.id} data-connector-id={edge.id} className={selected ? "is-selected" : ""}
         role={canEdit ? "button" : undefined} tabIndex={canEdit ? 0 : undefined}
         aria-label={`连接线${edge.label ? `：${edge.label}` : ""}`} aria-pressed={canEdit ? selected : undefined}
         onPointerDown={canEdit ? (e) => { e.stopPropagation(); pick(edge.id); } : undefined}
         onDoubleClick={canEdit ? (e) => { e.stopPropagation(); pick(edge.id); onEditLabel(edge.id); } : undefined}
         onKeyDown={canEdit ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); pick(edge.id); if (e.key === "Enter") onEditLabel(edge.id); } } : undefined}>
-        <defs><marker id={marker} markerWidth={10 / zoom} markerHeight={8 / zoom} refX={9 / zoom} refY={4 / zoom} orient="auto-start-reverse" markerUnits="userSpaceOnUse">
-          <path d={`M 0 0 L ${9 / zoom} ${4 / zoom} L 0 ${8 / zoom}`} fill="none" stroke={color} strokeWidth={1.5 / zoom} />
-        </marker></defs>
-        <line className="canvas-connector-hit" x1={start.x} y1={start.y} x2={end.x} y2={end.y}
-          stroke="transparent" strokeWidth={20 / zoom} style={{ pointerEvents: canEdit ? "stroke" : "none" }} />
-        {selected && <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="hsl(var(--ring))" strokeOpacity="0.2" strokeWidth={8 / zoom} pointerEvents="none" />}
-        <line className="canvas-connector-line" x1={start.x} y1={start.y} x2={end.x} y2={end.y}
-          stroke={color} strokeWidth={(selected ? 2.5 : 1.5) / zoom} strokeDasharray={edge.line === "dashed" ? `${6 / zoom} ${4 / zoom}` : undefined}
-          markerEnd={edge.arrow !== "none" ? `url(#${marker})` : undefined} markerStart={edge.arrow === "both" ? `url(#${marker})` : undefined} pointerEvents="none" />
-        {edge.label && <text x={mid.x} y={mid.y - 6 / zoom} textAnchor="middle" fontSize={14 / zoom}
-          fill={color} stroke="hsl(var(--background))" strokeWidth={4 / zoom} paintOrder="stroke" style={{ pointerEvents: canEdit ? "auto" : "none" }}>{edge.label}</text>}
+        <defs>
+          <marker id={marker} markerWidth={12 * scale} markerHeight={12 * scale} viewBox="0 0 12 12"
+            refX="9" refY="6" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+            <path d="M 2 2 L 9 6 L 2 10" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </marker>
+        </defs>
+        <path className="canvas-connector-hit" d={d} stroke="transparent" fill="none" strokeWidth={20 / zoom}
+          style={{ pointerEvents: canEdit ? "stroke" : "none" }} />
+        {canEdit && <path className="canvas-connector-halo" d={d} stroke={color} fill="none" strokeLinecap="round"
+          strokeWidth={8 / zoom} pointerEvents="none" />}
+        <path className="canvas-connector-line" d={d} fill="none" strokeLinecap="round" strokeLinejoin="round"
+          stroke={color} strokeWidth={(selected ? 2.2 : 1.7) * scale}
+          strokeDasharray={edge.line === "dashed" ? `${6 * scale} ${5 * scale}` : undefined}
+          markerEnd={edge.arrow !== "none" ? `url(#${marker})` : undefined}
+          markerStart={edge.arrow === "both" ? `url(#${marker})` : undefined} pointerEvents="none" />
+        {label && <g transform={`translate(${mid.x} ${mid.y}) scale(${scale})`} style={{ pointerEvents: canEdit ? "auto" : "none" }}>
+          <rect x={-label.width / 2} y={-label.height / 2} width={label.width} height={label.height} rx="7"
+            fill="hsl(var(--card))" stroke={color} strokeOpacity={selected ? 0.8 : 0.3} />
+          <text textAnchor="middle" fontSize={13} fill="hsl(var(--foreground))" fontWeight={500}>
+            {label.lines.map((line, i) => <tspan key={i} x="0" y={5 + (i - (label.lines.length - 1) / 2) * 18}>{line}</tspan>)}
+          </text>
+        </g>}
       </g>;
     })}
     {draft && (() => {
       const from = rects.get(draft.from);
       if (!from || !draft.point) return null;
-      const start = connectorAnchor(from, draft.side ?? "right");
-      return <line className="canvas-connector-draft" x1={start.x} y1={start.y} x2={draft.point.x} y2={draft.point.y}
-        stroke="hsl(var(--foreground))" strokeWidth={1.5 / zoom} strokeDasharray={`${5 / zoom} ${4 / zoom}`} pointerEvents="none" />;
+      const target = draft.target ? rects.get(draft.target) : undefined;
+      const { d } = connectorPath({ fromSide: draft.side }, from, target ?? { ...draft.point, width: 0, height: 0 });
+      return <g pointerEvents="none">
+        <path className="canvas-connector-draft" d={d} fill="none" strokeLinecap="round"
+          stroke="var(--cv-wire)" strokeWidth={2 / zoom} strokeDasharray={target ? undefined : `${5 / zoom} ${4 / zoom}`} />
+        {target && <rect x={target.x - 3} y={target.y - 3} width={target.width + 6} height={target.height + 6}
+          rx="12" fill="none" stroke="hsl(var(--ring))" strokeWidth={2 / zoom} />}
+      </g>;
     })()}
   </svg>;
+}
+
+/** The native select keeps platform keyboard and touch interaction. The visible
+ * sample uses the current geometry instead of three similar text fields. */
+function LineOption<T extends string>({ label, options, value, onChange }: {
+  label: string; options: Record<T, string>; value: T; onChange: (value: T) => void;
+}) {
+  const sample = value === "curve" ? "M2 13C15 13 11 3 24 3" :
+    value === "elbow" ? "M2 13H10Q13 13 13 10V6Q13 3 16 3H24" : value === "straight" ? "M2 13L24 3" : "M2 8H24";
+  return <label className="canvas-line-option" title={label + " · " + options[value]}>
+    <svg width="26" height="16" viewBox="0 0 26 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={sample} strokeDasharray={value === "dashed" ? "4 5" : undefined} />
+      {(value === "both" || value === "end") && <path d="m19 3 5 5-5 5" />}
+      {value === "both" && <path d="M7 3 2 8l5 5" />}
+    </svg>
+    <ChevronDown className="h-3 w-3" />
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
+      {Object.entries<string>(options).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+    </select>
+  </label>;
 }
 
 export function CanvasConnectorToolbar({ store, doc, selection, interactive, editingLabel, labelRef }: {
@@ -160,19 +200,28 @@ export function CanvasConnectorToolbar({ store, doc, selection, interactive, edi
   if (!edge || !interactive || store.getState().readOnly) return null;
   const patch = (value: Partial<CanvasConnector>, typing = false) => store.getState().apply("修改连接线", (doc) => updateConnector(doc, edge.id, value), typing ? { coalesceKey: `connector-label:${edge.id}` } : undefined);
   return <div className="canvas-connector-toolbar" role="toolbar" aria-label="连接线属性" onPointerDown={(e) => e.stopPropagation()}>
-    <label>箭头<select aria-label="连接线箭头样式" value={edge.arrow} onChange={(e) => patch({ arrow: e.target.value as CanvasConnector["arrow"] })}>
-      <option value="none">无箭头</option><option value="end">单向箭头</option><option value="both">双向箭头</option>
-    </select></label>
-    <label>线型<select aria-label="连接线线型" value={edge.line} onChange={(e) => patch({ line: e.target.value as CanvasConnector["line"] })}>
-      <option value="solid">实线</option><option value="dashed">虚线</option>
-    </select></label>
+    <div className="canvas-line-options">
+      <LineOption label="连接线路径" options={{ curve: "平滑曲线", straight: "直线", elbow: "圆角折线" }}
+        value={edge.routing ?? "curve"} onChange={(routing) => patch({ routing })} />
+      <LineOption label="连接线箭头样式" options={{ none: "无箭头", end: "单向箭头", both: "双向箭头" }}
+        value={edge.arrow} onChange={(arrow) => patch({ arrow })} />
+      <LineOption label="连接线线型" options={{ solid: "实线", dashed: "虚线" }}
+        value={edge.line} onChange={(line) => patch({ line })} />
+    </div>
     <div className="canvas-swatch-row" role="group" aria-label="连接线颜色">
       {CANVAS_COLOR_KEYS.map((color) => <button key={color} type="button" className="canvas-swatch" aria-label={`连接线颜色：${COLOR_LABELS[color]}`}
-        aria-pressed={edge.color === color} onClick={() => patch({ color })}><span style={{ background: color ? `var(--cv-text-${color})` : "hsl(var(--foreground))" }} /></button>)}
+        title={COLOR_LABELS[color]} aria-pressed={edge.color === color} onClick={() => patch({ color })}>
+        <span style={{ background: color ? `var(--cv-text-${color})` : "var(--cv-wire)" }}>
+          {edge.color === color && <Check className="h-3 w-3" />}
+        </span>
+      </button>)}
     </div>
-    <input ref={labelRef} key={edge.id} aria-label="连接线标签" placeholder="添加短标签" value={edge.label}
+    <input ref={labelRef} key={edge.id} aria-label="连接线标签" placeholder="添加标签" value={edge.label}
       data-editing={editingLabel === edge.id} maxLength={CANVAS_LIMITS.maxConnectorLabelLength}
-      onChange={(e) => patch({ label: e.target.value }, true)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur(); }} />
-    <Button type="button" size="sm" variant="ghost" aria-label="删除连接线" onClick={() => store.getState().apply("删除连接线", (doc) => deleteConnector(doc, edge.id))}>删除</Button>
+      onChange={(e) => patch({ label: e.target.value }, true)} onKeyDown={(e) => {
+        if (!isImeComposing(e) && (e.key === "Enter" || e.key === "Escape")) e.currentTarget.blur();
+      }} />
+    <button type="button" className="canvas-line-delete" aria-label="删除连接线" title="删除连接线"
+      onClick={() => store.getState().apply("删除连接线", (doc) => deleteConnector(doc, edge.id))}><Trash2 /></button>
   </div>;
 }

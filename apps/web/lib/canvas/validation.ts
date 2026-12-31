@@ -522,6 +522,7 @@ export function validateCanvasContent(
         if (side !== undefined && !["top", "right", "bottom", "left"].includes(side)) errors.push(`${path} 锚点非法`);
       }
       if (!["none", "end", "both"].includes(edge.arrow)) errors.push(`${path}.arrow 非法`);
+      if (edge.routing !== undefined && !["curve", "straight", "elbow"].includes(edge.routing)) errors.push(`${path}.routing 非法`);
       if (!["solid", "dashed"].includes(edge.line)) errors.push(`${path}.line 非法`);
       if (!CANVAS_COLOR_KEYS.some((key) => key === edge.color)) errors.push(`${path}.color 非法`);
       if (typeof edge.label !== "string" || edge.label.length > CANVAS_LIMITS.maxConnectorLabelLength) errors.push(`${path}.label 超长或非法`);

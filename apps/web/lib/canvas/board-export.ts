@@ -9,7 +9,7 @@
 
 import { findBoard, type CanvasDoc } from "./model";
 import { sceneBounds, type Scene } from "./layout";
-import { connectorPoints } from "./connectors";
+import { connectorPath, connectorLabel } from "./connector-path";
 
 export interface ExportBounds {
   x: number;
@@ -68,25 +68,27 @@ export function membersForFullExport(doc: CanvasDoc, scene: Scene): BoardExportM
   const box = sceneBounds(scene);
   if (!box) return null;
   const items = new Map(scene.freeItems.map((item) => [item.itemId, item]));
-  let left = box.x, right = box.x + box.width;
+  let left = box.x, right = box.x + box.width, top = box.y, bottom = box.y + box.height;
   const connectorIds: string[] = [];
   for (const edge of doc.connectors ?? []) {
     const from = items.get(edge.from), to = items.get(edge.to);
     if (!from || !to) continue;
     connectorIds.push(edge.id);
+    const { mid, points } = connectorPath(edge, from, to);
+    for (const p of points) {
+      left = Math.min(left, p.x); right = Math.max(right, p.x);
+      top = Math.min(top, p.y); bottom = Math.max(bottom, p.y);
+    }
     if (edge.label) {
-      const { start, end } = connectorPoints(edge, from, to);
-      const midX = (start.x + end.x) / 2;
-      // 14px 标签按全角字预留宽度，空白过短时仍可显示两端文字。
-      const half = Array.from(edge.label).length * 7.5;
-      left = Math.min(left, midX - half);
-      right = Math.max(right, midX + half);
+      const { width, height } = connectorLabel(edge.label);
+      left = Math.min(left, mid.x - width / 2); right = Math.max(right, mid.x + width / 2);
+      top = Math.min(top, mid.y - height / 2); bottom = Math.max(bottom, mid.y + height / 2);
     }
   }
   const pad = 40;
   return {
     boardId: null, freeItemIds: [...items.keys()], connectorIds,
-    bounds: { x: left - pad, y: box.y - pad, width: right - left + 2 * pad, height: box.height + 2 * pad },
+    bounds: { x: left - pad, y: top - pad, width: right - left + 2 * pad, height: bottom - top + 2 * pad },
   };
 }
 
