@@ -18,7 +18,7 @@ import {
   Download,
   FilePlus,
   Image as ImageIcon,
-  LayoutTemplate,
+  FileText,
   Maximize2,
   Pencil,
   Trash2,
@@ -52,8 +52,8 @@ export interface CanvasOutlineTreeProps {
   exporting?: boolean;
 }
 
-const TEMPLATES: Array<{ kind: CanvasTemplateKind; label: string; hint: string; icon: typeof LayoutTemplate }> = [
-  { kind: "blank-structure", label: "空白结构", hint: "一个空正文块", icon: LayoutTemplate },
+const TEMPLATES: Array<{ kind: CanvasTemplateKind; label: string; hint: string; icon: typeof FileText }> = [
+  { kind: "blank-structure", label: "空白结构", hint: "一个空正文块", icon: FileText },
   { kind: "image-text", label: "图文介绍", hint: "双列：左文右图", icon: ImageIcon },
   { kind: "three-columns", label: "三列卖点", hint: "三列各一标题+正文", icon: FilePlus },
   { kind: "cta", label: "行动区", hint: "居中文本占位", icon: TypeIcon },

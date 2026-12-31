@@ -15,6 +15,7 @@
  * - 版面总高 = padding×2 + Σ(区块高) + gap×(区块数−1)。
  */
 
+import { layoutConnectors } from "./connector-path";
 import {
   BLOCK_PADDING,
   COLUMN_MIN_WIDTH,
@@ -23,6 +24,7 @@ import {
   CanvasDoc,
   CanvasRegion,
   CanvasSection,
+  CanvasTextBlock,
   DIVIDER_CONTENT_HEIGHT,
   IMAGE_RATIO_WIDTH_PER_HEIGHT,
   MIN_TEXT_CONTENT_HEIGHT,
@@ -329,6 +331,20 @@ function layoutRegion(
   return { regionId: region.id, y: regionY, height, sections };
 }
 
+/** 仅强调仍匹配快照标题的首行。编辑、复制和备份始终保留单段纯文本。 */
+export function sourceHeading(block: CanvasTextBlock) {
+  const title = block.sourceRef?.title;
+  return title && (block.text === title || block.text.startsWith(title + "\n")) ? title : "";
+}
+
+/** 速记的第一行常作为标题。仅在展示与测量时去重，保留原始可编辑快照。 */
+export function materialCardBody({ title, text }: { title: string; text: string }) {
+  const firstLine = text.split("\n", 1)[0];
+  return title && firstLine.trim() === title.trim() ? text.slice(firstLine.length).trimStart() : text;
+}
+
+export const SOURCE_FOOTER_HEIGHT = 32;
+
 /** 自由容器高度：形状用持久内容高；文本按测量；图片按容器比例或自然比例。 */
 export function freeItemHeight(
   item: CanvasDoc["freeItems"][number],
@@ -348,6 +364,13 @@ export function freeItemHeight(
     return imageNaturalHeight(item.block, inner) + BLOCK_CHROME;
   }
   const natural = Math.max(MIN_TEXT_CONTENT_HEIGHT, measure(item.block, inner));
+  if (item.block.sourceRef) {
+    const title = sourceHeading(item.block);
+    const titleHeight = title ? measure({ ...item.block, text: title, style: { ...item.block.style, bold: true } }, inner) : 0;
+    const rest = item.block.text.slice(title.length + 1);
+    const formatted = titleHeight + (title && rest ? measure({ ...item.block, text: rest }, inner) : 0);
+    return Math.max(natural, formatted) + BLOCK_CHROME + SOURCE_FOOTER_HEIGHT;
+  }
   return natural + BLOCK_CHROME;
 }
 
@@ -384,7 +407,7 @@ export function computeScene(doc: CanvasDoc, measure: CanvasMeasure): Scene {
 }
 
 /** 全部版面的包围盒（「适合全部」缩放用）。 */
-export function sceneBounds(scene: Scene): { x: number; y: number; width: number; height: number } | null {
+export function sceneBounds(scene: Scene, connectors?: CanvasDoc["connectors"], labelScale = 1): { x: number; y: number; width: number; height: number } | null {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -397,6 +420,11 @@ export function sceneBounds(scene: Scene): { x: number; y: number; width: number
   };
   for (const board of scene.boards) extend(board.x, board.y, board.width, board.height);
   for (const item of scene.freeItems) extend(item.x, item.y, item.width, item.height);
+  if (connectors?.length) {
+    for (const { bounds } of layoutConnectors(connectors, scene.freeItems, labelScale).paths) {
+      extend(bounds.x, bounds.y, bounds.width, bounds.height);
+    }
+  }
   if (!Number.isFinite(minX)) return null;
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }

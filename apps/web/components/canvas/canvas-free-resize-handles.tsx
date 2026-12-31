@@ -39,8 +39,8 @@ export function CanvasFreeResizeHandles({ zoom, group = false, shape = false, ac
       />
     ))}
     {active && size && <span
-      className={`canvas-resize-size canvas-resize-${active}`}
-      style={{ transform: `translate(14px, 14px) scale(${1 / zoom})`, transformOrigin: "top left" }}
+      className="canvas-resize-size"
+      style={{ top: `calc(100% + ${16 / zoom}px)`, transform: `translateX(-50%) scale(${1 / zoom})` }}
       role="status"
     >{size}</span>}
   </>;

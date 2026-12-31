@@ -107,7 +107,7 @@ export interface CanvasButtonBlock {
 export const DIVIDER_CONTENT_HEIGHT = 8;
 
 /** 行动按钮默认文案（属性栏可改）。 */
-export const BUTTON_DEFAULT_LABEL = "按钮文字";
+export const BUTTON_DEFAULT_LABEL = "了解更多";
 
 /** 图片必须保存原始尺寸；ratio = naturalWidth / naturalHeight（规格 §4.2）。 */
 export interface CanvasImageAsset {
@@ -333,6 +333,8 @@ export interface CanvasConnector {
   toSide?: CanvasConnectorSide;
   arrow: "none" | "end" | "both";
   line: "solid" | "dashed";
+  /** 旧文档缺省使用平滑连线，端点、颜色、箭头和虚实保持原意。 */
+  routing?: "curve" | "straight" | "elbow";
   /** Existing canvas text palette key; empty means theme foreground. */
   color: string;
   label: string;

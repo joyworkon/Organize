@@ -28,6 +28,8 @@ export function insertLibraryItem(
   if (!boardId && !doc.boards.length) {
     const old = sceneBounds(computeScene(doc, measure));
     board = createBoardShape({ x: old ? old.x + old.width + 64 : 80, y: old?.y ?? 80 });
+    // 首张资料卡就是新页面的内容。只移除刚创建的占位区块，不清理用户的空白块。
+    board.regions = [];
     base = { ...doc, boards: [board] };
   }
   if (!board || (regionId && !board.regions.some((r) => r.id === regionId))) {

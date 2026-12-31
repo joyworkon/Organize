@@ -15,12 +15,14 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import type { CanvasDoc } from "@/lib/canvas/model";
 import { createBoardSkeleton } from "@/lib/canvas/commands";
 import { shouldPasteInternalClipboard } from "@/lib/canvas/clipboard";
 import type { SelectionBounds } from "@/lib/canvas/selection-bounds";
+import { layoutConnectors, MAX_CONNECTOR_SCALE } from "@/lib/canvas/connector-path";
 import { freeItemHeight, sceneBounds, type Scene } from "@/lib/canvas/layout";
 import { screenToWorld, worldToScreen as toScreen } from "@/lib/canvas/coords";
 import { groupBounds, type FreeGroupMember } from "@/lib/canvas/free-selection";
@@ -171,8 +173,24 @@ export function CanvasViewportView({
   const [groupResizeLive, setGroupResizeLive] = useState<FreeGroupMember[] | null>(null);
   const onGroupResizeLive = useCallback((members: FreeGroupMember[] | null) => setGroupResizeLive(members), []);
   const measure = useMemo(() => measurer ? createCanvasMeasure(measurer) : null, [measurer]);
-  const selectedFreeIds = selection?.kind === "free" ? [selection.itemId]
-    : selection?.kind === "frees" ? selection.itemIds : [];
+  const selectedFreeIds = useMemo(() => selection?.kind === "free" ? [selection.itemId]
+    : selection?.kind === "frees" ? selection.itemIds : [], [selection]);
+  const connectorLayout = useMemo(() => {
+    const boxes = scene.freeItems.map((box) => {
+      const resized = groupResizeLive?.find((member) => member.id === box.itemId);
+      const item = resized && doc.freeItems.find((item) => item.id === box.itemId);
+      const base = resized ? {
+        ...resized,
+        height: item && item.block.type !== "shape" && item.block.type !== "ink" && measure
+          ? freeItemHeight({ ...item, width: resized.width }, measure) : resized.height,
+      } : box;
+      const delta = selectedFreeIds.includes(box.itemId) ? groupLive : null;
+      return { ...base, ...singleLive[box.itemId], itemId: box.itemId,
+        x: singleLive[box.itemId]?.x ?? base.x + (delta?.dx ?? 0),
+        y: singleLive[box.itemId]?.y ?? base.y + (delta?.dy ?? 0) };
+    });
+    return layoutConnectors(doc.connectors, boxes, Math.min(MAX_CONNECTOR_SCALE, 1 / vp.zoom));
+  }, [doc.connectors, doc.freeItems, groupLive, groupResizeLive, measure, scene.freeItems, selectedFreeIds, singleLive, vp.zoom]);
   const snapTargetsFor = useCallback(
     (excludeIds: readonly string[]) => snapTargetsForItem(scene, excludeIds),
     [scene],
@@ -496,17 +514,8 @@ export function CanvasViewportView({
           transformOrigin: "0 0",
         }}
       >
-        <CanvasConnectorLayer store={store} doc={doc} selection={selection} zoom={vp.zoom}
-          interactive={connectorsInteractive && !pen} draft={connections.draft} onEditLabel={connections.editLabel}
-          boxes={scene.freeItems.map((box) => {
-            const resized = groupResizeLive?.find((member) => member.id === box.itemId);
-            const item = doc.freeItems.find((item) => item.id === box.itemId);
-            const base = resized ? { ...resized, height: (item?.block.type === "shape" || item?.block.type === "ink") ? resized.height : item && measure ? freeItemHeight({ ...item, width: resized.width }, measure) : resized.height } : box;
-            const delta = selectedFreeIds.includes(box.itemId) ? groupLive : null;
-            return { ...base, ...singleLive[box.itemId], itemId: box.itemId,
-              x: singleLive[box.itemId]?.x ?? base.x + (delta?.dx ?? 0),
-              y: singleLive[box.itemId]?.y ?? base.y + (delta?.dy ?? 0) };
-          })} />
+        <CanvasConnectorLayer store={store} layout={connectorLayout} selection={selection} zoom={vp.zoom}
+          interactive={connectorsInteractive && !pen} draft={connections.draft} onEditLabel={connections.editLabel} />
         {doc.boards.map((board) => {
           const sceneBoard = scene.boards.find((b) => b.boardId === board.id);
           if (!sceneBoard) return null;
@@ -544,6 +553,7 @@ export function CanvasViewportView({
               key={item.id}
               item={item}
               height={box.height}
+              viewportOrigin={selectedFreeIds.includes(item.id) ? vp : undefined}
               store={store}
               zoom={vp.zoom}
               interactive={interactive && !pen}
@@ -552,6 +562,7 @@ export function CanvasViewportView({
               editing={editingBlockId === item.id}
               userId={userId}
               assetUrls={assetUrls}
+              connectorLabels={connectorLayout.labels}
               snapTargets={snapTargetsByItem.get(item.id) ?? EMPTY_SNAP_TARGETS}
               snapTargetsFor={snapTargetsFor}
               getGroupMembers={getGroupMembers}
@@ -583,11 +594,13 @@ export function CanvasViewportView({
           return (
             <div
               className="canvas-selection-marquee canvas-free-group"
-              style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height }}
+              style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height,
+                "--cv-frame-inset": `${-5 / vp.zoom}px` } as CSSProperties}
             >
               <span className="canvas-free-badge" aria-label="自由定位元素"
+                style={{ bottom: `calc(100% + ${10 / vp.zoom}px)`, transform: `scale(${1 / vp.zoom})` }}
                 title={hasLockedFreeItems(doc, selectedFreeIds) ? "先解锁再整组移动或缩放" : undefined}>
-                {hasLockedFreeItems(doc, selectedFreeIds) ? "含锁定元素" : "自由定位"}
+                {hasLockedFreeItems(doc, selectedFreeIds) ? "含锁定元素" : `${selectedFreeIds.length} 个元素`}
               </span>
               {interactive && !pen && !store.getState().readOnly && !hasLockedFreeItems(doc, selectedFreeIds) && members && members.length === selectedFreeIds.length && (
                 <CanvasFreeGroupResize store={store} members={members} zoom={vp.zoom}
@@ -620,7 +633,7 @@ export function CanvasViewportView({
         ))}
       </div>
       <CanvasConnectorToolbar store={store} doc={doc} selection={selection} interactive={connectorsInteractive && !pen}
-        editingLabel={connections.editingLabel} labelRef={connections.labelRef} />
+        labelRef={connections.labelRef} />
       {pen && <div className="canvas-pen-hint" role="status">画笔模式 · Esc 退出</div>}
       {/* 手机使用固定位置的连接按钮，避免浮在下一张便签上或跟着缩放移出屏幕。 */}
       {!interactive && connectorsInteractive && !connections.draft && doc.freeItems.length > 1 && selection?.kind === "free" && (
@@ -666,8 +679,9 @@ export function zoomToFit(
   scene: Scene,
   setViewport: (vp: Partial<{ x: number; y: number; zoom: number }>) => void,
   rect: { width: number; height: number },
+  connectors?: CanvasDoc["connectors"],
 ): void {
-  const bounds = sceneBounds(scene);
+  const bounds = sceneBounds(scene, connectors, MAX_CONNECTOR_SCALE);
   if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
     setViewport({ x: 40, y: 40, zoom: 1 });
     return;
@@ -684,7 +698,8 @@ export function zoomToFitBounds(
   if (!bounds || bounds.width <= 0 || bounds.height <= 0) return;
   const zoom = clampZoom(
     Math.min(
-      (rect.width - (rect.width < 480 ? 32 : 120)) / bounds.width,
+      // 两侧面板已排除在 rect 之外。笔记本宽度留出连接点与手柄所需的空间即可。
+      (rect.width - (rect.width < 480 ? 32 : rect.width < 800 ? 72 : 120)) / bounds.width,
       (rect.height - (rect.height < 420 ? 40 : 120)) / bounds.height,
       1,
     ),

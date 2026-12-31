@@ -20,6 +20,14 @@ test("大纲生成便签、连线，整图导出像素可见，整理和整组�
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("便签内容").fill("阅读清单\n  阅读\n    搜集例子\n    标注疑问\n  写作\n    整理素材");
   await expect(dialog.getByRole("status")).toContainText("6 张便签 · 5 条连接线");
+  const preview = dialog.locator(".canvas-import-preview");
+  await expect(preview.locator("svg[data-layout='tree'] rect")).toHaveCount(6);
+  await expect(preview.locator("path")).toHaveCount(5);
+  await dialog.getByRole("button", { name: "便签网格", exact: true }).click();
+  await expect(preview.locator("svg[data-layout='grid'] rect")).toHaveCount(6);
+  await expect(preview.locator("path")).toHaveCount(0);
+  await expect(page.locator(".canvas-world [data-free-item-id]")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "分支图", exact: true }).click();
   await dialog.getByRole("button", { name: "生成分支图" }).click();
   const notes = page.locator(".canvas-world [data-free-item-id]");
   await expect(notes).toHaveCount(6);
@@ -252,4 +260,77 @@ test("手机可按正常字号浏览分支图便签，定位不会改动文档�
   await expect(notes.nth(3)).toHaveClass(/is-selected/);
   await page.getByRole("button", { name: "撤销", exact: true }).click();
   await expect(notes).toHaveCount(0);
+});
+
+test("长标签避开卡片，预览能看全图，退出后恢复编辑位置和缩放", async ({ page }, testInfo) => {
+  await page.addInitScript(() => localStorage.setItem("organize-canvas-minimap", "1"));
+  await openCanvas(page, 1280, 800);
+  await page.getByRole("button", { name: "批量创建便签" }).click();
+  await page.getByLabel("便签内容").fill("城市漫游\n  沿江骑行\n    旧码头\n    滨江步道\n  街区摄影\n    骑楼的色彩\n    巷口招牌");
+  await page.getByRole("button", { name: "生成分支图" }).click();
+  const cards = page.locator(".canvas-world [data-free-item-id]");
+  await expect(cards).toHaveCount(7);
+  const edge = page.locator("[data-connector-id]").first();
+  await edge.press("Enter");
+  const input = page.getByRole("textbox", { name: "连接线标签" });
+  const label = "沿着滨江步道骑行，日落前在老码头集合";
+  await input.fill(label);
+  await input.press("Enter");
+  await expect(edge.locator("text")).toHaveText(label);
+  await expect(edge.locator("tspan")).toHaveCount(2);
+  await page.getByRole("button", { name: "适合全部", exact: true }).click();
+  await expect(page.locator(".canvas-minimap")).toBeVisible();
+  await page.getByRole("button", { name: "缩小", exact: true }).click();
+  const world = page.locator(".canvas-world");
+  const transform = () => world.evaluate((el) => (el as HTMLElement).style.transform);
+  const initial = await transform();
+  await page.getByRole("button", { name: "预览", exact: true }).click();
+  await expect(page.locator(".canvas-minimap")).toBeHidden();
+  await expect.poll(transform).not.toBe(initial);
+  await expect(edge.locator("rect")).toBeInViewport({ ratio: 0.99 });
+  const box = (await edge.locator("rect").boundingBox())!;
+  for (const card of await cards.all()) {
+    await expect(card).toBeInViewport({ ratio: 0.99 });
+    const r = (await card.boundingBox())!;
+    expect(r.x >= box.x + box.width || r.x + r.width <= box.x ||
+      r.y >= box.y + box.height || r.y + r.height <= box.y).toBe(true);
+  }
+  await page.screenshot({ path: testInfo.outputPath("long-label.png") });
+  await page.getByRole("button", { name: "退出预览", exact: true }).click();
+  await expect(page.locator(".canvas-minimap")).toBeVisible();
+  await expect.poll(transform).toBe(initial);
+});
+
+test("宽分支图在导入预览与落图后朝向一致，左右箭头都能选中", async ({ page }, testInfo) => {
+  await openCanvas(page, 1440, 900);
+  await page.getByRole("button", { name: "批量创建便签" }).click();
+  const dialog = page.getByRole("dialog");
+  const branches = ["准备", "摄影", "骑行", "散步"].map((group) =>
+    ["  " + group, ...["一", "二", "三", "四"].map((n) => "    步骤" + n)].join("\n"));
+  await dialog.getByLabel("便签内容").fill(["漫游手册", ...branches].join("\n"));
+  const preview = dialog.locator("svg[data-layout='tree'] rect");
+  await expect(preview).toHaveCount(21);
+  const sides = (items: typeof preview) => items.evaluateAll((nodes) => {
+    const x = nodes[0].getBoundingClientRect().x;
+    return nodes.slice(1).map((el) => Math.sign(el.getBoundingClientRect().x - x));
+  });
+  const expected = [...Array(10).fill(-1), ...Array(10).fill(1)];
+  expect(await sides(preview)).toEqual(expected);
+  await dialog.getByRole("button", { name: "生成分支图" }).click();
+  const cards = page.locator(".canvas-world [data-free-item-id]");
+  await expect(cards).toHaveCount(21);
+  expect(await sides(cards)).toEqual(expected);
+  await page.keyboard.press("Escape");
+  const lines = page.locator("[data-connector-id]");
+  await expect(lines).toHaveCount(20);
+  for (const i of [0, 10]) {
+    const hit = lines.nth(i).locator(".canvas-connector-hit");
+    await hit.click();
+    await expect(lines.nth(i)).toHaveAttribute("aria-pressed", "true");
+  }
+  await page.getByRole("button", { name: "预览", exact: true }).click();
+  await expect.poll(async () => (await cards.first().boundingBox())?.width).toBeGreaterThan(140);
+  await expect(cards.nth(2)).toBeInViewport({ ratio: 0.99 });
+  await expect(cards.last()).toBeInViewport({ ratio: 0.99 });
+  await page.screenshot({ path: testInfo.outputPath("balanced-tree.png") });
 });

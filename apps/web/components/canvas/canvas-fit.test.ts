@@ -8,6 +8,11 @@ describe("zoomToFitBounds", () => {
     zoomToFitBounds({ x: -300, y: 200, width: 1000, height: 400 }, set, { width: 920, height: 720 });
     expect(set).toHaveBeenCalledWith({ zoom: 0.8, x: 300, y: 40 });
   });
+  it("面板之间的中等宽度为两侧连接点各预留 36px", () => {
+    const set = vi.fn();
+    zoomToFitBounds({ x: 0, y: 0, width: 800, height: 200 }, set, { width: 712, height: 600 });
+    expect(set).toHaveBeenCalledWith({ zoom: 0.8, x: 36, y: 220 });
+  });
   it("不超过100%，巨大选区遵守10%下限", () => {
     const set = vi.fn();
     zoomToFitBounds({ x: 0, y: 0, width: 10, height: 10 }, set, { width: 900, height: 700 });

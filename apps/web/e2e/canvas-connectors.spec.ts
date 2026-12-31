@@ -27,7 +27,7 @@ async function setup(page: Page) {
   return { a, b };
 }
 async function lineGeometry(page: Page) {
-  return page.locator(".canvas-connector-line").first().evaluate((el) => ["x1", "y1", "x2", "y2"].map((key) => Number(el.getAttribute(key))));
+  return page.locator(".canvas-connector-line").first().getAttribute("d");
 }
 async function selectLine(page: Page, line: Locator) {
   await line.focus();
@@ -58,6 +58,12 @@ for (const width of [390, 1440]) {
     }
     const line = page.locator("[data-connector-id]");
     await expect(line).toHaveCount(1);
+    const routing = page.getByLabel("连接线路径");
+    await expect(routing).toHaveValue("curve");
+    await routing.selectOption("straight");
+    await expect(line.locator(".canvas-connector-line")).toHaveAttribute("d", /^M .* L [^A-Z]+$/);
+    await routing.selectOption("elbow");
+    await expect(line.locator(".canvas-connector-line")).toHaveAttribute("d", /Q/);
     await page.getByLabel("连接线箭头样式").selectOption("none");
     await expect(line.locator(".canvas-connector-line")).not.toHaveAttribute("marker-end");
     await page.getByLabel("连接线箭头样式").selectOption("end");
@@ -97,7 +103,7 @@ for (const width of [390, 1440]) {
     });
     expect(persisted.status).toBe(409);
     expect(persisted.revision).toBe(persisted.previous);
-    expect(persisted.content.connectors).toMatchObject([{ arrow: "both", line: "dashed", color: "blue", label: "下一步" }]);
+    expect(persisted.content.connectors).toMatchObject([{ routing: "elbow", arrow: "both", line: "dashed", color: "blue", label: "下一步" }]);
     // Mock rows live in the SPA; remount via navigation to verify the saved document.
     await page.getByRole("link", { name: "返回画布列表" }).click();
     await page.locator(".canvas-list-open").filter({ hasText: "起点卡片" }).first().click();
@@ -180,4 +186,58 @@ test("拖线取消、实时跟随、级联删除、组复制粘贴与预览", as
   await expect(page.locator(".canvas-connector-port")).toHaveCount(0);
   await expect(page.locator("[data-connector-id]")).toHaveCount(2);
   await expect(page.getByRole("toolbar", { name: "连接线属性" })).toHaveCount(0);
+});
+
+test("短线标签紧邻已选便签时仍能用鼠标直接编辑", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("organize:onboarded", "1"));
+  await page.goto("/canvas");
+  await page.getByRole("button", { name: "新建构思画布" }).first().click();
+  await page.getByRole("button", { name: "批量创建便签" }).click();
+  await page.getByLabel("便签内容").fill("城市漫游\n  街区摄影\n    巷口招牌");
+  await page.getByRole("button", { name: "生成分支图" }).click();
+  const edge = page.locator("[data-connector-id]").first();
+  await edge.press("Enter");
+  const input = page.getByRole("textbox", { name: "连接线标签" });
+  await input.fill("下午");
+  await input.press("Enter");
+  await page.locator(".canvas-world [data-free-item-id]").first().click();
+  const label = edge.locator("text");
+  const r = (await label.boundingBox())!;
+  await page.mouse.dblclick(r.x + r.width / 2, r.y + r.height / 2);
+  await expect(input).toBeFocused();
+  await input.fill("上午");
+  await input.press("Enter");
+  await expect(label).toHaveText("上午");
+  // 离开后再次从键盘打开同一条线，焦点回到新挂载的标签输入框。
+  await page.locator(".canvas-world [data-free-item-id]").first().click();
+  await edge.press("Enter");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("上午");
+});
+
+test("未选中便签也能从悬停连接点直接拖线", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("organize:onboarded", "1"));
+  await page.goto("/canvas");
+  await page.getByRole("button", { name: "新建构思画布" }).first().click();
+  await page.getByRole("button", { name: "批量创建便签" }).click();
+  await page.getByLabel("便签内容").fill("起点\n终点");
+  await page.getByRole("button", { name: "便签网格", exact: true }).click();
+  await page.getByRole("button", { name: "生成便签网格" }).click();
+  const cards = page.locator(".canvas-world .canvas-free-item");
+  await expect(cards).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(cards.first()).not.toHaveClass(/is-selected/);
+  await cards.first().hover();
+  const port = cards.first().getByRole("button", { name: "从右边连接" });
+  const p = (await port.boundingBox())!;
+  const target = (await cards.last().boundingBox())!;
+  // 模拟连续移出卡片，不能跳过原来的空隙直接定位到端口。
+  await page.mouse.move(p.x + p.width / 2, p.y + p.height / 2, { steps: 20 });
+  await expect(port).toHaveCSS("opacity", "1");
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator("[data-connector-id]")).toHaveCount(1);
 });

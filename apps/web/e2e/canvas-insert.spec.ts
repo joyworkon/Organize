@@ -225,6 +225,20 @@ test.describe("构思画布 B2：统一插入", () => {
     await expect(page.getByRole("heading", { name: "行动按钮" })).toBeVisible();
     // 属性栏填写链接
     await page.getByLabel("按钮链接").fill("https://example.com/cta");
+    await page.getByLabel("按钮文案").fill("查看路线");
+    await page.getByRole("radio", { name: "居中", exact: true }).first().click();
+    await page.getByRole("radio", { name: /背景：蓝/ }).click();
+    await page.getByLabel("圆角").first().fill("20");
+    const display = btn.locator(".canvas-btn");
+    await expect(display).toHaveCSS("border-radius", "20px");
+    await expect(display).toHaveAttribute("data-tone", "blue");
+    const centered = async () => {
+      const frame = (await btn.boundingBox())!;
+      const action = (await display.boundingBox())!;
+      return Math.abs(action.x + action.width / 2 - frame.x - frame.width / 2);
+    };
+    await expect.poll(centered).toBeLessThan(1);
+    const fill = await display.evaluate((el) => getComputedStyle(el).backgroundColor);
     // 编辑态点击仍不导航、不渲染链接
     await expect(btn.locator("a.canvas-btn")).toHaveCount(0);
     await btn.click();
@@ -233,6 +247,9 @@ test.describe("构思画布 B2：统一插入", () => {
     await page.getByRole("button", { name: "预览", exact: true }).click();
     const link = btn.locator("a.canvas-btn");
     await expect(link).toHaveAttribute("href", "https://example.com/cta");
+    await expect(link).toHaveCSS("background-color", fill);
+    await expect(link).toHaveCSS("border-radius", "20px");
+    await expect.poll(centered).toBeLessThan(1);
     // 弹窗首次导航走 context。用本地响应隔离外网波动，仍校验真实点击和完整目标 URL。
     await page.context().route("https://example.com/cta", (route) =>
       route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: "<title>行动按钮落地页</title>" }),
@@ -436,8 +453,15 @@ test.describe("构思画布：链接 / 视频嵌入（mock /api/oembed）", () =
     await openNewCanvas(page);
     await createBlankBoard(page);
     await page.getByRole("button", { name: "添加链接 / 视频" }).click();
-    await page.getByRole("textbox", { name: "链接 / 视频" }).fill("https://example.com/from-panel");
-    await page.getByRole("button", { name: "插入" }).click();
+    const dialogInput = page.getByRole("textbox", { name: "链接 / 视频" });
+    const submit = page.getByRole("dialog").getByRole("button", { name: "插入" });
+    await expect(submit).toBeDisabled();
+    await dialogInput.fill("不是网址");
+    await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
+    await expect(submit).toBeDisabled();
+    await dialogInput.fill("https://example.com/from-panel");
+    await expect(submit).toBeEnabled();
+    await submit.click();
     const embed = page.locator("[data-block-type='embed']");
     await expect(embed).toHaveCount(1);
     await expect(embed).toContainText("Mock 链接卡片");

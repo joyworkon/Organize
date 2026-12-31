@@ -15,6 +15,7 @@
  */
 
 import { findBoard, type CanvasDoc } from "@/lib/canvas/model";
+import { layoutConnectors } from "@/lib/canvas/connector-path";
 import type { Scene } from "@/lib/canvas/layout";
 import {
   EXPORT_FONT_STACK,
@@ -74,9 +75,8 @@ export function CanvasBoardExportSurface({
       >
         <CanvasConnectorLayer
           store={store}
-          doc={{ ...doc, connectors }}
           selection={null}
-          boxes={freeBoxes}
+          layout={layoutConnectors(connectors, freeBoxes)}
           zoom={1}
           interactive={false}
           draft={null}

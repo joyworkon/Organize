@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpDown, LayoutTemplate, Loader2, Plus } from "@/components/icons";
+import { ArrowUpDown, LayoutGrid, Loader2, Plus } from "@/components/icons";
 import { CANVAS_SCHEMA_VERSION, type CanvasDoc } from "@/lib/canvas/model";
 import {
   createCanvas,
@@ -26,6 +26,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PageSearch } from "@/components/layout/page-search";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 import { useIsNarrowViewport } from "@/components/canvas/use-is-narrow-viewport";
+import { CanvasEmptyPreview } from "@/components/canvas/canvas-empty-preview";
 import { CanvasListCard } from "@/components/canvas/canvas-list-card";
 import { mutateTrash } from "@/lib/trash/client";
 import { showPrompt } from "@/components/ui/prompt-dialog";
@@ -197,7 +198,7 @@ export default function CanvasListPage() {
       {items === null ? (
         loadError ? (
           <EmptyState
-            icon={LayoutTemplate}
+            icon={LayoutGrid}
             title={CANVAS_LIST_LOAD_ERROR_MESSAGE}
             action={<Button variant="outline" onClick={retry}>重试</Button>}
           />
@@ -212,15 +213,16 @@ export default function CanvasListPage() {
       ) : items.length === 0 ? (
         loadError ? (
           <EmptyState
-            icon={LayoutTemplate}
+            icon={LayoutGrid}
             title={CANVAS_LIST_LOAD_ERROR_MESSAGE}
             action={<Button variant="outline" onClick={retry}>重试</Button>}
           />
         ) : (
           <EmptyState
-            icon={LayoutTemplate}
+            icon={CanvasEmptyPreview}
+            className="canvas-empty-list"
             title="还没有画布"
-            description={narrow ? "从资料库添加摘录，或写下第一张便签。桌面端可继续排版。" : "双击画布空白处即可开始输入，也可以从资料库添加内容。"}
+            description={narrow ? "从资料库添加摘录，或写下第一张便签。桌面端可继续排版。" : "写下想法，从资料库摘录内容，再用连线梳理它们的关系。"}
             action={
               <Button onClick={() => void create()} disabled={creating}>
                 {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
@@ -244,7 +246,7 @@ export default function CanvasListPage() {
             </div>
           )}
           {visibleItems.length === 0 ? (
-            <EmptyState icon={LayoutTemplate} title="没有匹配的画布" description="试试其他标题或摘要关键词。" action={<Button variant="outline" onClick={() => setQuery("")}>清除搜索</Button>} />
+            <EmptyState icon={LayoutGrid} title="没有匹配的画布" description="试试其他标题或摘要关键词。" action={<Button variant="outline" onClick={() => setQuery("")}>清除搜索</Button>} />
           ) : (
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {visibleItems.map((item) => <CanvasListCard key={item.id} item={item} busy={busyId === item.id}

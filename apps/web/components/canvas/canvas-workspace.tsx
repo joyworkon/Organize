@@ -24,6 +24,9 @@ import { selectionForFocus, withoutCanvasFocus } from "@/lib/canvas/focus-link";
 import { MATERIAL_ADD_ERROR, MATERIAL_ADD_SUCCESS } from "@/lib/canvas/material-feedback";
 import {
   ArrowLeft,
+  CheckCircle2,
+  AlertCircle,
+  Pencil,
   ChevronLeft,
   ChevronRight,
   ArrowDownToLine,
@@ -80,8 +83,7 @@ import {
   type InsertTarget,
 } from "@/lib/canvas/insert-target";
 import { replaceImage, startImageInsert } from "@/lib/canvas/image-insert";
-import { normalizeEmbedUrl, startEmbedInsert } from "@/lib/canvas/embed-insert";
-import { showPrompt } from "@/components/ui/prompt-dialog";
+import { startEmbedInsert } from "@/lib/canvas/embed-insert";
 import { worldCenter, worldViewportRect } from "@/lib/canvas/coords";
 import {
   duplicateCanvas,
@@ -94,13 +96,13 @@ import { CanvasRecovery } from "./canvas-recovery";
 import { isMockBackend, resolveAssetUrl, uploadCanvasImage } from "@/lib/canvas/assets";
 import { membersForBoardExport } from "@/lib/canvas/board-export";
 import { CanvasBoardExportSurface, runBoardExport } from "./canvas-board-export";
-import { createCanvasStore, type CanvasSelection } from "./canvas-store";
+import { createCanvasStore, type CanvasSelection, type CanvasViewport } from "./canvas-store";
 import { boundsForSelection } from "@/lib/canvas/selection-bounds";
 import { BLOCK_CHROME, computeScene } from "@/lib/canvas/layout";
 import { createCanvasMeasure, useCanvasScene, useFontsReady } from "./use-canvas-scene";
 import { useSourceStatus } from "./use-source-status";
 import { CanvasMobileActions } from "./canvas-mobile-actions";
-import { CanvasLinkDialog, OutlineNotesDialog } from "./canvas-import-dialogs";
+import { CanvasEmbedDialog, CanvasLinkDialog, OutlineNotesDialog } from "./canvas-import-dialogs";
 import { buildOutlineNotes, type NotesLayout } from "@/lib/canvas/outline-notes";
 import { appendMobileCapture, stickySnapshot } from "@/lib/canvas/mobile-capture";
 import { CANVAS_LIMITS } from "@/lib/canvas/validation";
@@ -223,6 +225,7 @@ function CanvasSession({
     setFindIndex(0);
   }, [documentId]);
   /** 预览演示的当前页（进入预览与翻页时更新；指示条与翻页键的数据源）。 */
+  const freePreviewOrigin = useRef<CanvasViewport | null>(null);
   const [previewBoardId, setPreviewBoardId] = useState<string | null>(null);
   /** 「快速开始」面板本次打开会话是否已关闭（Esc / 空白画布）；换文档重新显示。 */
   const [starterDismissed, setStarterDismissed] = useState(false);
@@ -254,6 +257,7 @@ function CanvasSession({
   const [minimapOpen, toggleMinimap] = useMinimapOpen(narrow || compact);
   const pendingFit = useRef<"all" | CanvasSelection>(null);
   const [outlineOpen, setOutlineOpen] = useState(false);
+  const [embedOpen, setEmbedOpen] = useState(false);
   const [linkDraft, setLinkDraft] = useState<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   /** 自由放置「自由图片」的独立选择器（显式次级入口）。 */
@@ -488,13 +492,15 @@ function CanvasSession({
     const shell = shellRef.current;
     if (!shell) return null;
     const rect = shell.getBoundingClientRect();
+    // 预览切换时订阅器先于 React 移除面板执行，直接使用即将腾出的完整宽度。
+    if (store.getState().previewMode) return { x: 0, y: 40, width: rect.width, height: Math.max(120, rect.height - 104) };
     const parent = shell.parentElement;
     const leftPanel = parent?.querySelector(".canvas-add-panel-wrap")?.getBoundingClientRect();
     const rightPanel = parent?.querySelector(".canvas-property-bar")?.getBoundingClientRect();
     const x = leftPanel ? Math.max(0, leftPanel.right - rect.left + 16) : 0;
     const right = rightPanel ? Math.min(rect.width, rightPanel.left - rect.left - 16) : rect.width;
     return { x, y: 40, width: Math.max(120, right - x), height: Math.max(120, rect.height - 104) };
-  }, []);
+  }, [store]);
 
   /** Buttons and shortcuts keep the same visible world point under the viewport center. */
   const changeCanvasZoom = useCallback((zoom: number) => {
@@ -508,6 +514,7 @@ function CanvasSession({
       scene,
       (vp) => store.getState().setViewport({ ...vp, x: (vp.x ?? 0) + (rect?.x ?? 0), y: (vp.y ?? 0) + (rect?.y ?? 0) }),
       rect ? { width: rect.width, height: rect.height } : { width: 1200, height: 800 },
+      store.getState().doc.connectors,
     );
   }, [scene, store, visibleViewportNow]);
 
@@ -601,8 +608,8 @@ function CanvasSession({
 
   /**
    * 进入预览自动落页：togglePreview 会清空选区，落页目标取进入前选区
-   * （直接归属页 / 自由元素几何最近页 / 第一页）。退出预览保持清空选区的
-   * 原语义、不改视口缩放。
+   * （直接归属页 / 自由元素几何最近页 / 第一页）。有页面时保留翻页后的视口。
+   * 纯自由画布用完整宽度预览全图，退出时回到原编辑位置。
    */
   useEffect(() => {
     const unsub = store.subscribe((state, prev) => {
@@ -610,16 +617,26 @@ function CanvasSession({
       if (!state.previewMode) {
         store.getState().select(null);
         setPreviewBoardId(null);
+        if (freePreviewOrigin.current) {
+          state.setViewport(freePreviewOrigin.current);
+          freePreviewOrigin.current = null;
+        }
         return;
       }
       const boardId = resolvePreviewBoardId(state.doc, scene, prev.selection);
       setPreviewBoardId(boardId);
-      if (!boardId) return;
+      if (!boardId) {
+        if (state.doc.freeItems.length) {
+          freePreviewOrigin.current = prev.viewport;
+          fitAll();
+        }
+        return;
+      }
       store.getState().select({ kind: "board", boardId });
       fitSelection({ kind: "board", boardId });
     });
     return unsub;
-  }, [store, scene, fitSelection]);
+  }, [store, scene, fitSelection, fitAll]);
 
   /** 指示条数据：记忆页失效（如远端同步删页）时回退第一页展示。 */
   const pagerIndex = previewMode
@@ -1114,7 +1131,7 @@ function CanvasSession({
     return null;
   };
 
-  /** 链接 / 视频插入编排（添加面板 prompt 与粘贴 URL 两入口共用）。 */
+  /** 链接 / 视频插入编排（添加面板对话框与粘贴 URL 两入口共用）。 */
   const runEmbedInsert = useCallback(
     async (url: string, explicit?: ExplicitInsertPosition | null) => {
       const target = resolveInsertTargetNow(explicit ?? null);
@@ -1141,20 +1158,7 @@ function CanvasSession({
         return;
       }
       if (kind === "embed") {
-        void (async () => {
-          const input = await showPrompt({
-            title: "链接 / 视频",
-            placeholder: "https://…（支持 YouTube / Bilibili 等，其余生成链接卡片）",
-            confirmText: "插入",
-          });
-          if (input === null) return;
-          const url = normalizeEmbedUrl(input);
-          if (!url) {
-            toast({ title: "链接无效", description: "请输入 http(s) 链接", variant: "destructive" });
-            return;
-          }
-          await runEmbedInsert(url);
-        })();
+        setEmbedOpen(true);
         return;
       }
       const target = resolveInsertTargetNow();
@@ -1164,7 +1168,7 @@ function CanvasSession({
       // 平移远离后插入：把目标区块带回可视区（视口内则不跳动）
       revealIfNeeded({ kind: "region", boardId: target.boardId, regionId: target.regionId });
     },
-    [store, resolveInsertTargetNow, revealIfNeeded, runEmbedInsert],
+    [store, resolveInsertTargetNow, revealIfNeeded],
   );
 
   /** 图片统一插入编排（面板/拖入/粘贴三入口共用）。 */
@@ -1516,6 +1520,8 @@ function CanvasSession({
           aria-live="polite"
           data-testid="canvas-save-status"
         >
+          {!readOnly && saveStatus === "saved" && <CheckCircle2 className="h-4 w-4 shrink-0" />}
+          {!readOnly && (saveStatus === "error" || saveStatus === "conflict") && <AlertCircle className="h-4 w-4 shrink-0" />}
           {saveLabel}
         </span>
         <Button ref={findButtonRef} type="button" variant="ghost" size="icon" className="canvas-find-trigger shrink-0 text-muted-foreground"
@@ -1591,6 +1597,7 @@ function CanvasSession({
               aria-pressed={previewMode}
             >
               <Eye className="h-4 w-4" />
+              {!mobileMode && <span className="hidden xl:inline">{previewMode ? "退出预览" : "预览"}</span>}
             </Button>
           </div>
         )}
@@ -1651,7 +1658,7 @@ function CanvasSession({
               >
                 <MousePointerClick className="h-4 w-4" />
               </Button>
-              <span className="canvas-tool-title">画布工具</span>
+              <span className="canvas-tool-title">{tool === "pen" ? <><Pencil className="h-4 w-4" />画笔模式</> : "画布工具"}</span>
               <Button
                 type="button"
                 variant="ghost"
@@ -1827,7 +1834,7 @@ function CanvasSession({
           onClick={() => fitSelection()}>
           {narrow ? <MousePointerClick className="h-4 w-4" /> : "适合选区"}
         </Button>
-        <CanvasMinimapToggle open={minimapOpen} onToggle={toggleMinimap} />
+        {!previewMode && <CanvasMinimapToggle open={minimapOpen} onToggle={toggleMinimap} />}
         {!narrow && (
           <Button
             type="button"
@@ -1843,7 +1850,8 @@ function CanvasSession({
         )}
       </div>
       <CanvasMinimap
-        open={minimapOpen && (doc.boards.length > 0 || doc.freeItems.length > 0)}
+        doc={doc}
+        open={!previewMode && minimapOpen && (doc.boards.length > 0 || doc.freeItems.length > 0)}
         scene={scene}
         names={Object.fromEntries(doc.boards.map((board) => [board.id, board.name]))}
         viewport={viewport}
@@ -1851,7 +1859,9 @@ function CanvasSession({
         onViewport={(next) => store.getState().setViewport(next)}
       />
       {interactive && outlineOpen && <OutlineNotesDialog remaining={CANVAS_LIMITS.maxFreeItems - doc.freeItems.length}
+        remainingEdges={CANVAS_LIMITS.maxConnectors - (doc.connectors?.length ?? 0)}
         onClose={() => setOutlineOpen(false)} onCreate={addOutline} />}
+      {interactive && embedOpen && <CanvasEmbedDialog onClose={() => setEmbedOpen(false)} onInsert={(url) => void runEmbedInsert(url)} />}
       {interactive && linkDraft !== null && <CanvasLinkDialog key={documentId} initial={linkDraft} userId={userId}
         onClose={() => setLinkDraft(null)} onInsert={insertSourceNote} />}
       <CanvasShortcutsDialog open={showShortcuts} onOpenChange={setShowShortcuts} labels={shortcutLabels} />

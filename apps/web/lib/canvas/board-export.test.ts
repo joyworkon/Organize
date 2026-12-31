@@ -148,7 +148,16 @@ describe("整张画布 PNG", () => {
   });
   it("避免标签被截断，限制超大画布像素分配", () => {
     const wideLabel = { ...doc, connectors: [{ ...doc.connectors![0], label: "图".repeat(100) }] };
-    expect(membersForBoardExport(wideLabel, scene, null)!.bounds.x).toBeLessThan(0);
+    // A wrapped label now expands the export vertically as well. Place the
+    // connector close to the left edge to test horizontal bleed independently.
+    const nearEdge = { boards: [], freeItems: scene.freeItems.slice(0, 2).map((box, i) => ({
+      ...box, x: 0, y: 40 + 100 * i, width: 40, height: 40,
+    })) };
+    const { bounds } = membersForBoardExport(wideLabel, nearEdge, null)!;
+    expect(bounds.x).toBeLessThanOrEqual(20 - 106 - 40);
+    expect(bounds.width).toBeGreaterThanOrEqual(212 + 80);
+    expect(bounds.height).toBeGreaterThan(140 + 80);
+    expect(membersForBoardExport(wideLabel, scene, null)!.bounds.width).toBe(2080);
     expect(safeExportScale(200, 300, 3)).toBe(2);
     expect(safeExportScale(16000, 400, 2)).toBe(8192 / 16000);
     expect(safeExportScale(8000, 8000, 2)).toBe(0.5);

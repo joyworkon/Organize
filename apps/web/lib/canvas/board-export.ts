@@ -9,7 +9,6 @@
 
 import { findBoard, type CanvasDoc } from "./model";
 import { sceneBounds, type Scene } from "./layout";
-import { connectorPoints } from "./connectors";
 
 export interface ExportBounds {
   x: number;
@@ -65,28 +64,15 @@ export function membersForBoardExport(
 
 /** 整图以世界坐标为准，独立于当前视口和选择。把连接标签与边缘留白计入范围。 */
 export function membersForFullExport(doc: CanvasDoc, scene: Scene): BoardExportMembers | null {
-  const box = sceneBounds(scene);
+  const box = sceneBounds(scene, doc.connectors);
   if (!box) return null;
-  const items = new Map(scene.freeItems.map((item) => [item.itemId, item]));
-  let left = box.x, right = box.x + box.width;
-  const connectorIds: string[] = [];
-  for (const edge of doc.connectors ?? []) {
-    const from = items.get(edge.from), to = items.get(edge.to);
-    if (!from || !to) continue;
-    connectorIds.push(edge.id);
-    if (edge.label) {
-      const { start, end } = connectorPoints(edge, from, to);
-      const midX = (start.x + end.x) / 2;
-      // 14px 标签按全角字预留宽度，空白过短时仍可显示两端文字。
-      const half = Array.from(edge.label).length * 7.5;
-      left = Math.min(left, midX - half);
-      right = Math.max(right, midX + half);
-    }
-  }
+  const included = new Set(scene.freeItems.map((item) => item.itemId));
   const pad = 40;
   return {
-    boardId: null, freeItemIds: [...items.keys()], connectorIds,
-    bounds: { x: left - pad, y: box.y - pad, width: right - left + 2 * pad, height: box.height + 2 * pad },
+    boardId: null,
+    freeItemIds: [...included],
+    connectorIds: (doc.connectors ?? []).filter((e) => included.has(e.from) && included.has(e.to)).map((e) => e.id),
+    bounds: { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad },
   };
 }
 

@@ -46,7 +46,8 @@ test("资料库「添加到画布」→ 新建画布 → 快照卡片可见（�
   const cardBlock = page.locator("[data-block-type='materialCard']");
   await expect(cardBlock).toBeVisible();
   await expect(cardBlock.locator(".canvas-material-card-title")).toHaveText("E2E 画布联动标题");
-  await expect(cardBlock.getByText(/这段正文会被引用进画布。/)).toBeVisible();
+  await expect(page.locator(".canvas-world [data-block-id]")).toHaveCount(1);
+  await expect(cardBlock.locator(".canvas-material-card-text")).toHaveText("这段正文会被引用进画布。");
   await expect(cardBlock.getByText("速记", { exact: true })).toBeVisible();
   await expect(page.getByLabel("卡片标题")).toHaveValue("E2E 画布联动标题");
   await expect(page).not.toHaveURL(/focus=/);

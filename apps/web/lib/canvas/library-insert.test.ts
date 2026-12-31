@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { materialCardBody } from "./layout";
 import { emptyDoc } from "./model";
 import { insertLibraryItem } from "./library-insert";
 import { collectSourceRefs } from "./source-ref";
@@ -46,8 +47,19 @@ it("无页面时创建首个页面和引用卡，已有页面消失时拒绝错�
   const result = insertLibraryItem(first.doc, source, { kind: "card" }, measure);
   if (!result.ok) throw new Error(result.message);
   expect(result.doc.boards).toHaveLength(1);
+  expect(result.doc.boards[0].regions).toHaveLength(1);
+  const blocks = result.doc.boards[0].regions.flatMap((r) => r.sections.flatMap((s) => s.columns.flatMap((c) => c.blocks)));
+  expect(blocks.map((block) => block.type)).toEqual(["materialCard"]);
   expect(result.doc.boards[0].x).toBeGreaterThan(first.doc.freeItems[0].width);
   expect(selectionForFocus(result.doc, result.blockId)).toEqual({ kind: "block", blockId: result.blockId });
   expect(insertLibraryItem(first.doc, source, { kind: "card", boardId: "removed" }, measure).ok).toBe(false);
   expect(insertLibraryItem(result.doc, source, { kind: "card", boardId: result.boardId, regionId: "removed" }, measure).ok).toBe(false);
+});
+
+it("展示引用时去除与标题整行相同的首行，不丢失快照或只有前缀相同的正文", () => {
+  const snapshot = { title: "建筑", text: "建筑\r\n\r\n设计\n原文" };
+  expect(materialCardBody(snapshot)).toBe("设计\n原文");
+  expect(snapshot.text).toBe("建筑\r\n\r\n设计\n原文");
+  expect(materialCardBody({ title: "建筑", text: "建筑" })).toBe("");
+  expect(materialCardBody({ title: "建筑", text: "建筑设计" })).toBe("建筑设计");
 });

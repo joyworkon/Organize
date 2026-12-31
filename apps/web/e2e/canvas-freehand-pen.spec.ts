@@ -35,7 +35,7 @@ for (const theme of ["light", "dark"]) {
     const first = inkItems(page).first();
     const box = (await first.boundingBox())!;
     expect(box.x).toBeCloseTo(700, 0); expect(box.y).toBeCloseTo(330, 0);
-    await expect(first.locator("path")).toHaveAttribute("stroke-width", "4");
+    await expect(first.locator(".canvas-ink-path > path")).toHaveAttribute("stroke-width", "4");
     await startStroke(page, 720, 450); await page.mouse.up();
     await expect(inkItems(page)).toHaveCount(2);
     await page.keyboard.press("ControlOrMeta+z"); await expect(inkItems(page)).toHaveCount(1);
@@ -46,11 +46,11 @@ for (const theme of ["light", "dark"]) {
     await expect(page.getByRole("heading", { name: "笔迹", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "移入区块…" })).toHaveCount(0);
     await page.getByRole("radio", { name: "粗", exact: true }).click();
-    await expect(first.locator("path")).toHaveAttribute("stroke-width", "8");
+    await expect(first.locator(".canvas-ink-path > path")).toHaveAttribute("stroke-width", "8");
     await page.keyboard.press("ControlOrMeta+z");
-    await expect(first.locator("path")).toHaveAttribute("stroke-width", "4");
+    await expect(first.locator(".canvas-ink-path > path")).toHaveAttribute("stroke-width", "4");
     await page.getByRole("radio", { name: "颜色：红", exact: true }).click();
-    await expect(first.locator("path")).toHaveAttribute("stroke", "var(--cv-text-red)");
+    await expect(first.locator(".canvas-ink-path > path")).toHaveAttribute("stroke", "var(--cv-text-red)");
     const saved = await savedDoc(page);
     expect(saved.freeItems[0].block).toMatchObject({ type: "ink", color: "red", strokeWidth: 4 });
     expect(saved.freeItems[0].block.points.length).toBeLessThanOrEqual(2000);
@@ -58,7 +58,7 @@ for (const theme of ["light", "dark"]) {
     await page.getByRole("link", { name: "返回画布列表" }).click();
     await page.locator(".canvas-list-open").first().click();
     await expect(inkItems(page)).toHaveCount(2);
-    await expect(first.locator("path")).toHaveAttribute("stroke", "var(--cv-text-red)");
+    await expect(first.locator(".canvas-ink-path > path")).toHaveAttribute("stroke", "var(--cv-text-red)");
     await page.getByRole("button", { name: "预览", exact: true }).click();
     await page.keyboard.press("p");
     await expect(page.getByText("画笔模式 · Esc 退出")).toHaveCount(0);
