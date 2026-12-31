@@ -2,14 +2,13 @@
 
 import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { Check, ChevronDown, Trash2 } from "@/components/icons";
-import { connectorLabel, connectorPath } from "@/lib/canvas/connector-path";
+import { connectorPath, type layoutConnectors } from "@/lib/canvas/connector-path";
 import { isImeComposing } from "@/lib/input/submit-guard";
 import { createConnector, deleteConnector, updateConnector } from "@/lib/canvas/connectors";
 import { screenToWorld } from "@/lib/canvas/coords";
 import { CANVAS_COLOR_KEYS, COLOR_LABELS } from "@/lib/canvas/text-styles";
 import { CANVAS_LIMITS } from "@/lib/canvas/validation";
 import type { CanvasConnector, CanvasConnectorSide, CanvasDoc } from "@/lib/canvas/model";
-import type { SnapRect } from "@/lib/canvas/snap";
 import type { CanvasSelection, CanvasStore } from "./canvas-store";
 import { toast } from "@/hooks/use-toast";
 
@@ -17,7 +16,8 @@ type Draft = { from: string; target?: string; side?: CanvasConnectorSide; point?
 export function useCanvasConnectors(store: CanvasStore, viewport: RefObject<HTMLDivElement | null>, interactive: boolean, connectionsOnly = false) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const current = useRef<Draft | null>(null);
-  const [editingLabel, setEditingLabel] = useState<string | null>(null);
+  // 每次 Enter / 双击都要聚焦。重新选中同一条线时，输入框可能已经卸载过。
+  const [focusRequest, setFocusRequest] = useState<{ id: string } | null>(null);
   const labelRef = useRef<HTMLInputElement>(null);
   const update = (value: Draft | null) => { current.current = value; setDraft(value); };
   const canEdit = () => interactive && !store.getState().readOnly && !store.getState().previewMode;
@@ -54,11 +54,15 @@ export function useCanvasConnectors(store: CanvasStore, viewport: RefObject<HTML
     return unsubscribe;
   }, [interactive, store]);
   useEffect(() => {
-    if (editingLabel) { labelRef.current?.focus(); labelRef.current?.select(); }
-  }, [editingLabel]);
+    const input = labelRef.current;
+    if (input && input.dataset.connectorLabel === focusRequest?.id) {
+      input.focus();
+      input.select();
+    }
+  }, [focusRequest]);
   const consume = (e: ReactPointerEvent) => { e.preventDefault(); e.stopPropagation(); };
   return {
-    draft, editingLabel, labelRef, start, cancel,
+    draft, labelRef, start, cancel,
     keyDown(e: ReactKeyboardEvent<HTMLDivElement>) {
       if (!canEdit() || e.key !== "Enter") return;
       const item = (e.target as Element).closest<HTMLElement>("[data-free-item-id]")?.dataset.freeItemId;
@@ -66,7 +70,7 @@ export function useCanvasConnectors(store: CanvasStore, viewport: RefObject<HTML
       if (current.current) { e.preventDefault(); e.stopPropagation(); finish(item); }
       else if (connectionsOnly) { e.preventDefault(); e.stopPropagation(); store.getState().select({ kind: "free", itemId: item }); }
     },
-    editLabel: (id: string) => { if (canEdit()) { setEditingLabel(id); labelRef.current?.focus(); } },
+    editLabel: (id: string) => { if (canEdit()) setFocusRequest({ id }); },
     down(e: ReactPointerEvent<HTMLDivElement>) {
       if (!canEdit() || e.button !== 0) return false;
       const target = e.target as Element;
@@ -108,25 +112,20 @@ export function useCanvasConnectors(store: CanvasStore, viewport: RefObject<HTML
   };
 }
 
-export function CanvasConnectorLayer({ store, doc, selection, boxes, zoom, interactive, draft, onEditLabel }: {
-  store: CanvasStore; doc: CanvasDoc; selection: CanvasSelection;
-  boxes: (SnapRect & { itemId: string })[]; zoom: number; interactive: boolean;
+export function CanvasConnectorLayer({ store, selection, layout, zoom, interactive, draft, onEditLabel }: {
+  store: CanvasStore; selection: CanvasSelection;
+  layout: ReturnType<typeof layoutConnectors>; zoom: number; interactive: boolean;
   draft: Draft | null; onEditLabel: (id: string) => void;
 }) {
   const prefix = useId().replace(/:/g, "");
-  const rects = new Map(boxes.map((box) => [box.itemId, box]));
+  const { rects, paths, scale } = layout;
   const pick = (id: string) => { store.getState().stopEdit(); store.getState().select({ kind: "connector", connectorId: id }); };
   const canEdit = interactive && !store.getState().readOnly;
   return <svg className="canvas-connectors" role="group" aria-label="元素连接线">
-    {(doc.connectors ?? []).map((edge, index) => {
-      const from = rects.get(edge.from), to = rects.get(edge.to);
-      if (!from || !to) return null;
-      const { d, mid } = connectorPath(edge, from, to);
+    {paths.map(({ edge, d, mid, label }, index) => {
       const selected = selection?.kind === "connector" && selection.connectorId === edge.id;
       const color = edge.color ? `var(--cv-text-${edge.color})` : "var(--cv-wire)";
       const marker = `${prefix}-${index}`;
-      const scale = 1 / Math.max(0.65, zoom);
-      const label = edge.label ? connectorLabel(edge.label, mid, from, to, scale) : null;
       return <g key={edge.id} data-connector-id={edge.id} className={selected ? "is-selected" : ""}
         role={canEdit ? "button" : undefined} tabIndex={canEdit ? 0 : undefined}
         aria-label={`连接线${edge.label ? `：${edge.label}` : ""}`} aria-pressed={canEdit ? selected : undefined}
@@ -194,9 +193,9 @@ function LineOption<T extends string>({ label, options, value, onChange }: {
   </label>;
 }
 
-export function CanvasConnectorToolbar({ store, doc, selection, interactive, editingLabel, labelRef }: {
+export function CanvasConnectorToolbar({ store, doc, selection, interactive, labelRef }: {
   store: CanvasStore; doc: CanvasDoc; selection: CanvasSelection; interactive: boolean;
-  editingLabel: string | null; labelRef: RefObject<HTMLInputElement>;
+  labelRef: RefObject<HTMLInputElement>;
 }) {
   const edge = selection?.kind === "connector" ? doc.connectors?.find((entry) => entry.id === selection.connectorId) : null;
   if (!edge || !interactive || store.getState().readOnly) return null;
@@ -219,7 +218,7 @@ export function CanvasConnectorToolbar({ store, doc, selection, interactive, edi
       </button>)}
     </div>
     <input ref={labelRef} key={edge.id} aria-label="连接线标签" placeholder="添加标签" value={edge.label}
-      data-editing={editingLabel === edge.id} maxLength={CANVAS_LIMITS.maxConnectorLabelLength}
+      data-connector-label={edge.id} maxLength={CANVAS_LIMITS.maxConnectorLabelLength}
       onChange={(e) => patch({ label: e.target.value }, true)} onKeyDown={(e) => {
         if (!isImeComposing(e) && (e.key === "Enter" || e.key === "Escape")) e.currentTarget.blur();
       }} />

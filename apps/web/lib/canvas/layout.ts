@@ -15,6 +15,7 @@
  * - 版面总高 = padding×2 + Σ(区块高) + gap×(区块数−1)。
  */
 
+import { layoutConnectors } from "./connector-path";
 import {
   BLOCK_PADDING,
   COLUMN_MIN_WIDTH,
@@ -406,7 +407,7 @@ export function computeScene(doc: CanvasDoc, measure: CanvasMeasure): Scene {
 }
 
 /** 全部版面的包围盒（「适合全部」缩放用）。 */
-export function sceneBounds(scene: Scene): { x: number; y: number; width: number; height: number } | null {
+export function sceneBounds(scene: Scene, connectors?: CanvasDoc["connectors"], labelScale = 1): { x: number; y: number; width: number; height: number } | null {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -419,6 +420,11 @@ export function sceneBounds(scene: Scene): { x: number; y: number; width: number
   };
   for (const board of scene.boards) extend(board.x, board.y, board.width, board.height);
   for (const item of scene.freeItems) extend(item.x, item.y, item.width, item.height);
+  if (connectors?.length) {
+    for (const { bounds } of layoutConnectors(connectors, scene.freeItems, labelScale).paths) {
+      extend(bounds.x, bounds.y, bounds.width, bounds.height);
+    }
+  }
   if (!Number.isFinite(minX)) return null;
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }

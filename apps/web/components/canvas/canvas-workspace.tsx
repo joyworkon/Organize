@@ -514,6 +514,7 @@ function CanvasSession({
       scene,
       (vp) => store.getState().setViewport({ ...vp, x: (vp.x ?? 0) + (rect?.x ?? 0), y: (vp.y ?? 0) + (rect?.y ?? 0) }),
       rect ? { width: rect.width, height: rect.height } : { width: 1200, height: 800 },
+      store.getState().doc.connectors,
     );
   }, [scene, store, visibleViewportNow]);
 

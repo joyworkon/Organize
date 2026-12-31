@@ -1,3 +1,4 @@
+import { layoutConnectors, MAX_CONNECTOR_SCALE } from "./connector-path";
 import type { CanvasDoc } from "./model";
 import type { InsertSelection } from "./insert-target";
 import type { Scene } from "./layout";
@@ -20,8 +21,10 @@ export function boundsForSelection(scene: Scene, selection: InsertSelection, doc
     const ids = new Set(selection.kind === "free" ? [selection.itemId] : selection.itemIds);
     boxes = scene.freeItems.filter((f) => ids.has(f.itemId));
   } else if (selection.kind === "connector") {
-    const edge = doc?.connectors?.find((entry) => entry.id === selection.connectorId);
-    boxes = edge ? scene.freeItems.filter((item) => item.itemId === edge.from || item.itemId === edge.to) : [];
+    const { paths, rects } = layoutConnectors(doc?.connectors, scene.freeItems, MAX_CONNECTOR_SCALE);
+    const line = paths.find(({ edge }) => edge.id === selection.connectorId);
+    if (!line) return null;
+    boxes = [rects.get(line.edge.from)!, rects.get(line.edge.to)!, line.bounds];
   } else {
     const ids = new Set(selection.kind === "block" ? [selection.blockId] : selection.blockIds);
     boxes = scene.boards.flatMap((b) => b.regions).flatMap((r) => r.sections)

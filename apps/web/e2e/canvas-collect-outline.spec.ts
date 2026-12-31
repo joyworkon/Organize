@@ -261,3 +261,42 @@ test("手机可按正常字号浏览分支图便签，定位不会改动文档�
   await page.getByRole("button", { name: "撤销", exact: true }).click();
   await expect(notes).toHaveCount(0);
 });
+
+test("长标签避开卡片，预览能看全图，退出后恢复编辑位置和缩放", async ({ page }, testInfo) => {
+  await page.addInitScript(() => localStorage.setItem("organize-canvas-minimap", "1"));
+  await openCanvas(page, 1280, 800);
+  await page.getByRole("button", { name: "批量创建便签" }).click();
+  await page.getByLabel("便签内容").fill("城市漫游\n  沿江骑行\n    旧码头\n    滨江步道\n  街区摄影\n    骑楼的色彩\n    巷口招牌");
+  await page.getByRole("button", { name: "生成分支图" }).click();
+  const cards = page.locator(".canvas-world [data-free-item-id]");
+  await expect(cards).toHaveCount(7);
+  const edge = page.locator("[data-connector-id]").first();
+  await edge.press("Enter");
+  const input = page.getByRole("textbox", { name: "连接线标签" });
+  const label = "沿着滨江步道骑行，日落前在老码头集合";
+  await input.fill(label);
+  await input.press("Enter");
+  await expect(edge.locator("text")).toHaveText(label);
+  await expect(edge.locator("tspan")).toHaveCount(2);
+  await page.getByRole("button", { name: "适合全部", exact: true }).click();
+  await expect(page.locator(".canvas-minimap")).toBeVisible();
+  await page.getByRole("button", { name: "缩小", exact: true }).click();
+  const world = page.locator(".canvas-world");
+  const transform = () => world.evaluate((el) => (el as HTMLElement).style.transform);
+  const initial = await transform();
+  await page.getByRole("button", { name: "预览", exact: true }).click();
+  await expect(page.locator(".canvas-minimap")).toBeHidden();
+  await expect.poll(transform).not.toBe(initial);
+  await expect(edge.locator("rect")).toBeInViewport({ ratio: 0.99 });
+  const box = (await edge.locator("rect").boundingBox())!;
+  for (const card of await cards.all()) {
+    await expect(card).toBeInViewport({ ratio: 0.99 });
+    const r = (await card.boundingBox())!;
+    expect(r.x >= box.x + box.width || r.x + r.width <= box.x ||
+      r.y >= box.y + box.height || r.y + r.height <= box.y).toBe(true);
+  }
+  await page.screenshot({ path: testInfo.outputPath("long-label.png") });
+  await page.getByRole("button", { name: "退出预览", exact: true }).click();
+  await expect(page.locator(".canvas-minimap")).toBeVisible();
+  await expect.poll(transform).toBe(initial);
+});

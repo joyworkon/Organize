@@ -15,6 +15,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { portPlacement } from "@/lib/canvas/connector-path";
 import { CONNECTOR_SIDES } from "@/lib/canvas/connectors";
 import { ArrowUp, ArrowDown, GripVertical, Globe, StickyNote, GitGraph, Trash2, LockKeyhole as Lock } from "@/components/icons";
 import { hasLockedFreeItems } from "@/lib/canvas/free-lock";
@@ -105,6 +106,7 @@ export interface CanvasFreeItemViewProps {
   assetUrls: Record<string, string>;
   /** 吸附候选（其他自由元素 + 全部页面，世界坐标，已排除自身）。 */
   snapTargets: SnapRect[];
+  connectorLabels?: SnapRect[];
   /** 成组拖动时按排除 id 取吸附目标（排除组内全部）。 */
   snapTargetsFor: (excludeIds: readonly string[]) => SnapRect[];
   /** 当前选区里可一起移动的自由元素；不足两个时返回 null。 */
@@ -134,6 +136,7 @@ export const CanvasFreeItemView = memo(function CanvasFreeItemView({
   userId,
   assetUrls,
   snapTargets,
+  connectorLabels = [],
   snapTargetsFor,
   getGroupMembers,
   grouped,
@@ -470,17 +473,17 @@ export const CanvasFreeItemView = memo(function CanvasFreeItemView({
         interactive && isText && !editing ? () => store.getState().startEdit(item.id) : undefined
       }
     >
-      {!editing && !grouped && onConnect && CONNECTOR_SIDES.map((side) => (
-        <button key={side} type="button" className={`canvas-connector-port canvas-connector-port-${side}`}
-          data-connector-port={side} aria-label={`从${({ top: "上", right: "右", bottom: "下", left: "左" })[side]}边连接`}
-          style={{ transform: `translate(-50%, -50%) scale(${1 / zoom})`,
-            left: side === "left" ? -32 / zoom : side === "right" ? `calc(100% + ${32 / zoom}px)` : undefined,
-            top: independentSize ? side === "top" ? -32 / zoom : side === "bottom" ? `calc(100% + ${32 / zoom}px)` : undefined : undefined }}
-          onClick={(e) => { e.stopPropagation(); if (e.detail === 0) onConnect(side); }} />
-      ))}
+      {!editing && !grouped && onConnect && CONNECTOR_SIDES.map((side) => {
+        const { covered, ...position } = portPlacement(side, { x, y, width, height: displayHeight }, connectorLabels, zoom, independentSize);
+        return <button key={side} type="button" className="canvas-connector-port"
+          data-covered={covered || undefined} data-connector-port={side}
+          aria-label={`从${({ top: "上", right: "右", bottom: "下", left: "左" })[side]}边连接`}
+          style={{ ...position, transform: `translate(-50%, -50%) scale(${1 / zoom})` }}
+          onClick={(e) => { e.stopPropagation(); if (e.detail === 0) onConnect(side); }} />;
+      })}
       {interactive && selected && !grouped && !editing && (
         <div className="canvas-free-actions"
-          style={actionPosition({ x, y, width, height: displayHeight }, snapTargets, zoom, viewportOrigin ?? store.getState().viewport, independentSize)}
+          style={actionPosition({ x, y, width, height: displayHeight }, [...snapTargets, ...connectorLabels], zoom, viewportOrigin ?? store.getState().viewport, independentSize)}
           onDoubleClick={(e) => e.stopPropagation()}>
           {canResize ? (
             <div className="canvas-free-move" title="拖动移动" aria-label="拖动移动自由容器"

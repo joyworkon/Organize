@@ -187,3 +187,31 @@ test("拖线取消、实时跟随、级联删除、组复制粘贴与预览", as
   await expect(page.locator("[data-connector-id]")).toHaveCount(2);
   await expect(page.getByRole("toolbar", { name: "连接线属性" })).toHaveCount(0);
 });
+
+test("短线标签紧邻已选便签时仍能用鼠标直接编辑", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("organize:onboarded", "1"));
+  await page.goto("/canvas");
+  await page.getByRole("button", { name: "新建构思画布" }).first().click();
+  await page.getByRole("button", { name: "批量创建便签" }).click();
+  await page.getByLabel("便签内容").fill("城市漫游\n  街区摄影\n    巷口招牌");
+  await page.getByRole("button", { name: "生成分支图" }).click();
+  const edge = page.locator("[data-connector-id]").first();
+  await edge.press("Enter");
+  const input = page.getByRole("textbox", { name: "连接线标签" });
+  await input.fill("下午");
+  await input.press("Enter");
+  await page.locator(".canvas-world [data-free-item-id]").first().click();
+  const label = edge.locator("text");
+  const r = (await label.boundingBox())!;
+  await page.mouse.dblclick(r.x + r.width / 2, r.y + r.height / 2);
+  await expect(input).toBeFocused();
+  await input.fill("上午");
+  await input.press("Enter");
+  await expect(label).toHaveText("上午");
+  // 离开后再次从键盘打开同一条线，焦点回到新挂载的标签输入框。
+  await page.locator(".canvas-world [data-free-item-id]").first().click();
+  await edge.press("Enter");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("上午");
+});

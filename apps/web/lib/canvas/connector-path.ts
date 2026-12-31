@@ -92,7 +92,7 @@ export function connectorPath(edge: Edge, from: SnapRect, to: SnapRect) {
 }
 
 /** Use the same label bounds in the editor and the offscreen export. */
-export function connectorLabel(label: string, mid: Point, from: SnapRect, to: SnapRect, scale = 1) {
+export function connectorLabel(label: string, mid: Point, boxes: readonly SnapRect[], scale = 1) {
   const lines: string[] = [];
   let width = 0, line = "", current = 0;
   for (const char of Array.from(label)) {
@@ -105,15 +105,81 @@ export function connectorLabel(label: string, mid: Point, from: SnapRect, to: Sn
   lines.push(line);
   const w = width + 16, h = 18 * lines.length + 6;
   const halfW = w * scale / 2 + 5, halfH = h * scale / 2 + 5;
-  const overlaps = (p: Point, box: SnapRect) => p.x + halfW > box.x && p.x - halfW < box.x + box.width &&
-    p.y + halfH > box.y && p.y - halfH < box.y + box.height;
-  // Long labels can be wider than the gap. Use the closest clear side and
-  // draw a leader back to the path instead of losing text behind a card.
-  const candidates = [mid, ...[from, to].flatMap((box) => [
-    { x: mid.x, y: box.y - halfH }, { x: mid.x, y: box.y + box.height + halfH },
-    { x: box.x - halfW, y: mid.y }, { x: box.x + box.width + halfW, y: mid.y },
-  ])];
-  const at = candidates.filter((p) => !overlaps(p, from) && !overlaps(p, to))
-    .sort((a, b) => distance(a, mid) - distance(b, mid))[0] ?? mid;
+  const inX = (box: SnapRect) => mid.x + halfW > box.x && mid.x - halfW < box.x + box.width;
+  const inY = (box: SnapRect) => mid.y + halfH > box.y && mid.y - halfH < box.y + box.height;
+  if (!boxes.some((box) => inX(box) && inY(box))) return { lines, width: w, height: h, at: mid };
+
+  // 沿线中点所在的水平、竖直轴合并被卡片占用的区间，选择离中点最近的空白。
+  // 只在有遮挡时求解，避免逐对遍历所有卡片。
+  function nearestFree(origin: number, ranges: [number, number][]) {
+    ranges.sort((a, b) => a[0] - b[0]);
+    let start = Infinity, end = -Infinity;
+    for (const [a, b] of ranges) {
+      if (a >= end) {
+        if (end > origin) break;
+        start = a;
+      }
+      end = Math.max(end, b);
+    }
+    return origin - start <= end - origin ? start : end;
+  }
+  const x = nearestFree(mid.x, boxes.filter(inY).map((r) => [r.x - halfW, r.x + r.width + halfW]));
+  const y = nearestFree(mid.y, boxes.filter(inX).map((r) => [r.y - halfH, r.y + r.height + halfH]));
+  const at = Math.abs(x - mid.x) < Math.abs(y - mid.y) ? { x, y: mid.y } : { x: mid.x, y };
   return { lines, width: w, height: h, at };
+}
+
+/** 缩小时保持短标签可读。适合全部时也要为最大标签和绕行路径预留空间。 */
+export const MAX_CONNECTOR_SCALE = 1 / 0.65;
+
+/** 按文档顺序排标签。后一个标签避开卡片和前面已放好的标签。
+ * 命中点、编辑器、适合视口和离屏导出使用同一份布局。 */
+export function layoutConnectors(
+  edges: readonly CanvasConnector[] | undefined,
+  boxes: readonly (SnapRect & { itemId: string })[],
+  scale = 1,
+) {
+  const rects = new Map(boxes.map((box) => [box.itemId, box]));
+  const obstacles: SnapRect[] = [...boxes];
+  const labels: SnapRect[] = [];
+  const paths = (edges ?? []).flatMap((edge) => {
+    const from = rects.get(edge.from), to = rects.get(edge.to);
+    if (!from || !to) return [];
+    const { d, mid, points } = connectorPath(edge, from, to);
+    const label = edge.label ? connectorLabel(edge.label, mid, obstacles, scale) : null;
+    let x = Math.min(...points.map((p) => p.x)), right = Math.max(...points.map((p) => p.x));
+    let y = Math.min(...points.map((p) => p.y)), bottom = Math.max(...points.map((p) => p.y));
+    if (label) {
+      const width = label.width * scale, height = label.height * scale;
+      const box = { x: label.at.x - width / 2, y: label.at.y - height / 2, width, height };
+      labels.push(box);
+      obstacles.push(box);
+      x = Math.min(x, box.x);
+      y = Math.min(y, box.y);
+      right = Math.max(right, box.x + width);
+      bottom = Math.max(bottom, box.y + height);
+    }
+    return [{ edge, d, mid, label, bounds: { x, y, width: right - x, height: bottom - y } }];
+  });
+  return { rects, paths, scale, labels };
+}
+
+/** 连接点占 24 屏幕像素。沿边移动命中点让出标签，实际线端仍固定在边的中点。 */
+export function portPlacement(side: CanvasConnectorSide, box: SnapRect, labels: readonly SnapRect[], zoom: number, shape: boolean) {
+  const u = normal[side];
+  const center = connectorAnchor(box, side);
+  const gap = (u.x || shape ? 32 : 5) / zoom;
+  const radius = 12 / zoom;
+  const anchor = offset(center, u, gap);
+  const choices = [0, 26, -26];
+  const shift = choices.find((n) => {
+    const x = anchor.x + (u.x ? 0 : n / zoom), y = anchor.y + (u.y ? 0 : n / zoom);
+    return !labels.some((r) => r.x < x + radius && r.x + r.width > x - radius &&
+      r.y < y + radius && r.y + r.height > y - radius);
+  });
+  return {
+    left: u.x ? (u.x < 0 ? -gap : `calc(100% + ${gap}px)`) : `calc(50% + ${(shift ?? 0) / zoom}px)`,
+    top: u.y ? (u.y < 0 ? -gap : `calc(100% + ${gap}px)`) : `calc(50% + ${(shift ?? 0) / zoom}px)`,
+    covered: shift == null,
+  };
 }

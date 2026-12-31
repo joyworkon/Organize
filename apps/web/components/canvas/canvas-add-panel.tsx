@@ -23,8 +23,6 @@ import {
   LayoutGrid,
   Text,
   PlaySquare,
-  CheckSquare,
-  Circle,
   ChevronRight,
   Heading1,
   Image as ImageIcon,
@@ -105,7 +103,18 @@ function DetailsGroup({
         type="button"
         className="canvas-add-group-title"
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={(event) => {
+          const group = event.currentTarget.parentElement;
+          setOpen(!open);
+          // 只滚动工具面板，让刚展开的选项在小屏幕上也能直接看到。
+          if (!open && group) requestAnimationFrame(() => {
+            const panel = group.closest(".canvas-add-panel");
+            if (!panel) return;
+            const { top, bottom } = group.getBoundingClientRect();
+            const frame = panel.getBoundingClientRect();
+            panel.scrollTop += Math.max(0, Math.min(bottom - frame.bottom + 8, top - frame.top - 8));
+          });
+        }}
       >
         <Icon className="canvas-section-icon h-4 w-4" />
         {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
@@ -236,11 +245,13 @@ export function CanvasAddPanel({
           </Button>
           {(["rect", "ellipse"] as const).map((kind) => {
             const label = kind === "rect" ? "矩形" : "椭圆";
-            const Icon = kind === "rect" ? CheckSquare : Circle;
             return <Button key={kind} type="button" variant="ghost" className="canvas-add-item"
               aria-label={`新建${label}`} title={`新建${label}：自由定位，可调整宽高和背景`}
               onClick={() => onAddFreeShape(kind)}>
-              <Icon className="h-4 w-4 flex-shrink-0" /><span>{label}</span>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
+                {kind === "rect" ? <rect x="1.5" y="3" width="13" height="10" rx="2" /> : <ellipse cx="8" cy="8" rx="6.5" ry="5" />}
+              </svg>
+              <span>{label}</span>
             </Button>;
           })}
         </div>

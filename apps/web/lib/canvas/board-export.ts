@@ -9,7 +9,6 @@
 
 import { findBoard, type CanvasDoc } from "./model";
 import { sceneBounds, type Scene } from "./layout";
-import { connectorPath, connectorLabel } from "./connector-path";
 
 export interface ExportBounds {
   x: number;
@@ -65,30 +64,15 @@ export function membersForBoardExport(
 
 /** 整图以世界坐标为准，独立于当前视口和选择。把连接标签与边缘留白计入范围。 */
 export function membersForFullExport(doc: CanvasDoc, scene: Scene): BoardExportMembers | null {
-  const box = sceneBounds(scene);
+  const box = sceneBounds(scene, doc.connectors);
   if (!box) return null;
-  const items = new Map(scene.freeItems.map((item) => [item.itemId, item]));
-  let left = box.x, right = box.x + box.width, top = box.y, bottom = box.y + box.height;
-  const connectorIds: string[] = [];
-  for (const edge of doc.connectors ?? []) {
-    const from = items.get(edge.from), to = items.get(edge.to);
-    if (!from || !to) continue;
-    connectorIds.push(edge.id);
-    const { mid, points } = connectorPath(edge, from, to);
-    for (const p of points) {
-      left = Math.min(left, p.x); right = Math.max(right, p.x);
-      top = Math.min(top, p.y); bottom = Math.max(bottom, p.y);
-    }
-    if (edge.label) {
-      const { width, height, at } = connectorLabel(edge.label, mid, from, to);
-      left = Math.min(left, at.x - width / 2); right = Math.max(right, at.x + width / 2);
-      top = Math.min(top, at.y - height / 2); bottom = Math.max(bottom, at.y + height / 2);
-    }
-  }
+  const included = new Set(scene.freeItems.map((item) => item.itemId));
   const pad = 40;
   return {
-    boardId: null, freeItemIds: [...items.keys()], connectorIds,
-    bounds: { x: left - pad, y: top - pad, width: right - left + 2 * pad, height: bottom - top + 2 * pad },
+    boardId: null,
+    freeItemIds: [...included],
+    connectorIds: (doc.connectors ?? []).filter((e) => included.has(e.from) && included.has(e.to)).map((e) => e.id),
+    bounds: { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad },
   };
 }
 

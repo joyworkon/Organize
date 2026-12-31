@@ -7090,10 +7090,9 @@ button.canvas-add-group-title svg:not(.canvas-section-icon) { order: 1; margin-l
 .canvas-ink-path { display: block; overflow: visible; pointer-events: none; }
 .canvas-ink-draft { position: absolute; inset: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; z-index: 10001; }
 .canvas-pen-hint { position: absolute; top: 12px; left: 50%; translate: -50% 0; padding: 6px 12px; border-radius: var(--radius-md); background: hsl(var(--card)); color: hsl(var(--foreground)); border: 1px solid hsl(var(--border)); font-size: 12px; pointer-events: none; }
-.canvas-free-item:not(.is-ink) { border-color: hsl(var(--foreground) / .12); }
+.canvas-free-item:not(.is-ink) { border-color: hsl(var(--foreground) / .12); corner-shape: round; }
 .canvas-world .canvas-free-item:not(.is-ink) {
   box-shadow: 0 1px 2px rgb(26 32 44 / .06), 0 3px 8px rgb(26 32 44 / .04);
-  corner-shape: round;
 }
 .canvas-world .canvas-free-item:not(.is-static, .is-locked) { cursor: grab; }
 .canvas-world .canvas-free-item:not(.is-ink, .is-static, [data-grouped]):hover { border-color: hsl(var(--foreground) / .35); }
@@ -7108,10 +7107,10 @@ button.canvas-add-group-title svg:not(.canvas-section-icon) { order: 1; margin-l
 }
 .canvas-world .canvas-free-item.is-selected:focus { outline: none; }
 .canvas-world .canvas-free-item.is-locked.is-selected::before { border-style: dashed; }
-.canvas-free-item .canvas-resize-handle:is(.canvas-resize-w, .canvas-resize-nw, .canvas-resize-sw) { left: var(--cv-frame-inset); }
-.canvas-free-item .canvas-resize-handle:is(.canvas-resize-e, .canvas-resize-ne, .canvas-resize-se) { left: calc(100% - var(--cv-frame-inset)); }
-.canvas-free-item .canvas-resize-handle:is(.canvas-resize-n, .canvas-resize-nw, .canvas-resize-ne) { top: var(--cv-frame-inset); }
-.canvas-free-item .canvas-resize-handle:is(.canvas-resize-s, .canvas-resize-sw, .canvas-resize-se) { top: calc(100% - var(--cv-frame-inset)); }
+:is(.canvas-free-item, .canvas-free-group) .canvas-resize-handle:is(.canvas-resize-w, .canvas-resize-nw, .canvas-resize-sw) { left: var(--cv-frame-inset); }
+:is(.canvas-free-item, .canvas-free-group) .canvas-resize-handle:is(.canvas-resize-e, .canvas-resize-ne, .canvas-resize-se) { left: calc(100% - var(--cv-frame-inset)); }
+:is(.canvas-free-item, .canvas-free-group) .canvas-resize-handle:is(.canvas-resize-n, .canvas-resize-nw, .canvas-resize-ne) { top: var(--cv-frame-inset); }
+:is(.canvas-free-item, .canvas-free-group) .canvas-resize-handle:is(.canvas-resize-s, .canvas-resize-sw, .canvas-resize-se) { top: calc(100% - var(--cv-frame-inset)); }
 .canvas-free-item[data-source-note] { display: flex; flex-direction: column; }
 .canvas-free-item[data-source-note] strong { font-weight: 700; }
 .canvas-source-footer {
@@ -7180,18 +7179,27 @@ button.canvas-add-group-title svg:not(.canvas-section-icon) { order: 1; margin-l
 .canvas-resize-w::after, .canvas-resize-e::after { left: 9px; top: 5px; width: 6px; height: 14px; }
 .canvas-resize-nw, .canvas-resize-se { cursor: nwse-resize; }
 .canvas-resize-ne, .canvas-resize-sw { cursor: nesw-resize; }
-.canvas-resize-handle:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.canvas-resize-handle:focus-visible { outline: none; }
+.canvas-resize-handle:focus-visible::after { box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 3px var(--cv-outline); }
+.canvas-resize-handle:active::after { background: var(--cv-outline); box-shadow: none; }
 .canvas-resize-size {
   position: absolute;
+  left: 50%;
   z-index: 4;
-  padding: 2px 6px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-xs);
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
+  width: max-content;
+  transform-origin: top center;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--cv-outline);
+  color: hsl(var(--background));
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  pointer-events: none;
+}
+.canvas-free-item:has(.canvas-resize-size) :is(.canvas-free-actions, .canvas-connector-port) { visibility: hidden; }
+.canvas-page:has(.canvas-resize-size) :is(.canvas-property-bar, .canvas-minimap, .canvas-add-panel-wrap) {
+  opacity: .16;
   pointer-events: none;
 }
 .canvas-page { --cv-right-edge: 0px; }
@@ -7775,9 +7783,9 @@ button.canvas-add-group-title svg:not(.canvas-section-icon) { order: 1; margin-l
 .canvas-selection-marquee.canvas-free-group {
   box-sizing: border-box;
   background: transparent;
-  border-color: transparent;
+  border: 0;
   outline: 1px dashed hsl(var(--foreground) / .55);
-  outline-offset: 5px;
+  outline-offset: calc(-1 * var(--cv-frame-inset));
 }
 .canvas-snap-guide { position: absolute; pointer-events: none; background: hsl(var(--primary)); z-index: 51; }
 .canvas-drop-indicator { position: absolute; height: 3px; background: hsl(var(--primary)); pointer-events: none; z-index: 60; }
@@ -7979,12 +7987,10 @@ button.canvas-add-group-title svg:not(.canvas-section-icon) { order: 1; margin-l
   box-shadow: 0 0 0 1px hsl(var(--foreground) / .32);
 }
 .canvas-connector-port:is(:hover,:focus-visible)::after { inset: 5px; }
-/* 非悬停时淡出端口，短连线上的标签仍清晰。键盘聚焦或指针靠近时显示完整命中点。 */
-.canvas-free-item.is-selected .canvas-connector-port { pointer-events: auto; }
-.canvas-free-item:is(:hover, :has(.canvas-connector-port:focus-visible)) .canvas-connector-port { opacity: 1; pointer-events: auto; }
-.canvas-connector-port-top { left: 50%; top: var(--cv-frame-inset); }
-.canvas-connector-port-bottom { left: 50%; top: calc(100% - var(--cv-frame-inset)); }
-.canvas-connector-port-left, .canvas-connector-port-right { top: 50%; }
+/* 侧边没有空位时让出标签，仍可通过键盘聚焦连接点。 */
+.canvas-free-item.is-selected .canvas-connector-port:not([data-covered]) { opacity: .65; pointer-events: auto; }
+.canvas-free-item:hover .canvas-connector-port:not([data-covered]),
+.canvas-free-item .canvas-connector-port:focus-visible { opacity: 1; pointer-events: auto; }
 .canvas-connector-toolbar, .canvas-connect-hint {
   position: absolute;
   z-index: 45;
