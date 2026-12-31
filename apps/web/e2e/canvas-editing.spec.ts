@@ -40,7 +40,11 @@ test("增列保留区块归属和模块边框，预览等于实际插入位置",
   for (const key of ["x", "y", "width", "height"] as const) expect(Math.abs(actual[key] - ghost![key])).toBeLessThan(1);
   await page.getByRole("textbox", { name: "画布名称", exact: true }).focus();
   await page.mouse.move(0, 0);
-  const border = await first.evaluate((el) => getComputedStyle(el).borderColor);
+  // 读稳定状态，避免把移出或取消选中时尚未消退的边框当成常驻边框。
+  const border = await first.evaluate(async (el) => {
+    await Promise.allSettled(el.getAnimations().map((animation) => animation.finished));
+    return getComputedStyle(el).borderColor;
+  });
   expect(border).not.toBe("rgba(0, 0, 0, 0)");
   await page.getByRole("button", { name: "预览", exact: true }).click();
   await first.hover();

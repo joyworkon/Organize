@@ -6513,7 +6513,6 @@ button.canvas-add-group-title svg:not(.canvas-section-icon) { order: 1; margin-l
 /* 资料引用卡片块（E） */
 .canvas-block-material, .canvas-block-embed {
   cursor: default;
-  border-color: hsl(var(--border));
   background: hsl(var(--card));
 }
 .canvas-source-actions :is(a,button) { gap: 5px; }
@@ -6796,10 +6795,9 @@ button.canvas-add-group-title svg:not(.canvas-section-icon) { order: 1; margin-l
   /* 不建立独立层叠上下文：内部加号必须高于区块间隙热区。 */
   z-index: auto;
 }
-.canvas-viewport:where(.is-editable) .canvas-block:has(.canvas-placeholder) {
-  background: hsl(var(--card));
-  border-color: hsl(var(--foreground) / .09);
-}
+/* 鼠标移开后仍能看清模块边界，预览和导出沿用透明边框。 */
+.canvas-viewport:where(.is-editable) .canvas-block { border-color: hsl(var(--foreground) / .09); }
+.canvas-viewport:where(.is-editable) .canvas-block:has(.canvas-placeholder) { background: hsl(var(--card)); }
 .canvas-viewport.is-editable .canvas-block:not(.is-selected,.is-editing):hover { border-color: hsl(var(--foreground) / .3); }
 .canvas-viewport.is-editable .canvas-block:is(.is-selected,.is-editing) { border-color: var(--cv-outline); }
 .canvas-block.is-selected { border-color: hsl(var(--primary) / 0.8); }
