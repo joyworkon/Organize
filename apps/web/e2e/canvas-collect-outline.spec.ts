@@ -300,3 +300,37 @@ test("长标签避开卡片，预览能看全图，退出后恢复编辑位置�
   await expect(page.locator(".canvas-minimap")).toBeVisible();
   await expect.poll(transform).toBe(initial);
 });
+
+test("宽分支图在导入预览与落图后朝向一致，左右箭头都能选中", async ({ page }, testInfo) => {
+  await openCanvas(page, 1440, 900);
+  await page.getByRole("button", { name: "批量创建便签" }).click();
+  const dialog = page.getByRole("dialog");
+  const branches = ["准备", "摄影", "骑行", "散步"].map((group) =>
+    ["  " + group, ...["一", "二", "三", "四"].map((n) => "    步骤" + n)].join("\n"));
+  await dialog.getByLabel("便签内容").fill(["漫游手册", ...branches].join("\n"));
+  const preview = dialog.locator("svg[data-layout='tree'] rect");
+  await expect(preview).toHaveCount(21);
+  const sides = (items: typeof preview) => items.evaluateAll((nodes) => {
+    const x = nodes[0].getBoundingClientRect().x;
+    return nodes.slice(1).map((el) => Math.sign(el.getBoundingClientRect().x - x));
+  });
+  const expected = [...Array(10).fill(-1), ...Array(10).fill(1)];
+  expect(await sides(preview)).toEqual(expected);
+  await dialog.getByRole("button", { name: "生成分支图" }).click();
+  const cards = page.locator(".canvas-world [data-free-item-id]");
+  await expect(cards).toHaveCount(21);
+  expect(await sides(cards)).toEqual(expected);
+  await page.keyboard.press("Escape");
+  const lines = page.locator("[data-connector-id]");
+  await expect(lines).toHaveCount(20);
+  for (const i of [0, 10]) {
+    const hit = lines.nth(i).locator(".canvas-connector-hit");
+    await hit.click();
+    await expect(lines.nth(i)).toHaveAttribute("aria-pressed", "true");
+  }
+  await page.getByRole("button", { name: "预览", exact: true }).click();
+  await expect.poll(async () => (await cards.first().boundingBox())?.width).toBeGreaterThan(140);
+  await expect(cards.nth(2)).toBeInViewport({ ratio: 0.99 });
+  await expect(cards.last()).toBeInViewport({ ratio: 0.99 });
+  await page.screenshot({ path: testInfo.outputPath("balanced-tree.png") });
+});

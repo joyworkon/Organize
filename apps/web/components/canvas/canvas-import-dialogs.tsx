@@ -8,7 +8,7 @@ import { normalizeEmbedUrl } from "@/lib/canvas/embed-insert";
 import { Textarea } from "@/components/ui/textarea";
 import { GitGraph, LayoutGrid, Link2, Loader2, ArrowRight, BookOpen, StickyNote, PlaySquare } from "@/components/icons";
 import { connectorPath } from "@/lib/canvas/connector-path";
-import { layoutNotes, planNotes, type NotesLayout, type NotesPlan } from "@/lib/canvas/outline-notes";
+import { branchSides, layoutNotes, planNotes, type NotesLayout, type NotesPlan } from "@/lib/canvas/outline-notes";
 import { CANVAS_LIMITS } from "@/lib/canvas/validation";
 import { collectReadingItem } from "@/lib/reading/collect";
 import { createClient } from "@/lib/supabase/client";
@@ -44,9 +44,11 @@ function LayoutPreview({ layout, plan }: { layout: NotesLayout; plan: NotesPlan 
       {plan.error ? <span>修正内容后可预览</span> : <svg viewBox={`${-offset - 16} -16 ${w + 32} ${h + 32}`} data-layout={layout}>
         {preview.entries.map(({ parent }, i) => {
           if (parent === null) return null;
-          const { d, points } = connectorPath({ fromSide: "right", toSide: "left" }, boxes[parent], boxes[i]);
+          const sides = branchSides(boxes[parent], boxes[i]);
+          const { d, points } = connectorPath(sides, boxes[parent], boxes[i]);
           const end = points.at(-1)!;
-          return <path key={i} d={d + ` M${end.x - 9} ${end.y - 5}l9 5-9 5`} fill="none" stroke="var(--cv-text-gray)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />;
+          const dx = sides.fromSide === "left" ? -9 : 9;
+          return <path key={i} d={d + ` M${end.x - dx} ${end.y - 5}l${dx} 5 ${-dx} 5`} fill="none" stroke="var(--cv-text-gray)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />;
         })}
         {boxes.map((item, i) => {
           const text = Array.from(preview.entries[i].text);

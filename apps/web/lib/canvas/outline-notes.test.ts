@@ -71,3 +71,50 @@ describe("从大纲创建便签", () => {
     expect(tidyFreeItems(items.slice(0, 1))).toEqual([]);
   });
 });
+
+describe("宽分支图", () => {
+  function tree(input: string) {
+    const result = buildOutlineNotes(emptyDoc(), input, "tree", center, measure);
+    if (!result.ok) throw new Error(result.message);
+    return result.doc;
+  }
+
+  it("整支分到左右两侧，保持顺序、方向与实测中心", () => {
+    const groups = Array.from({ length: 4 }, (_, g) =>
+      ["  主题" + g, ...Array.from({ length: 4 }, (_, n) => "    事项" + n)].join("\n"));
+    const doc = tree(["漫游手册", ...groups].join("\n"));
+    const scene = computeScene(doc, measure);
+    const { freeItems: cards } = scene;
+    const root = cards[0];
+    expect(cards).toHaveLength(21);
+    expect(doc.connectors).toHaveLength(20);
+    const bounds = sceneBounds(scene)!;
+    expect(bounds.height).toBeLessThan(700);
+    expect(Math.abs(bounds.x + bounds.width / 2 - center.x)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(bounds.y + bounds.height / 2 - center.y)).toBeLessThanOrEqual(0.5);
+    expect(cards[1].y).toBeLessThan(cards[6].y);
+    expect(cards[11].y).toBeLessThan(cards[16].y);
+    for (let i = 1; i < cards.length; i++) {
+      const left = i <= 10;
+      expect(cards[i].x < root.x).toBe(left);
+      expect(doc.connectors![i - 1]).toMatchObject(left
+        ? { fromSide: "left", toSide: "right", to: cards[i].itemId }
+        : { fromSide: "right", toSide: "left", to: cards[i].itemId });
+    }
+    for (const a of cards) for (const b of cards) {
+      if (a === b) continue;
+      expect(a.x + a.width < b.x || b.x + b.width < a.x || a.y + a.height < b.y || b.y + b.height < a.y).toBe(true);
+    }
+  });
+
+  it("短列表、多主题或单支过重时维持单向排布，扁平长清单可双向展开", () => {
+    const leaves = "    细节\n".repeat(20);
+    for (const input of ["中心\n" + "条目\n".repeat(7), "主题\n  甲\n" + leaves + "第二个主题\n  乙",
+      "中心\n  甲\n" + leaves + "  乙"]) {
+      expect(tree(input).connectors!.every((edge) => edge.fromSide === "right")).toBe(true);
+    }
+    const long = tree("中心\n" + "条目\n".repeat(99));
+    expect(long.connectors!.filter((e) => e.fromSide === "left")).toHaveLength(49);
+    expect(long.connectors!.filter((e) => e.fromSide === "right")).toHaveLength(50);
+  });
+});
